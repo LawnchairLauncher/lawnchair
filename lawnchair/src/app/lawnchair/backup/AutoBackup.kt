@@ -45,11 +45,12 @@ object AutoBackup {
     private const val FILE_PREFIX = "Lawnchair_Auto_Backup "
     private const val FILE_EXTENSION = ".lawnchairbackup"
 
-    // Names of files this class created: the prefix, the time and, if the folder already had that
-    // name, a number the storage provider added ("... (1).lawnchairbackup").
+    // Names of files this class created: the prefix and the time. A storage provider may add a
+    // number if the name was taken ("... (1).lawnchairbackup"), and may append ".zip" for the zip
+    // MIME type, numbering before it ("....lawnchairbackup (1).zip").
     private val backupFileName = Regex(
         "^" + Regex.escape(FILE_PREFIX) + "\\d{4}-\\d{2}-\\d{2} \\d{2}-\\d{2}(-\\d{2})?( \\(\\d+\\))?" +
-            Regex.escape(FILE_EXTENSION) + "$",
+            Regex.escape(FILE_EXTENSION) + "( \\(\\d+\\))?(\\.zip)?$",
     )
     private const val STATE_PREFS = "auto_backup_state"
     private const val KEY_LAST_TIME = "last_time"
