@@ -1,7 +1,8 @@
 package app.lawnchair.override
 
 import android.content.Context
-import android.os.Process
+import android.os.SystemClock
+import android.os.UserHandle
 import android.util.Log
 import android.view.View
 import app.lawnchair.folder.FolderIconOverride
@@ -15,6 +16,7 @@ import com.android.launcher3.icons.BitmapInfo
 import com.android.launcher3.icons.LauncherIcons
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.model.data.WorkspaceItemInfo
+import com.android.launcher3.pm.UserCache
 import com.android.launcher3.util.Executors.MAIN_EXECUTOR
 import com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR
 import java.lang.ref.WeakReference
@@ -44,11 +46,18 @@ object ShortcutOverrides {
 
     private val originals = WeakHashMap<WorkspaceItemInfo, Original>()
 
-    // Icon pack icons turned into launcher icons; null when loading failed.
-    private val icons = HashMap<FolderIconOverride, BitmapInfo?>()
+    // An icon for a profile: work profile shortcuts get a badged icon.
+    private data class IconKey(val icon: FolderIconOverride, val user: UserHandle)
+
+    // A failed load (e.g. the icon pack is not installed yet) is tried again after this time.
+    private const val RETRY_MS = 30_000L
+
+    // Icon pack icons turned into launcher icons.
+    private val icons = HashMap<IconKey, BitmapInfo>()
+    private val failedAt = HashMap<IconKey, Long>()
 
     // Shortcuts waiting for an icon that is being loaded; all are bound again when it is ready.
-    private val waiting = HashMap<FolderIconOverride, MutableList<Pair<WeakReference<View>, WorkspaceItemInfo>>>()
+    private val waiting = HashMap<IconKey, MutableList<Pair<WeakReference<View>, WorkspaceItemInfo>>>()
 
     /** Pinned shortcuts on the home screen, in the dock or in a folder. */
     @JvmStatic
@@ -108,37 +117,42 @@ object ShortcutOverrides {
         } else {
             baseDescription
         }
-        info.bitmap = when {
-            icon == null -> baseBitmap
-
-            icons.containsKey(icon) -> icons[icon] ?: baseBitmap
-
-            else -> {
-                load(view, info, icon)
-                baseBitmap
-            }
-        }
+        info.bitmap = if (icon == null) baseBitmap else iconFor(view, info, IconKey(icon, info.user)) ?: baseBitmap
         originals[info] = Original(baseTitle, baseBitmap, baseDescription, info.title, info.bitmap, info.contentDescription)
     }
 
-    private fun load(view: View, info: WorkspaceItemInfo, icon: FolderIconOverride) {
+    /** The loaded icon, or null while it is loading or after a recent failed load. */
+    private fun iconFor(view: View, info: WorkspaceItemInfo, key: IconKey): BitmapInfo? {
+        icons[key]?.let { return it }
+        failedAt[key]?.let { if (SystemClock.uptimeMillis() - it < RETRY_MS) return null }
+        load(view, info, key)
+        return null
+    }
+
+    private fun load(view: View, info: WorkspaceItemInfo, key: IconKey) {
         val binding = WeakReference(view) to info
-        waiting[icon]?.let {
+        waiting[key]?.let {
             it += binding
             return
         }
-        waiting[icon] = mutableListOf(binding)
+        waiting[key] = mutableListOf(binding)
         val context = view.context.applicationContext
         UI_HELPER_EXECUTOR.execute {
             val bitmap = try {
-                createIcon(context, icon)
+                createIcon(context, key)
             } catch (e: Exception) {
-                Log.w(TAG, "Could not load icon $icon", e)
+                Log.w(TAG, "Could not load icon ${key.icon}", e)
                 null
             }
             MAIN_EXECUTOR.execute {
-                icons[icon] = bitmap
-                waiting.remove(icon)?.forEach { (viewRef, item) ->
+                if (bitmap != null) {
+                    icons[key] = bitmap
+                    failedAt.remove(key)
+                } else {
+                    // Not retried by the rebind below, only by a later bind after RETRY_MS.
+                    failedAt[key] = SystemClock.uptimeMillis()
+                }
+                waiting.remove(key)?.forEach { (viewRef, item) ->
                     val target = viewRef.get()
                     if (target is BubbleTextView && target.tag === item) target.applyFromWorkspaceItem(item)
                 }
@@ -146,10 +160,12 @@ object ShortcutOverrides {
         }
     }
 
-    private fun createIcon(context: Context, icon: FolderIconOverride): BitmapInfo? {
+    private fun createIcon(context: Context, key: IconKey): BitmapInfo? {
         val dpi = LauncherAppState.getIDP(context).fillResIconDpi
         val drawable = IconPackProvider.INSTANCE.get(context)
-            .getDrawable(icon.toIconPickerItem().toIconEntry(), dpi, Process.myUserHandle()) ?: return null
-        return LauncherIcons.obtain(context).use { it.createBadgedIconBitmap(drawable, BaseIconFactory.IconOptions()) }
+            .getDrawable(key.icon.toIconPickerItem().toIconEntry(), dpi, key.user) ?: return null
+        return LauncherIcons.obtain(context).use {
+            it.createBadgedIconBitmap(drawable, BaseIconFactory.IconOptions().setUser(UserCache.INSTANCE.get(context).getUserInfo(key.user)))
+        }
     }
 }
