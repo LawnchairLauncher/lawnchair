@@ -559,7 +559,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
      */
     public void openAndEditName() {
         if (isOpen()) {
-            mFolderName.showKeyboard();
+            showFolderNameForEditing();
             return;
         }
         if (isDestroyed()) return;
@@ -570,6 +570,19 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
     }
 
     private boolean mEditNameOnOpen;
+    private boolean mHideNameAfterEdit;
+
+    /**
+     * LC: focuses the name field for typing. A narrow folder hides its name (see
+     * {@link #onSizeChanged}); it is shown while it is being edited.
+     */
+    private void showFolderNameForEditing() {
+        if (mFolderName.getVisibility() != View.VISIBLE) {
+            mFolderName.setVisibility(View.VISIBLE);
+            mHideNameAfterEdit = true;
+        }
+        mFolderName.showKeyboard();
+    }
 
     public void startEditingFolderName() {
         showLabelSuggestions();
@@ -605,6 +618,10 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
 
         Selection.setSelection(mFolderName.getText(), 0, 0);
         mIsEditingName = false;
+        if (mHideNameAfterEdit) {
+            mHideNameAfterEdit = false;
+            mFolderName.setVisibility(View.GONE);
+        }
         return true;
     }
 
@@ -923,7 +940,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
                 // LC: opened by the long-press menu's "Rename"
                 if (mEditNameOnOpen) {
                     mEditNameOnOpen = false;
-                    if (isOpen()) mFolderName.showKeyboard();
+                    if (isOpen()) showFolderNameForEditing();
                 }
             }
         });
