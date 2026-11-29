@@ -23,7 +23,8 @@ object LauncherSettingsSearchProvider : SearchProvider {
 
     override val id: String = "launcher_settings"
 
-    private const val MIN_QUERY_LENGTH = 3
+    // Two characters, so that short names (e.g. two-character Chinese labels) can be found.
+    private const val MIN_QUERY_LENGTH = 2
     private const val MAX_RESULTS = 4
 
     override fun search(context: Context, query: String): Flow<List<SearchResult>> = flow {
