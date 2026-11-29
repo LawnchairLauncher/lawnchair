@@ -123,13 +123,15 @@ public class QsbContainerView extends FrameLayout {
                 if ("com.google.android.googlequicksearchbox.SearchWidgetProvider".equals(className)) {
                     return info;
                 }
-                if ((info.widgetCategory
-                        & AppWidgetProviderInfo.WIDGET_CATEGORY_SEARCHBOX) != 0) {
-                    if (fallbackSearchBoxWidget == null) {
-                        fallbackSearchBoxWidget = info;
+                if (info.configure == null) {
+                    if ((info.widgetCategory
+                            & AppWidgetProviderInfo.WIDGET_CATEGORY_SEARCHBOX) != 0) {
+                        if (fallbackSearchBoxWidget == null) {
+                            fallbackSearchBoxWidget = info;
+                        }
+                    } else if (defaultWidgetForSearchPackage == null) {
+                        defaultWidgetForSearchPackage = info;
                     }
-                } else if (info.configure == null && defaultWidgetForSearchPackage == null) {
-                    defaultWidgetForSearchPackage = info;
                 }
             }
         }
