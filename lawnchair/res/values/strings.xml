@@ -241,6 +241,9 @@
     <string name="workspace_increase_max_grid_size_label">Increase maximum grid size limit</string>
     <string name="workspace_increase_max_grid_size_description">Increase maximum allowed home screen grid size from 10 &#xd7; 10 to 20 &#xd7; 20</string>
 
+    <string name="always_use_default_home_page_label">Always use default home page</string>
+    <string name="always_use_default_home_page_description">Open the default home page on launch, when swiping up on a home screen page, and when returning from other apps</string>
+
     <string name="always_reload_icons_label">Always reload icons</string>
     <string name="always_reload_icons_description">Avoid caching to reload icons immediately when theme or accent color changes</string>
     <string name="always_reload_icons_warning">This will cause icons to refresh regularly, impacting performance. Turn off if the icon pack doesn\'t update regularly.</string>
