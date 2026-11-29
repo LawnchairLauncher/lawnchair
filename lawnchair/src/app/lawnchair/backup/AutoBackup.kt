@@ -45,17 +45,14 @@ object AutoBackup {
     private const val FILE_PREFIX = "Lawnchair_Auto_Backup "
     private const val FILE_EXTENSION = ".lawnchairbackup"
 
-    // Names of files this class created: the prefix and the time. A storage provider may add a
-    // number if the name was taken ("... (1).lawnchairbackup"), and may append ".zip" for the zip
-    // MIME type, numbering before it ("....lawnchairbackup (1).zip").
-    private val backupFileName = Regex(
-        "^" + Regex.escape(FILE_PREFIX) + "\\d{4}-\\d{2}-\\d{2} \\d{2}-\\d{2}(-\\d{2})?( \\(\\d+\\))?" +
-            Regex.escape(FILE_EXTENSION) + "( \\(\\d+\\))?(\\.zip)?$",
-    )
     private const val STATE_PREFS = "auto_backup_state"
     private const val KEY_LAST_TIME = "last_time"
     private const val KEY_LAST_ERROR = "last_error"
     private const val KEY_LAST_ATTEMPT = "last_attempt"
+
+    // Document ids of the backups this class made, oldest first, one per line. Only these are
+    // ever deleted, so files the user put into the folder are safe whatever their name.
+    private const val KEY_OWN_BACKUPS = "own_backups"
     private const val RETRY_MS = 60L * 60 * 1000
     private const val DAY_MS = 24L * 60 * 60 * 1000
     private const val PREVIEW_TIMEOUT_MS = 5000L
@@ -129,76 +126,42 @@ object AutoBackup {
     }
 
     /**
-     * Deletes all but the newest [keep] automatic backups in [folder], always keeping the one just
-     * made ([newId]). Only files named like an automatic backup are considered; names sort by date.
+     * Deletes all but the newest [keep] automatic backups in [folder], the one just made ([newId])
+     * included. Only backups this class made are considered, in the order they were made.
      */
     private fun deleteOldBackups(context: Context, folder: Uri, keep: Int, newId: String) {
         val resolver = context.contentResolver
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder))
-        val backups = mutableListOf<Pair<String, String>>()
+        val files = HashSet<String>()
         resolver.query(
             children,
-            arrayOf(
-                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                DocumentsContract.Document.COLUMN_MIME_TYPE,
-            ),
+            arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_MIME_TYPE),
             null,
             null,
             null,
         )?.use { cursor ->
             while (cursor.moveToNext()) {
                 val id = cursor.getString(0) ?: continue
-                val name = cursor.getString(1) ?: continue
-                if (cursor.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) continue
-                if (id != newId && backupFileName.matches(name)) backups += id to name
+                if (cursor.getString(1) != DocumentsContract.Document.MIME_TYPE_DIR) files += id
             }
         }
-        backups.sortedByDescending { it.second }.drop(keep - 1).forEach { (id, name) ->
+        val state = stateFile(context)
+        // Backups that are gone (deleted by the user, or in another folder) are forgotten.
+        val own = (state.getString(KEY_OWN_BACKUPS, null).orEmpty().lines().filter { it.isNotEmpty() && it != newId } + newId)
+            .filter { it in files || it == newId }
+        val kept = own.takeLast(keep.coerceAtLeast(1))
+        // Backups that could not be deleted stay in the list, to be tried again next time.
+        val notDeleted = (own - kept.toSet()).filterNot { id ->
             try {
                 DocumentsContract.deleteDocument(resolver, DocumentsContract.buildDocumentUriUsingTree(folder, id))
             } catch (e: Exception) {
-                Log.w(TAG, "Could not delete old backup $name", e)
+                Log.w(TAG, "Could not delete old backup $id", e)
+                false
             }
         }
+        state.edit { putString(KEY_OWN_BACKUPS, (notDeleted + kept).joinToString("\n")) }
     }
 
-    /** Draws the home screen like the manual backup does, for the preview in the restore screen. */
-    private suspend fun capturePreview(appContext: Context): Bitmap = suspendCancellableCoroutine { continuation ->
-        val config = Configuration(appContext.resources.configuration).apply {
-            orientation = Configuration.ORIENTATION_PORTRAIT
-            val width = screenWidthDp
-            val height = screenHeightDp
-            screenWidthDp = min(width, height)
-            screenHeightDp = max(width, height)
-        }
-        val context = appContext.createConfigurationContext(config)
-        val idp = LauncherAppState.getIDP(context)
-        val themedContext = ContextThemeWrapper(context, R.style.Theme_Lawnchair)
-        val previewView = LauncherPreviewView(
-            context = themedContext,
-            idp = idp,
-            dummyInsets = true,
-            dummySmartspace = true,
-            appContext = themedContext,
-        )
-        continuation.invokeOnCancellation { previewView.destroy() }
-        previewView.addOnReadyCallback {
-            val dp = idp.getDeviceProfile(context)
-            val width = dp.deviceProperties.widthPx
-            val height = dp.deviceProperties.heightPx
-            previewView.measure(
-                MeasureSpec.makeMeasureSpec(width, EXACTLY),
-                MeasureSpec.makeMeasureSpec(height, EXACTLY),
-            )
-            previewView.layout(0, 0, width, height)
-            val bitmap = BitmapRenderer.createHardwareBitmap(width, height, previewView::draw)
-            previewView.destroy()
-            if (continuation.isActive) continuation.resume(bitmap)
-        }
-    }
-
-    // Kept outside the backed up preferences: a restored backup must not bring back old times.
     private fun stateFile(context: Context) = context.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE)
 
     private fun readStatus(context: Context): Status {
