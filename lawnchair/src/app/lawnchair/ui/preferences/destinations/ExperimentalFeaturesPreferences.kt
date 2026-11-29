@@ -75,6 +75,14 @@ fun ExperimentalFeaturesPreferences(
                 label = stringResource(R.string.show_deck_layout),
                 description = stringResource(R.string.show_deck_layout_description),
             )
+
+            // Promote when we found a more permanent place for this feature.
+            SwitchPreference(
+                adapter = prefs2.alwaysUseDefaultHomePage.getAdapter(),
+                label = stringResource(id = R.string.always_use_default_home_page_label),
+                description = stringResource(id = R.string.always_use_default_home_page_description),
+            )
+
             SwitchPreference(
                 checked = hasPermission && enableWallpaperBlur.state.value,
                 onCheckedChange = {
