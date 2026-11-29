@@ -691,7 +691,7 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
                         ? workspace.getDefaultPage()
                         : Workspace.DEFAULT_PAGE;
                 if (workspace.getNextPage() != targetPage) {
-                    workspace.post(workspace::moveToDefaultScreen);
+                    workspace.post(() -> workspace.moveToScreen(targetPage));
                 }
                 break;
             }

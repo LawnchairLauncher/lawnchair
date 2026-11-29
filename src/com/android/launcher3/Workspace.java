@@ -3965,7 +3965,13 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
      * Calls {@link #snapToPage(int)} on the {@link #DEFAULT_PAGE}, then requests focus on it.
      */
     public void moveToDefaultScreen() {
-        int page = getDefaultPage();
+        moveToScreen(getDefaultPage());
+    }
+
+    /**
+     * LC-Note: Calls {@link #snapToPage(int)} on {@code page}, then requests focus on it.
+     */
+    public void moveToScreen(int page) {
         if (!workspaceInModalState() && getNextPage() != page) {
             snapToPage(page);
         }
