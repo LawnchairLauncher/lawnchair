@@ -113,7 +113,9 @@ public class QsbContainerView extends FrameLayout {
                     continue;
                 }
                 String className = info.provider.getClassName();
-                // Skip Glance-based PremiumSearchWidgetProvider which renders empty on 3rd-party launchers
+                // Skip PremiumSearchWidgetProvider: it gates rendering on the
+                // com.google.android.feature.PREMIUM_SEARCH_WIDGET system feature and renders an
+                // empty box on unsupported devices.
                 if (className != null && className.contains("PremiumSearchWidgetProvider")) {
                     continue;
                 }
