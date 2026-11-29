@@ -63,8 +63,6 @@ import com.android.launcher3.widget.util.WidgetSizes;
  */
 public class QsbContainerView extends FrameLayout {
 
-    private static final String TAG = "QsbContainerView";
-
     public static final String SEARCH_ENGINE_SETTINGS_KEY = "selected_search_engine";
 
     /**
@@ -290,10 +288,11 @@ public class QsbContainerView extends FrameLayout {
             try {
                 mQsbWidgetHost.stopListening();
             } catch (RuntimeException e) {
-                // LC: On some Android 11 builds the widget service throws a NullPointerException
-                // from stopListening while the launcher is being destroyed (#7596). Nothing is
+                // LC-Note: On some Android 11 builds the widget service throws a NullPointerException
+                // from stopListening while the launcher is being destroyed
+                // (https://github.com/LawnchairLauncher/lawnchair/issues/7596). Nothing is
                 // left to clean up here, so don't let it crash the launcher.
-                Log.w(TAG, "Failed to stop listening for QSB widget updates", e);
+                Log.w("LC-QsbContainerView", "Failed to stop listening for QSB widget updates", e);
             }
             super.onDestroy();
         }
