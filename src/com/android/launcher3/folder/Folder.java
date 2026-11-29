@@ -1138,6 +1138,10 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
     private void closeComplete(boolean wasAnimated) {
         mIsOpen = false;
         mEditNameOnOpen = false;
+        if (mHideNameAfterEdit) {
+            mHideNameAfterEdit = false;
+            mFolderName.setVisibility(View.GONE);
+        }
 
         // TODO: Clear all active animations.
         BaseDragLayer parent = (BaseDragLayer) getParent();
@@ -1531,7 +1535,14 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         if (enableLauncherVisualRefresh() && mFolderName.getMeasuredWidth() < minTitleWidth) {
             ((MarginLayoutParams) mFolderName.getLayoutParams()).setMarginEnd(0);
             // The post is necessary for margins to be recalculated. RTL UI is shifted otherwise.
-            mFolderName.post(() -> mFolderName.setVisibility(View.GONE));
+            mFolderName.post(() -> {
+                // LC: not while the name is being edited; it is hidden when editing ends.
+                if (mEditNameOnOpen || mIsEditingName || mHideNameAfterEdit) {
+                    mHideNameAfterEdit = true;
+                    return;
+                }
+                mFolderName.setVisibility(View.GONE);
+            });
             mFooter.setGravity(Gravity.END);
         }
     }
