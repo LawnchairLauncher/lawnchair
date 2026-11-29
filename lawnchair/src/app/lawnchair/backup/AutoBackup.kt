@@ -162,6 +162,42 @@ object AutoBackup {
         state.edit { putString(KEY_OWN_BACKUPS, (notDeleted + kept).joinToString("\n")) }
     }
 
+    /** Draws the home screen like the manual backup does, for the preview in the restore screen. */
+    private suspend fun capturePreview(appContext: Context): Bitmap = suspendCancellableCoroutine { continuation ->
+        val config = Configuration(appContext.resources.configuration).apply {
+            orientation = Configuration.ORIENTATION_PORTRAIT
+            val width = screenWidthDp
+            val height = screenHeightDp
+            screenWidthDp = min(width, height)
+            screenHeightDp = max(width, height)
+        }
+        val context = appContext.createConfigurationContext(config)
+        val idp = LauncherAppState.getIDP(context)
+        val themedContext = ContextThemeWrapper(context, R.style.Theme_Lawnchair)
+        val previewView = LauncherPreviewView(
+            context = themedContext,
+            idp = idp,
+            dummyInsets = true,
+            dummySmartspace = true,
+            appContext = themedContext,
+        )
+        continuation.invokeOnCancellation { previewView.destroy() }
+        previewView.addOnReadyCallback {
+            val dp = idp.getDeviceProfile(context)
+            val width = dp.deviceProperties.widthPx
+            val height = dp.deviceProperties.heightPx
+            previewView.measure(
+                MeasureSpec.makeMeasureSpec(width, EXACTLY),
+                MeasureSpec.makeMeasureSpec(height, EXACTLY),
+            )
+            previewView.layout(0, 0, width, height)
+            val bitmap = BitmapRenderer.createHardwareBitmap(width, height, previewView::draw)
+            previewView.destroy()
+            if (continuation.isActive) continuation.resume(bitmap)
+        }
+    }
+
+    // Kept outside the backed up preferences: a restored backup must not bring back old times.
     private fun stateFile(context: Context) = context.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE)
 
     private fun readStatus(context: Context): Status {
