@@ -23,7 +23,7 @@ import static com.android.launcher3.folder.ClippedFolderIconLayoutRule.EXIT_INDE
 import static com.android.launcher3.folder.ClippedFolderIconLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW;
 import static com.android.launcher3.folder.FolderIcon.DROP_IN_ANIMATION_DURATION;
 import static com.android.launcher3.graphics.PreloadIconDrawable.newPendingIcon;
-import static com.android.launcher3.icons.BitmapInfo.FLAG_NO_BADGE;
+import static com.android.launcher3.icons.BitmapInfo.FLAG_SKIP_USER_BADGE;
 import static com.android.launcher3.icons.BitmapInfo.FLAG_THEMED;
 import static com.android.launcher3.model.data.ItemInfoWithIcon.FLAG_SHOW_DOWNLOAD_PROGRESS_MASK;
 
@@ -400,15 +400,15 @@ public class PreviewItemManager {
     }
 
     /**
-     * Returns {@link com.android.launcher3.icons.BitmapInfo#FLAG_NO_BADGE} if the user has disabled
-     * profile badges for the app in the customize dialog, otherwise 0.
+     * Returns {@link com.android.launcher3.icons.BitmapInfo#FLAG_SKIP_USER_BADGE} if the user has
+     * disabled profile badges for the app in the customize dialog, otherwise 0.
      */
     private int getBadgeFlag(ItemInfoWithIcon info) {
         ComponentKey key = info.getComponentKey();
         if (key != null && PreferenceCacheExtensionsKt.firstCached(
                 PreferenceManager2.getInstance(mContext).getAppsWithoutBadges())
                 .contains(key.toString())) {
-            return FLAG_NO_BADGE;
+            return FLAG_SKIP_USER_BADGE;
         }
         return 0;
     }

@@ -18,6 +18,7 @@ package com.android.launcher3;
 
 import static com.android.launcher3.Flags.enableMouseInteractionChanges;
 import static com.android.launcher3.graphics.ShapeDelegate.DEFAULT_PATH_SIZE;
+import static com.android.launcher3.icons.BitmapInfo.FLAG_SKIP_USER_BADGE;
 import static com.android.launcher3.icons.BitmapInfo.FLAG_THEMED;
 import static com.android.launcher3.icons.IconNormalizer.ICON_VISIBLE_AREA_FACTOR;
 import static com.android.launcher3.util.SplitConfigurationOptions.STAGE_POSITION_BOTTOM_OR_RIGHT;
@@ -776,9 +777,23 @@ public final class Utilities {
         LauncherAppState appState = LauncherAppState.getInstance(context);
         Drawable mainIcon = null;
 
+        // Per-app customization option to hide the profile badge.
+        ComponentKey badgeKey = info.getComponentKey();
+        boolean skipUserBadge = badgeKey != null && PreferenceCacheExtensionsKt.firstCached(
+                PreferenceManager2.getInstance(context).getAppsWithoutBadges())
+                .contains(badgeKey.toString());
+
         Drawable badge = null;
         if ((info instanceof ItemInfoWithIcon iiwi) && !iiwi.getMatchingLookupFlag().useLowRes()) {
-            badge = iiwi.bitmap.getBadgeDrawable(context, useTheme, getIconShapeOrNull(context));
+            if (skipUserBadge) {
+                badge = iiwi.bitmap.clone().newIcon(
+                        context,
+                        (useTheme ? FLAG_THEMED : 0) | FLAG_SKIP_USER_BADGE,
+                        getIconShapeOrNull(context)).getBadge();
+            } else {
+                badge = iiwi.bitmap.getBadgeDrawable(
+                        context, useTheme, getIconShapeOrNull(context));
+            }
         }
 
         if (info instanceof PendingAddShortcutInfo) {
@@ -810,8 +825,9 @@ public final class Utilities {
                 if (info.id != ItemInfo.NO_ID && badge == null) {
                     badge = appState.getIconCache().getShortcutInfoBadge(si).newIcon(
                             context,
-                            ThemeManager.INSTANCE.get(context).isIconThemeEnabled()
-                                    ? FLAG_THEMED : 0,
+                            (ThemeManager.INSTANCE.get(context).isIconThemeEnabled()
+                                    ? FLAG_THEMED : 0)
+                                    | (skipUserBadge ? FLAG_SKIP_USER_BADGE : 0),
                             getIconShapeOrNull(context)
                     );
                 }
@@ -860,6 +876,9 @@ public final class Utilities {
             }
         }
 
+        if (badge == null && skipUserBadge) {
+            badge = new ColorDrawable(Color.TRANSPARENT);
+        }
         if (badge == null) {
             badge = BitmapInfo.LOW_RES_INFO.withFlags(
                     UserCache.INSTANCE.get(context)
@@ -870,13 +889,6 @@ public final class Utilities {
             if (badge == null) {
                 badge = new ColorDrawable(Color.TRANSPARENT);
             }
-        }
-        // Per-app customization option to hide the profile badge.
-        ComponentKey badgeKey = info.getComponentKey();
-        if (badgeKey != null && PreferenceCacheExtensionsKt.firstCached(
-                PreferenceManager2.getInstance(context).getAppsWithoutBadges())
-                .contains(badgeKey.toString())) {
-            badge = new ColorDrawable(Color.TRANSPARENT);
         }
         return Pair.create(result, badge);
     }

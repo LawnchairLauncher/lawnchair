@@ -570,7 +570,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         ComponentKey badgeKey = info.getComponentKey();
         if (badgeKey != null && PreferenceCacheExtensionsKt.firstCached(
                 pref2.getAppsWithoutBadges()).contains(badgeKey.toString())) {
-            flags |= FLAG_NO_BADGE;
+            flags |= FLAG_SKIP_USER_BADGE;
         }
         if (mSkipUserBadge) {
             flags |= FLAG_SKIP_USER_BADGE;
