@@ -325,7 +325,7 @@ constructor(
         }
     }
 
-    /** Dismisses all unlocked tasks */
+    /** Dismisses all (LC-Note: for all unlocked tasks) */
     fun dismissAllTasks() {
         val (lockedTaskViews, unlockedTaskViews) =
             recentsView.mUtils.taskViews.partition { taskView ->
@@ -350,7 +350,9 @@ constructor(
             .start()
     }
 
-    /** Completes Clear All after dismiss animations, preserving locked tasks on all displays. */
+    /** Completes Clear All after dismiss animations, preserving locked tasks on all displays.
+     *
+     * LC-Note: Task lock feature */
     fun finishClearAll(unlockedTaskViews: List<TaskView>, hasLocalLockedTasks: Boolean) {
         if (unlockedTaskViews.isEmpty()) {
             return
@@ -393,7 +395,10 @@ constructor(
         }
     }
 
-    /** Removes only unlocked tasks after Clear All and relayouts around remaining locked tasks. */
+    /** Removes only unlocked tasks after Clear All and relayouts around remaining locked tasks.
+     *
+     * LC-Note: Task lock feature
+     */
     private fun finishPartialClearAll(unlockedTaskViews: List<TaskView>) {
         with(recentsView) {
             val unlockedGroupTasks = unlockedTaskViews.mapNotNull { it.groupTask }
@@ -452,6 +457,7 @@ constructor(
         }
     }
 
+    /** LC-Note: Task lock feature */
     private fun clearUnlockedRecentTasksGlobally(localUnlockedGroupTasks: List<GroupTask>) {
         val localRemovedTaskIds =
             localUnlockedGroupTasks.flatMapTo(HashSet()) { group -> group.tasks.map { it.key.id } }
@@ -479,6 +485,7 @@ constructor(
         }
     }
 
+    /** LC-Note: Task lock feature */
     private fun removeUnlockedGroupTask(groupTask: GroupTask) {
         val context = recentsView.context
         if (!TaskUtilLockState.isGroupTaskLocked(context, groupTask)) {
