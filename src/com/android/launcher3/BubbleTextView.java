@@ -98,6 +98,7 @@ import com.android.launcher3.model.data.WorkspaceItemInfo;
 import com.android.launcher3.popup.PopupContainerWithArrow;
 import com.android.launcher3.search.StringMatcherUtility;
 import com.android.launcher3.util.CancellableTask;
+import com.android.launcher3.util.ComponentKey;
 import com.android.launcher3.util.IntArray;
 import com.android.launcher3.util.MultiTranslateDelegate;
 import com.android.launcher3.util.SafeCloseable;
@@ -563,6 +564,12 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
                 ? info.bitmap.creationFlags : shouldUseTheme() ? FLAG_THEMED : 0;
         // Remove badge on icons smaller than 48dp.
         if (mHideBadge || mDisplay == DISPLAY_SEARCH_RESULT_SMALL) {
+            flags |= FLAG_NO_BADGE;
+        }
+        // Per-app customization option to hide the profile badge.
+        ComponentKey badgeKey = info.getComponentKey();
+        if (badgeKey != null && PreferenceCacheExtensionsKt.firstCached(
+                pref2.getAppsWithoutBadges()).contains(badgeKey.toString())) {
             flags |= FLAG_NO_BADGE;
         }
         if (mSkipUserBadge) {

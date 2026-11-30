@@ -337,6 +337,16 @@ class PreferenceManager2 @Inject constructor(
         defaultValue = setOf(),
     )
 
+    val appsWithoutBadges = preference(
+        key = stringSetPreferencesKey(name = "apps_without_badges"),
+        defaultValue = setOf(),
+        onSet = {
+            withFreshCache {
+                LauncherAppState.getInstance(context).model.forceReload()
+            }
+        },
+    )
+
     val roundedWidgets = preference(
         key = booleanPreferencesKey(name = "rounded_widgets"),
         defaultValue = context.resources.getBoolean(R.bool.config_default_rounded_widgets),
