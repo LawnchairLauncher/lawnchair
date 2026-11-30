@@ -332,6 +332,9 @@ constructor(
                 TaskUtilLockState.isTaskViewLocked(recentsView.context, taskView)
             }
         if (unlockedTaskViews.isEmpty()) {
+            if (lockedTaskViews.isNotEmpty()) {
+                finishClearAll(unlockedTaskViews, hasLocalLockedTasks = true)
+            }
             return
         }
         val unlockedSet = unlockedTaskViews.toSet()
@@ -355,6 +358,9 @@ constructor(
      * LC-Note: Task lock feature */
     fun finishClearAll(unlockedTaskViews: List<TaskView>, hasLocalLockedTasks: Boolean) {
         if (unlockedTaskViews.isEmpty()) {
+            if (hasLocalLockedTasks) {
+                clearUnlockedRecentTasksGlobally(emptyList())
+            }
             return
         }
         if (hasLocalLockedTasks) {

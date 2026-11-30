@@ -4442,7 +4442,7 @@ public abstract class RecentsView<
 
         mPendingAnimation = anim;
         mPendingAnimation.addEndListener(isSuccess -> {
-            if (isSuccess && !unlockedTaskViews.isEmpty()) {
+            if (isSuccess && (!unlockedTaskViews.isEmpty() || !lockedTaskViews.isEmpty())) {
                 mDismissUtils.finishClearAll(unlockedTaskViews, !lockedTaskViews.isEmpty());
             } else if (!isSuccess) {
                 resetTaskVisuals();
