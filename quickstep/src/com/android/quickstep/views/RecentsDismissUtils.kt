@@ -27,6 +27,7 @@ import androidx.dynamicanimation.animation.FloatValueHolder
 import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
 import com.android.internal.jank.Cuj
+import com.android.launcher3.Flags.enableDesktopExplodedView
 import com.android.launcher3.PagedView
 import com.android.launcher3.R
 import com.android.launcher3.concurrent.annotations.LightweightBackground
@@ -417,9 +418,12 @@ constructor(
                     mTopRowIdSet.remove(taskView.taskViewId)
                 }
                 if (showAsGrid() && !enableGridOnlyOverview() && focusedTaskView == null) {
-                    mUtils.taskViews.firstOrNull()?.let { nextFocused ->
+                    val nextFocused = mUtils.getFirstNonDesktopTaskView()
+                    if (nextFocused != null) {
                         setFocusedTaskViewId(nextFocused.taskViewId)
                         mTopRowIdSet.remove(mFocusedTaskViewId)
+                    } else {
+                        setFocusedTaskViewId(INVALID_TASK_ID)
                     }
                 }
                 // Batch removal can empty mTopRowIdSet or unbalance rows; recompute row
@@ -518,6 +522,15 @@ constructor(
             val unlockedTasks =
                 groupTask.tasks.filterNot { TaskUtilLockState.isTaskLocked(context, it) }
             if (unlockedTasks.isNotEmpty()) {
+                if (!enableDesktopExplodedView()) {
+                    // LC-Note: This won't bite us in the future right? Let's hope future
+                    // merges AOSP keep behaviour the same.
+                    unlockedTasks.forEach { task ->
+                        (recentsView.mUtils.getTaskContainerById(task.key.id)?.taskView
+                                as? DesktopTaskView)
+                            ?.removeMemberTask(task.key.id)
+                    }
+                }
                 uiHelperExecutor.execute {
                     unlockedTasks.forEach { task -> activityManagerWrapper.removeTask(task.key.id) }
                 }
