@@ -27,6 +27,16 @@ public class ClippedFolderIconLayoutRule {
     private boolean mIsRtl;
     private float mBaselineIconScale;
     private int mNumFolderColumns;
+    private boolean mCenterSingleItem;
+
+    /**
+     * LC-Note: App drawer folders may hold a single app when "Hide single-app folders" is off;
+     * center it there. Workspace folders keep the AOSP layout, where a lone item sits in the
+     * left slot of the two-item layout (e.g. while a folder is being created).
+     */
+    public void setCenterSingleItem(boolean centerSingleItem) {
+        mCenterSingleItem = centerSingleItem;
+    }
 
     /**
      * initialize the layout rule
@@ -137,9 +147,7 @@ public class ClippedFolderIconLayoutRule {
     }
 
     private void getPosition(int index, int curNumItems, float[] result) {
-        // LC-Note: App drawer folders may hold a single app when "Hide single-app folders" is
-        // off; center it instead of leaving it in the left slot of the two-item layout.
-        if (curNumItems == 1) {
+        if (mCenterSingleItem && curNumItems == 1) {
             result[0] = result[1] = mAvailableSpace / 2 - (mIconSize * scaleForItem(1, 0)) / 2;
             return;
         }
