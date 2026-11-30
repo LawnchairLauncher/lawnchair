@@ -55,6 +55,8 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sign
 
+import app.lawnchair.util.TaskUtilLockState
+
 /**
  * Helper class for [RecentsView]. This util class contains refactored and extracted functions from
  * RecentsView related to TaskView dismissal.
@@ -316,37 +318,107 @@ constructor(
         }
     }
 
-    /** Dismisses all */
+    /** Dismisses all unlocked tasks */
     fun dismissAllTasks() {
+        val (lockedTaskViews, unlockedTaskViews) =
+            recentsView.mUtils.taskViews.partition { taskView ->
+                TaskUtilLockState.isTaskViewLocked(recentsView.context, taskView)
+            }
+        if (unlockedTaskViews.isEmpty()) {
+            return
+        }
+        val unlockedSet = unlockedTaskViews.toSet()
         val allDismissSprings =
             recentsView.mUtils.taskViews
                 .reversed()
-                .filter { taskView -> recentsView.isTaskViewVisible(taskView) }
+                .filter { taskView ->
+                    taskView in unlockedSet && recentsView.isTaskViewVisible(taskView)
+                }
                 .mapNotNull { createDismissedTaskViewSpringAnimation(it) }
         SpringSet(SpringAnimation(FloatValueHolder()).setSpring(SpringForce(1f)))
             .playTogether(allDismissSprings)
             .addEndListener {
-                with(recentsView) {
-                    // Remove desktops first, since desks can be empty (so they have no recent
-                    // tasks), and closing all tasks on a desk doesn't always necessarily mean that
-                    // the desk will be removed. So, there are no guarantees that the below call to
-                    // `ActivityManagerWrapper::removeAllRecentTasks()` will be enough.
-                    if (areMultiDesksFlagsEnabled() && context.displayId.isExternalDisplay) {
-                        mUtils.addOnDeskAddedListener(launchNewDeskListener)
-                    }
-                    systemUiProxy.removeAllDesks()
+                if (lockedTaskViews.isEmpty()) {
+                    with(recentsView) {
+                        // Remove desktops first, since desks can be empty (so they have no recent
+                        // tasks), and closing all tasks on a desk doesn't always necessarily mean that
+                        // the desk will be removed. So, there are no guarantees that the below call to
+                        // `ActivityManagerWrapper::removeAllRecentTasks()` will be enough.
+                        if (areMultiDesksFlagsEnabled() && context.displayId.isExternalDisplay) {
+                            mUtils.addOnDeskAddedListener(launchNewDeskListener)
+                        }
+                        systemUiProxy.removeAllDesks()
 
-                    // Remove all the task views now
-                    finishRecentsAnimation(/* toRecents */ true, /* shouldPip */ false) {
-                        uiHelperExecutor.execute { activityManagerWrapper.removeAllRecentTasks() }
-                        removeAllTaskViews()
-                        if (context.displayId.isDefaultDisplay || !areMultiDesksFlagsEnabled()) {
-                            startHome()
+                        // Remove all the task views now
+                        finishRecentsAnimation(/* toRecents */ true, /* shouldPip */ false) {
+                            uiHelperExecutor.execute { activityManagerWrapper.removeAllRecentTasks() }
+                            removeAllTaskViews()
+                            if (context.displayId.isDefaultDisplay || !areMultiDesksFlagsEnabled()) {
+                                startHome()
+                            }
                         }
                     }
+                } else {
+                    finishPartialClearAll(unlockedTaskViews)
                 }
             }
             .start()
+    }
+
+    /** Removes only unlocked tasks after Clear All and relayouts around remaining locked tasks. */
+    fun finishPartialClearAll(unlockedTaskViews: List<TaskView>) {
+        with(recentsView) {
+            val unlockedGroupTasks = unlockedTaskViews.mapNotNull { it.groupTask }
+            val isDismissingRunningTask = unlockedTaskViews.any { it.isRunningTask }
+            val performRemovalAndRelayout = {
+                resetTaskVisuals()
+                mAnyTaskHasBeenDismissed = true
+                unlockedGroupTasks.forEach { removeGroupTaskInternal(it) }
+                unlockedTaskViews.forEach { taskView ->
+                    removeViewInLayout(taskView)
+                    mTopRowIdSet.remove(taskView.taskViewId)
+                }
+                if (showAsGrid() && !enableGridOnlyOverview() && focusedTaskView == null) {
+                    mUtils.taskViews.firstOrNull()?.let { nextFocused ->
+                        setFocusedTaskViewId(nextFocused.taskViewId)
+                        mTopRowIdSet.remove(mFocusedTaskViewId)
+                    }
+                }
+                updateTaskSize()
+                mUtils.updateChildTaskOrientations()
+                updateScrollSynchronously()
+                loadVisibleTaskData(TaskView.FLAG_UPDATE_ALL)
+                val highestVisibleTaskView = getHighestVisibleTaskView()
+                if (showAsGrid() && highestVisibleTaskView != null) {
+                    rebalanceTasksInGrid(highestVisibleTaskView)
+                }
+                val targetPage =
+                    mUtils.getLastTaskView()?.let { indexOfChild(it) } ?: firstTaskViewIndex
+                pageBeginTransition()
+                currentPage = targetPage.coerceIn(0, (pageCount - 1).coerceAtLeast(0))
+                dispatchScrollChanged()
+                updateActionsViewFocusedScroll()
+                if (
+                    isClearAllHidden &&
+                        !(mContainer as ActivityContext)
+                            .getDeviceProfile()
+                            .deviceProperties
+                            .isTablet
+                ) {
+                    actionsView.updateDisabledFlags(OverviewActionsView.DISABLED_SCROLLING, false)
+                }
+                updateCurrentTaskActionsVisibility()
+                onDismissAnimationEnds()
+                mTaskViewsDismissPrimaryTranslations.clear()
+            }
+            if (isDismissingRunningTask) {
+                finishRecentsAnimation(/* toRecents */ true, /* shouldPip */ false) {
+                    performRemovalAndRelayout()
+                }
+            } else {
+                performRemovalAndRelayout()
+            }
+        }
     }
 
     /** Bounce neighboring tasks due to a canceled dismiss or the reflow of tasks after dismiss. */
