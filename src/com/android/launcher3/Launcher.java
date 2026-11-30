@@ -1642,10 +1642,13 @@ public class Launcher extends StatefulActivity<LauncherState>
                     mAppsView.reset(isStarted() /* animate */);
                 }
 
-                if (shouldMoveToDefaultScreen && !mWorkspace.isHandlingTouch()) {
+                // LC-Note: Always use default home page feature
+                boolean useDefaultOnReturn = mWorkspace.isDefaultHomePageEverywhereEnabled();
+                if ((shouldMoveToDefaultScreen || useDefaultOnReturn)
+                        && !mWorkspace.isHandlingTouch()) {
                     if (mWorkspace.getNextPage() != mWorkspace.getDefaultPage()) {
                         mWorkspace.post(mWorkspace::moveToDefaultScreen);
-                    } else {
+                    } else if (shouldMoveToDefaultScreen) {
                         handleHomeTap();
                     }
                 }
