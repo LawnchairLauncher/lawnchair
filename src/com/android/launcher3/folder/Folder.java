@@ -1049,6 +1049,11 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         int size = getIconsInReadingOrder().size();
         if (size <= 1) {
             Log.d(TAG, "Couldn't animate folder closed because there's " + size + " icons");
+            // LC-Note: A single-app drawer folder can be open (see shouldAnimateOpen), so its
+            // opening animation may still run; cancel it so it can't set STATE_OPEN afterwards.
+            if (isInAppDrawer()) {
+                cancelRunningAnimations();
+            }
             closeComplete(false);
             post(this::announceAccessibilityChanges);
             return;
