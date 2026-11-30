@@ -23,6 +23,7 @@ import static com.android.launcher3.folder.ClippedFolderIconLayoutRule.EXIT_INDE
 import static com.android.launcher3.folder.ClippedFolderIconLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW;
 import static com.android.launcher3.folder.FolderIcon.DROP_IN_ANIMATION_DURATION;
 import static com.android.launcher3.graphics.PreloadIconDrawable.newPendingIcon;
+import static com.android.launcher3.icons.BitmapInfo.FLAG_NO_BADGE;
 import static com.android.launcher3.icons.BitmapInfo.FLAG_THEMED;
 import static com.android.launcher3.model.data.ItemInfoWithIcon.FLAG_SHOW_DOWNLOAD_PROGRESS_MASK;
 
@@ -50,6 +51,7 @@ import com.android.launcher3.model.data.FolderInfo;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.data.ItemInfoWithIcon;
 import com.android.launcher3.model.data.WorkspaceItemInfo;
+import com.android.launcher3.util.ComponentKey;
 import com.android.launcher3.views.ActivityContext;
 
 import java.util.ArrayList;
@@ -57,6 +59,8 @@ import java.util.List;
 import java.util.function.Predicate;
 
 import app.lawnchair.preferences.PreferenceManager;
+import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
+import app.lawnchair.preferences2.PreferenceManager2;
 
 /**
  * Manages the drawing and animations of {@link PreviewItemDrawingParams} for a
@@ -396,6 +400,20 @@ public class PreviewItemManager {
     }
 
     /**
+     * Returns {@link com.android.launcher3.icons.BitmapInfo#FLAG_NO_BADGE} if the user has disabled
+     * profile badges for the app in the customize dialog, otherwise 0.
+     */
+    private int getBadgeFlag(ItemInfoWithIcon info) {
+        ComponentKey key = info.getComponentKey();
+        if (key != null && PreferenceCacheExtensionsKt.firstCached(
+                PreferenceManager2.getInstance(mContext).getAppsWithoutBadges())
+                .contains(key.toString())) {
+            return FLAG_NO_BADGE;
+        }
+        return 0;
+    }
+
+    /**
      * Updates a folder preview entry with the item's drawable, bounds, and folder callback.
      * Item icons follow the containing folder's workspace or drawer themed-icon preference;
      * pending installs and app pairs use their dedicated drawables.
@@ -411,7 +429,7 @@ public class PreviewItemManager {
             if (isActivePendingIcon(wii)) {
                 p.drawable = newPendingIcon(mContext, wii);
             } else {
-                p.drawable = wii.newIcon(mContext, FLAG_THEMED);
+                p.drawable = wii.newIcon(mContext, FLAG_THEMED | getBadgeFlag(wii));
             }
             p.drawable.setBounds(0, 0, iconSize, iconSize);
         } else if (item instanceof AppPairInfo api) {
@@ -425,7 +443,7 @@ public class PreviewItemManager {
             boolean themed = mIcon.isInAppDrawer()
                     ? prefs.getDrawerThemedIcons().get()
                     : prefs.getThemedIcons().get();
-            p.drawable = withIcon.newIcon(mContext, themed ? FLAG_THEMED : 0, themed);
+            p.drawable = withIcon.newIcon(mContext, (themed ? FLAG_THEMED : 0) | getBadgeFlag(withIcon), themed);
             p.drawable.setBounds(0, 0, iconSize, iconSize);
         }
 

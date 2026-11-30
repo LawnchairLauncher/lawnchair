@@ -93,6 +93,7 @@ import com.android.launcher3.pm.UserCache;
 import com.android.launcher3.shortcuts.ShortcutKey;
 import com.android.launcher3.shortcuts.ShortcutRequest;
 import com.android.launcher3.testing.shared.ResourceUtils;
+import com.android.launcher3.util.ComponentKey;
 import com.android.launcher3.util.FlagOp;
 import com.android.launcher3.util.IntArray;
 import com.android.launcher3.util.PackageManagerHelper;
@@ -110,6 +111,8 @@ import java.util.function.Predicate;
 
 import app.lawnchair.icons.ExtendedBitmapDrawable;
 import app.lawnchair.preferences.PreferenceManager;
+import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
+import app.lawnchair.preferences2.PreferenceManager2;
 
 /**
  * Various utilities shared amongst the Launcher's classes.
@@ -867,6 +870,13 @@ public final class Utilities {
             if (badge == null) {
                 badge = new ColorDrawable(Color.TRANSPARENT);
             }
+        }
+        // Per-app customization option to hide the profile badge.
+        ComponentKey badgeKey = info.getComponentKey();
+        if (badgeKey != null && PreferenceCacheExtensionsKt.firstCached(
+                PreferenceManager2.getInstance(context).getAppsWithoutBadges())
+                .contains(badgeKey.toString())) {
+            badge = new ColorDrawable(Color.TRANSPARENT);
         }
         return Pair.create(result, badge);
     }
