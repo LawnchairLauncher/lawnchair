@@ -4443,23 +4443,7 @@ public abstract class RecentsView<
         mPendingAnimation = anim;
         mPendingAnimation.addEndListener(isSuccess -> {
             if (isSuccess && !unlockedTaskViews.isEmpty()) {
-                if (lockedTaskViews.isEmpty()) {
-                    // Remove desktops first, since desks can be empty (so they have no recent
-                    // tasks), and closing all tasks on a desk doesn't always necessarily mean that
-                    // the desk will be removed. So, there are no guarantees that the below call to
-                    // `ActivityManagerWrapper::removeAllRecentTasks()` will be enough.
-                    SystemUiProxy.INSTANCE.get(getContext()).removeAllDesks();
-
-                    // Remove all the task views now
-                    finishRecentsAnimation(true /* toRecents */, false /* shouldPip */, () -> {
-                        UI_HELPER_EXECUTOR.getHandler().post(
-                                ActivityManagerWrapper.getInstance()::removeAllRecentTasks);
-                        removeAllTaskViews();
-                        startHome();
-                    });
-                } else {
-                    mDismissUtils.finishPartialClearAll(unlockedTaskViews);
-                }
+                mDismissUtils.finishClearAll(unlockedTaskViews, !lockedTaskViews.isEmpty());
             } else if (!isSuccess) {
                 resetTaskVisuals();
             }
