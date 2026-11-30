@@ -261,6 +261,8 @@ constructor(
             FloatPropertyCompat.createFloatPropertyCompat(
                 dismissedTaskView.secondaryDismissTranslationProperty
             )
+        // LC-Note: Task lock feature
+        val isLocked = TaskUtilLockState.isTaskViewLocked(recentsView.context, dismissedTaskView)
         var previousDisplacement = taskDismissFloatProperty.getValue(dismissedTaskView)
         // Animate dismissed task towards dismissal or rest state.
         val dismissedTaskViewSpringAnimation =
@@ -276,7 +278,7 @@ constructor(
                         abs(previousDisplacement) >= abs(dismissedTaskData.dismissThreshold)
                     val currentBeyondThreshold =
                         abs(currentDisplacement) >= abs(dismissedTaskData.dismissThreshold)
-                    if (previousBeyondThreshold != currentBeyondThreshold) {
+                    if (!isLocked && previousBeyondThreshold != currentBeyondThreshold) {
                         msdlPlayerWrapper.playToken(MSDLToken.SWIPE_THRESHOLD_INDICATOR)
                     }
                     previousDisplacement = currentDisplacement
