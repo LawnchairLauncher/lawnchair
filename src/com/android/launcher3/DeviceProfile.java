@@ -403,8 +403,8 @@ public class DeviceProfile {
         boolean isTaskBarEnabled = PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getEnableTaskbarOnPhone());
         boolean taskbarOrBubbleBarOnPhones = enableTinyTaskbar()
                 || (enableBubbleBar() && enableBubbleBarOnPhones());
-        isTaskbarPresent = isTaskBarEnabled && (mDeviceProperties.isTablet() || (taskbarOrBubbleBarOnPhones && isGestureMode))
-                && wmProxy.isTaskbarDrawnInProcess();
+        // LC-TODO: Maybe we hook this up with taskbarOrBubbleBarOnPhones next time
+        isTaskbarPresent = isTaskBarEnabled && wmProxy.isTaskbarDrawnInProcess();
 
         // Some more constants.
         context = getContext(context, info, inv.isFixedLandscape
