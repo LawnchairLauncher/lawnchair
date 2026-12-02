@@ -388,6 +388,11 @@ public class AlphabeticalAppsList<T extends Context & ActivityContext> implement
         return position;
     }
 
+    /** LC-Note: Lets Lawnchair hide apps in the private space section. */
+    protected boolean isHiddenApp(AppInfo info) {
+        return false;
+    }
+
     private int addPrivateSpaceApps(int position) {
 
         /* LC-Note: Fix for missing flags and account for NCDFE */
@@ -420,7 +425,9 @@ public class AlphabeticalAppsList<T extends Context & ActivityContext> implement
 
 
         // Split of private space apps into user-installed and system apps.
+        // LC-Note: Drop apps hidden in Lawnchair; mItemFilter only covers the main list.
         Map<Boolean, List<AppInfo>> split = mPrivateApps.stream()
+                .filter(info -> !isHiddenApp(info))
                 .collect(Collectors.partitioningBy(mPrivateProviderManager
                                 .splitIntoUserInstalledAndSystemApps(mActivityContext)));
 

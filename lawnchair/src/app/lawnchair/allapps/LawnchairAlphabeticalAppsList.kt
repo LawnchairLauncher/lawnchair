@@ -85,6 +85,8 @@ class LawnchairAlphabeticalAppsList<T>(
         onAppsUpdated()
     }
 
+    override fun isHiddenApp(info: AppInfo): Boolean = hiddenApps.contains(info.toComponentKey().toString())
+
     override fun addAppsWithSections(appList: List<AppInfo?>?, startPosition: Int): Int {
         if (appList.isNullOrEmpty()) return startPosition
         val drawerListDefault = prefs.drawerList.get()
