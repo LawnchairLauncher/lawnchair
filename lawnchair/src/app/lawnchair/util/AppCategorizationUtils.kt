@@ -1,9 +1,9 @@
 package app.lawnchair.util
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import app.lawnchair.flowerpot.Flowerpot
 import com.android.launcher3.model.data.AppInfo
-import com.android.launcher3.util.ApplicationInfoWrapper
 import com.android.launcher3.util.PackageManagerHelper
 
 /**
@@ -23,12 +23,12 @@ fun categorizeAppsWithSystemAndGoogle(
 
     apps.forEach { app ->
         val packageName = app.targetPackage ?: return@forEach
-        val intent = app.intent
 
-        // Check if it's a Google app first (Google apps can also be system apps)
+        // Check if it's a Google app first (Google apps can also be system apps).
+        // appInfoFlags is read when the app is loaded, so no PackageManager call on the UI thread.
         when {
             packageName.startsWith("com.google.") -> googleApps.add(app)
-            intent != null && ApplicationInfoWrapper(context, intent).isSystem() -> systemApps.add(app)
+            app.appInfoFlags hasFlag ApplicationInfo.FLAG_SYSTEM -> systemApps.add(app)
             else -> otherApps.add(app)
         }
     }
