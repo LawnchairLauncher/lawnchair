@@ -42,6 +42,7 @@ import com.android.launcher3.model.AllAppsList
 import com.android.launcher3.model.BgDataModel
 import com.android.launcher3.model.ItemInstallQueue
 import com.android.launcher3.model.ModelTaskController
+import com.android.launcher3.model.data.AppInfo
 import com.android.launcher3.model.data.ItemInfoWithIcon.FLAG_DISABLED_QUIET_USER
 import com.android.launcher3.pm.UserCache
 import com.android.launcher3.shortcuts.ShortcutKey
@@ -76,17 +77,27 @@ object WebAppsHelper {
     private const val KEY_RETAINED = "retained_shortcuts"
     private const val SEPARATOR = "/"
 
-    private val BROWSER_PROBE = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"))
-        .addCategory(Intent.CATEGORY_BROWSABLE)
+    /** Any http(s) URL: only activities without a host restriction match it. */
+    private val BROWSER_PROBES = listOf("http", "https").map {
+        Intent(Intent.ACTION_VIEW, Uri.parse("$it://example.com")).addCategory(Intent.CATEGORY_BROWSABLE)
+    }
 
     private val callbackRegistered = AtomicBoolean(false)
 
     fun isEnabled(context: Context): Boolean = PreferenceManager.getInstance(context).drawerWebApps.get()
 
-    /** Packages of all installed web browsers. */
+    /**
+     * Packages of all installed web browsers: apps that open any http and https link. This is how
+     * Android itself tells browsers apart from apps that only handle links of certain hosts
+     * (`IntentFilter#handleAllWebDataURI`, which qualifies apps for the browser role).
+     */
     fun getBrowserPackages(context: Context): Set<String> = try {
-        context.packageManager.queryIntentActivities(BROWSER_PROBE, PackageManager.MATCH_ALL)
-            .mapNotNullTo(mutableSetOf()) { it.activityInfo?.packageName }
+        BROWSER_PROBES
+            .map { probe ->
+                context.packageManager.queryIntentActivities(probe, PackageManager.MATCH_ALL)
+                    .mapNotNullTo(mutableSetOf()) { it.activityInfo?.packageName }
+            }
+            .reduce { browsers, packages -> browsers.apply { retainAll(packages) } }
     } catch (e: RuntimeException) {
         Log.w(TAG, "Unable to query browsers", e)
         emptySet()
@@ -119,22 +130,29 @@ object WebAppsHelper {
         user: UserHandle,
         packageName: String?,
     ): Boolean {
-        val removed = apps.data.removeAll {
-            it is WebAppInfo && it.user == user &&
-                (packageName == null || it.shortcutInfo.`package` == packageName)
+        val isAffected = { info: AppInfo ->
+            info is WebAppInfo && info.user == user &&
+                (packageName == null || info.shortcutInfo.`package` == packageName)
         }
-        val added = queryWebApps(context, user, packageName).map { si ->
-            WebAppInfo(si).also { info ->
-                iconCache.getShortcutIcon(info, CacheableShortcutInfo(si, context))
-                if (context.getSystemService(UserManager::class.java)?.isQuietModeEnabled(user) == true) {
-                    info.runtimeStatusFlags = info.runtimeStatusFlags or FLAG_DISABLED_QUIET_USER
-                }
-                apps.updateSectionName(info)
-            }
+        val quiet = context.getSystemService(UserManager::class.java)?.isQuietModeEnabled(user) == true
+        val current = queryWebApps(context, user, packageName).map { si ->
+            WebAppInfo(si).also { if (quiet) it.runtimeStatusFlags = it.runtimeStatusFlags or FLAG_DISABLED_QUIET_USER }
         }
-        apps.data.addAll(added)
-        return removed || added.isNotEmpty()
+        val previous = apps.data.filter(isAffected).map { (it as WebAppInfo).state }
+        if (previous.toSet() == current.map { it.state }.toSet()) return false
+
+        current.forEach { info ->
+            iconCache.getShortcutIcon(info, CacheableShortcutInfo(info.shortcutInfo, context))
+            apps.updateSectionName(info)
+        }
+        apps.data.removeAll(isAffected)
+        apps.data.addAll(current)
+        return true
     }
+
+    /** Everything shown in All Apps; the timestamp changes whenever the shortcut (icon) changes. */
+    private val WebAppInfo.state
+        get() = listOf(shortcutKey, title, shortcutInfo.lastChangedTimestamp, runtimeStatusFlags)
 
     private fun queryWebApps(context: Context, user: UserHandle, packageName: String?): List<ShortcutInfo> {
         if (!isEnabled(context)) return emptyList()
@@ -183,17 +201,21 @@ object WebAppsHelper {
 
     /** Removes a web app everywhere: All Apps, home screen and its pin. */
     fun removeWebApp(context: Context, key: ShortcutKey) {
-        forget(context, key)
-        LauncherAppState.INSTANCE.get(context).model.enqueueModelUpdateTask { taskController, dataModel, apps ->
-            // Once the deletion is persisted the shortcut gets unpinned by the model
+        val model = LauncherAppState.INSTANCE.get(context).model
+        model.enqueueModelUpdateTask { taskController, _, apps ->
+            // Removes home screen icons from the model in a separate model task
             taskController.deleteAndBindComponentsRemoved(
                 ItemInfoMatcher.ofShortcutKeys(setOf(key)),
                 "web app removed by user",
             )
-            // Unpin right away if it was only in All Apps
-            dataModel.updateShortcutPinnedState(taskController.context, key.user)
             if (apps.data.removeAll { it is WebAppInfo && it.shortcutKey == key }) {
                 taskController.bindAllApps(apps)
+            }
+            // Only forget the web app once its icons are gone, otherwise the pinned state sync
+            // would remember it again while they are still on the home screen.
+            model.enqueueModelUpdateTask { controller, dataModel, _ ->
+                forget(controller.context, key)
+                dataModel.updateShortcutPinnedState(controller.context, key.user)
             }
         }
     }
