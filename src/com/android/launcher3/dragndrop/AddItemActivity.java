@@ -130,6 +130,8 @@ public class AddItemActivity extends BaseActivity
             finish();
             return;
         }
+        // LC-Note: Install web apps (PWAs) like apps, without the confirmation sheet
+        if (app.lawnchair.webapps.WebAppsHelper.handlePinRequest(this, mRequest)) return;
 
         mApp = LauncherAppState.getInstance(this);
         mIdp = mApp.getInvariantDeviceProfile();
