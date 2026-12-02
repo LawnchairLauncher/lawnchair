@@ -32,16 +32,29 @@ public class ActivityOptionsCompatVT extends ActivityOptionsCompatVS {
             @NonNull Handler callbackHandler,
             Runnable callback,
             Runnable finishedListener) {
-        return ActivityOptions.makeCustomTaskAnimation(
-                context,
-                enterResId,
-                exitResId,
-                callbackHandler,
-                elapsedRealTime -> {
-                    if (callback != null) {
-                        callbackHandler.post(callback);
-                    }
-                },
-                null /* finishedListener */);
+        // LC-Note: not makeCustomTaskAnimation. It sets overrideTaskTransition, which needs
+        // START_TASKS_FROM_RECENTS (system launchers only), so Android 13 rejects the start; for
+        // widget configure activities (sent as a PendingIntent) it fails silently.
+        try {
+            return ActivityOptions.makeCustomAnimation(
+                    context,
+                    enterResId,
+                    exitResId,
+                    0 /* backgroundColor */,
+                    callbackHandler,
+                    elapsedRealTime -> {
+                        if (callback != null) {
+                            callbackHandler.post(callback);
+                        }
+                    },
+                    elapsedRealTime -> {
+                        if (finishedListener != null) {
+                            callbackHandler.post(finishedListener);
+                        }
+                    });
+        } catch (Throwable t) {
+            // Hidden overload missing or blocked on this ROM.
+            return ActivityOptions.makeCustomAnimation(context, enterResId, exitResId);
+        }
     }
 }
