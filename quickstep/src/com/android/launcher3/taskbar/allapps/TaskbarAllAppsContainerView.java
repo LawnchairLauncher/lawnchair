@@ -17,10 +17,13 @@ package com.android.launcher3.taskbar.allapps;
 
 import android.content.Context;
 import android.util.AttributeSet;
+import android.view.View;
 
 import androidx.annotation.Nullable;
 
+import com.android.launcher3.R;
 import com.android.launcher3.allapps.ActivityAllAppsContainerView;
+import com.android.launcher3.allapps.search.AllAppsSearchUiDelegate;
 import com.android.launcher3.taskbar.overlay.TaskbarOverlayContext;
 
 import java.util.Optional;
@@ -37,6 +40,18 @@ public class TaskbarAllAppsContainerView extends
 
     public TaskbarAllAppsContainerView(Context context, AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
+    }
+
+    @Override
+    // LC-Note: Taskbar allapps search feature
+    protected AllAppsSearchUiDelegate createSearchUiDelegate() {
+        return new AllAppsSearchUiDelegate(this) {
+            @Override
+            public View inflateSearchBar() {
+                return getLayoutInflater().inflate(
+                        R.layout.taskbar_search_container_all_apps, mAppsView, false);
+            }
+        };
     }
 
     void setOnInvalidateHeaderListener(OnInvalidateHeaderListener onInvalidateHeaderListener) {

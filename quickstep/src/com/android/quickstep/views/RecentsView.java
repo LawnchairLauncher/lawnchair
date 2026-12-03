@@ -268,6 +268,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
+import app.lawnchair.util.TaskUtilLockState;
+
 /**
  * A list of recent tasks.
  *
@@ -3167,7 +3169,7 @@ public abstract class RecentsView<
         }
     }
 
-    private void setFocusedTaskViewId(int viewId) {
+    void setFocusedTaskViewId(int viewId) {
         mFocusedTaskViewId = viewId;
     }
 
@@ -4427,26 +4429,23 @@ public abstract class RecentsView<
         }
         PendingAnimation anim = new PendingAnimation(duration);
 
+        List<TaskView> lockedTaskViews = new ArrayList<>();
+        List<TaskView> unlockedTaskViews = new ArrayList<>();
         for (TaskView taskView : getTaskViews()) {
-            addDismissedTaskAnimations(taskView, duration, anim);
+            if (TaskUtilLockState.INSTANCE.isTaskViewLocked(getContext(), taskView)) {
+                lockedTaskViews.add(taskView);
+            } else {
+                unlockedTaskViews.add(taskView);
+                addDismissedTaskAnimations(taskView, duration, anim);
+            }
         }
 
         mPendingAnimation = anim;
         mPendingAnimation.addEndListener(isSuccess -> {
-            if (isSuccess) {
-                // Remove desktops first, since desks can be empty (so they have no recent tasks),
-                // and closing all tasks on a desk doesn't always necessarily mean that the desk
-                // will be removed. So, there are no guarantees that the below call to
-                // `ActivityManagerWrapper::removeAllRecentTasks()` will be enough.
-                SystemUiProxy.INSTANCE.get(getContext()).removeAllDesks();
-
-                // Remove all the task views now
-                finishRecentsAnimation(true /* toRecents */, false /* shouldPip */, () -> {
-                    UI_HELPER_EXECUTOR.getHandler().post(
-                            ActivityManagerWrapper.getInstance()::removeAllRecentTasks);
-                    removeAllTaskViews();
-                    startHome();
-                });
+            if (isSuccess && (!unlockedTaskViews.isEmpty() || !lockedTaskViews.isEmpty())) {
+                mDismissUtils.finishClearAll(unlockedTaskViews, !lockedTaskViews.isEmpty());
+            } else if (!isSuccess) {
+                resetTaskVisuals();
             }
             mPendingAnimation = null;
         });
@@ -4563,7 +4562,8 @@ public abstract class RecentsView<
 
     private void dismissCurrentTask() {
         TaskView taskView = getNextPageTaskView();
-        if (taskView != null) {
+        if (taskView != null
+                && !TaskUtilLockState.INSTANCE.isTaskViewLocked(getContext(), taskView)) {
             dismissTaskView(taskView, true /*animateTaskView*/, true /*removeTask*/);
         }
     }
