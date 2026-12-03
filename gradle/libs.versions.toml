@@ -9,14 +9,14 @@ accompanist = "0.37.3"
 opto = "1.0.18"
 protobuf = "4.36.2"
 retrofit = "3.0.0"
-dagger = "2.60.1"
+dagger = "2.61"
 libsu = "6.0.0"
 refine = "4.4.0"
 exifinterface = "1.4.2"
 
 guava = "33.7.2-jre"
 junitVersion = "4.13.2"
-mockito = "5.24.0"
+mockito = "5.25.0"
 mockitoKotlin = "6.4.0"
 truth = "1.4.5"
 testRules = "1.7.0"
@@ -66,7 +66,7 @@ androidx-uiautomator = "androidx.test.uiautomator:uiautomator:2.4.1"
 androidx-window = "androidx.window:window:1.5.1"
 
 # Compose
-compose-bom = "androidx.compose:compose-bom:2026.11.01"
+compose-bom = "androidx.compose:compose-bom:2026.12.00"
 compose-foundation = { module = "androidx.compose.foundation:foundation" }
 compose-foundation-layout = { module = "androidx.compose.foundation:foundation-layout" }
 compose-material-icons = "androidx.compose.material:material-icons-extended:1.7.8"
@@ -143,7 +143,7 @@ xdrop-fuzzywuzzy = "me.xdrop:fuzzywuzzy:1.4.0"
 errorprone-annotations = "com.google.errorprone:error_prone_annotations:2.53.0"
 # Dummy to get renovate updates, the version is used in rootProject build.gradle with spotless.
 ktlint = "com.pinterest.ktlint:ktlint-cli:1.8.0"
-composeRules = "io.nlopez.compose.rules:ktlint:0.6.8"
+composeRules = "io.nlopez.compose.rules:ktlint:0.6.10"
 google-guava = { group = "com.google.guava", name = "guava", version.ref = "guava" }
 androidx-exifinterface = { group = "androidx.exifinterface", name = "exifinterface", version.ref = "exifinterface" }
 

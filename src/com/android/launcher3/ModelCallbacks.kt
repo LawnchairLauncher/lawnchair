@@ -71,7 +71,11 @@ class ModelCallbacks(private var launcher: Launcher) : BgDataModel.Callbacks {
             AbstractFloatingView.TYPE_ALL and AbstractFloatingView.TYPE_REBIND_SAFE.inv(),
         )
         workspaceLoading = true
-        synchronouslyBoundPages = IntSet()
+
+        // LC-Note: Always use default home page feature
+        if (launcher.workspace.isDefaultHomePageEverywhereEnabled) {
+            synchronouslyBoundPages = IntSet()
+        }
 
         // Clear the workspace because it's going to be rebound
         launcher.dragController.cancelDrag()
@@ -141,20 +145,32 @@ class ModelCallbacks(private var launcher: Launcher) : BgDataModel.Callbacks {
         launcher.workspace.restoreInstanceStateForRemainingPages()
         workspaceLoading = false
         launcher.processActivityResult()
+
+        // LC-Note: Always use default home page feature touch this place!
+        val useDefaultEverywhere = launcher.workspace.isDefaultHomePageEverywhereEnabled
+
         val currentPage =
             if (pagesBoundFirst != null && !pagesBoundFirst.isEmpty) {
                 val pageIndex = launcher.workspace.getPageIndexForScreenId(pagesBoundFirst.array[0])
-                if (pageIndex != PagedView.INVALID_PAGE) pageIndex else launcher.workspace.defaultPage
-            } else {
+                if (useDefaultEverywhere && pageIndex == PagedView.INVALID_PAGE) {
+                    launcher.workspace.defaultPage
+                } else {
+                    pageIndex
+                }
+            } else if (useDefaultEverywhere) {
                 launcher.workspace.defaultPage
+            } else {
+                PagedView.INVALID_PAGE
             }
         // When undoing the removal of the last item on a page, return to that page.
         // Since we are just resetting the current page without user interaction,
         // override the previous page so we don't log the page switch.
         launcher.workspace.setCurrentPage(currentPage, currentPage /* overridePrevPage */)
-        launcher.workspace.runOnPageScrollsInitialized {
-            if (launcher.workspace.currentPage != currentPage) {
-                launcher.workspace.setCurrentPage(currentPage, currentPage)
+        if (useDefaultEverywhere) {
+            launcher.workspace.runOnPageScrollsInitialized {
+                if (launcher.workspace.currentPage != currentPage) {
+                    launcher.workspace.setCurrentPage(currentPage, currentPage)
+                }
             }
         }
         pagesToBindSynchronously = IntSet()
@@ -262,12 +278,13 @@ class ModelCallbacks(private var launcher: Launcher) : BgDataModel.Callbacks {
     private fun getPagesToBindSynchronously(orderedScreenIds: IntArray): IntSet {
         // If workspace binding is still in progress, getCurrentPageScreenIds won't be
         // accurate, and we should use mSynchronouslyBoundPages that's set during initial binding.
+        // LC-Note: Always use default home page feature touch this place!
         val visibleIds =
             when {
                 !pagesToBindSynchronously.isEmpty -> pagesToBindSynchronously
                 !workspaceLoading -> launcher.workspace.currentPageScreenIds
                 !synchronouslyBoundPages.isEmpty -> synchronouslyBoundPages
-                else -> {
+                launcher.workspace.isDefaultHomePageEverywhereEnabled -> {
                     val screenIds =
                         if (
                             launcher.deviceProfile.deviceProperties.isTwoPanels &&
@@ -298,6 +315,7 @@ class ModelCallbacks(private var launcher: Launcher) : BgDataModel.Callbacks {
                         }
                     IntSet.wrap(defaultScreenId)
                 }
+                else -> synchronouslyBoundPages
             }
         // Launcher IntArray has the same name as Kotlin IntArray
         val result = IntSet()
