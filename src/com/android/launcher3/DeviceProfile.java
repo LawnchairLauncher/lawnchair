@@ -2139,7 +2139,8 @@ public class DeviceProfile {
                     mInsets.left + getDropTargetProfile().getBarSizePx() + edgeMarginPx,
                     mInsets.top,
                     mInsets.left + mDeviceProperties.getAvailableWidthPx() - hotseatBarSizePx - edgeMarginPx,
-                    mInsets.top + mDeviceProperties.getAvailableHeightPx());
+                    mInsets.top + mDeviceProperties.getAvailableHeightPx()
+                            - (isTaskbarPresent ? getTaskbarProfile().getHeight() : 0));
         } else {
             // Folders should only appear below the drop target bar and above the hotseat
             int hotseatTop = isTaskbarPresent
