@@ -130,7 +130,7 @@
     <string name="my_folder_label">我的資料夾</string>
     <string name="sort_active_items_action">排序使用中項目</string>
     <!-- A11y description -->
-    <string name="accessibility_service_description">當您使用手勢執行某些操作（如鎖定手機）時，Lawnchair 需要無障礙權限。 \n\nLawnchair 不會監視您的操作，儘管所有無障礙服務都要求此項權限。 Lawnchair 會丟棄系統發送的任何事件。 \n\n若要鎖定手機或開啟最近使用畫面，Lawnchair 會使用 performGlobalAction 無障礙服務。</string>
+    <string name="accessibility_service_description">當您使用手勢執行某些操作（如鎖定手機）時，Lawnchair 需要無障礙權限。\n\nLawnchair 不會監視您的操作，儘管所有無障礙服務都要求此項權限。Lawnchair 會丟棄系統發送的任何事件。\n\n若要鎖定手機或開啟最近使用畫面，Lawnchair 會使用 performGlobalAction 無障礙服務。</string>
     <string name="x_with_y_count">%1$s (%2$d)</string>
     <string name="x_by_y">%1$d &#xd7; %2$d</string>
     <string name="x_and_y">%1$s &amp; %2$s</string>
@@ -153,7 +153,7 @@
     <string name="general_label">一般</string>
     <string name="general_description">色彩、圖示套件、通知圓點</string>
     <string name="home_screen_label">主畫面</string>
-    <string name="home_screen_description">來源、網格、圖示</string>
+    <string name="home_screen_description">訂閱、網格、圖示</string>
     <string name="home_screen_actions">主畫面操作</string>
     <string name="dock_label">底欄</string>
     <string name="dock_description">搜尋列、圖示數量</string>
@@ -286,8 +286,8 @@
     <!-- Icon shapes (Material 3 Expressive) -->
     <string name="icon_shape_very_sunny">陽光充沛</string>
     <string name="icon_shape_complex_clover">Complex clover</string>
-    <string name="icon_shape_four_sided_cookie">四邊形曲奇</string>
-    <string name="icon_shape_seven_sided_cookie">七邊形曲奇</string>
+    <string name="icon_shape_four_sided_cookie">四瓣花形</string>
+    <string name="icon_shape_seven_sided_cookie">七瓣花形</string>
     <string name="icon_shape_arch">拱形</string>
     <!-- Additional icon shapes -->
     <string name="icon_shape_cloudy">Cloudy</string>

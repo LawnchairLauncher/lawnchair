@@ -341,6 +341,10 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     PreferenceManager2 mPreferenceManager2;
     private PanToMoveController mPanToMoveController;
     PreferenceManager mPreferenceManger;
+
+    /**
+     * LC-Note: Always use default home page feature
+     */
     private int mDefaultPage = -1;
 
     /**
@@ -619,7 +623,9 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
      * Initializes various states for this workspace.
      */
     protected void initWorkspace() {
+        // LC-Note: Always use default home page feature
         mDefaultPage = PreferenceCacheExtensionsKt.firstCached(mPreferenceManager2.getDefaultHomePage());
+        
         mCurrentPage = getDefaultPage();
         setClipToPadding(false);
 
@@ -1196,6 +1202,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         // Now that we have removed some pages, ensure state description is up to date.
         updateAccessibilityViewPageDescription();
 
+        // LC-Note: Always use default home page feature touch this place!
         // Reset default home page if it's now out of range after page removal
         int storedDefault = mDefaultPage >= 0 ? mDefaultPage
                 : PreferenceCacheExtensionsKt.firstCached(mPreferenceManager2.getDefaultHomePage());
@@ -3958,7 +3965,13 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
      * Calls {@link #snapToPage(int)} on the {@link #DEFAULT_PAGE}, then requests focus on it.
      */
     public void moveToDefaultScreen() {
-        int page = getDefaultPage();
+        moveToScreen(getDefaultPage());
+    }
+
+    /**
+     * LC-Note: Calls {@link #snapToPage(int)} on {@code page}, then requests focus on it.
+     */
+    public void moveToScreen(int page) {
         if (!workspaceInModalState() && getNextPage() != page) {
             snapToPage(page);
         }
@@ -3969,21 +3982,37 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     }
 
     /**
+     * LC-Note: Always use default home page feature
+     */
+    public boolean isDefaultHomePageEverywhereEnabled() {
+        return PreferenceCacheExtensionsKt.firstCached(
+                mPreferenceManager2.getAlwaysUseDefaultHomePage());
+    }
+
+    /**
      * Returns the validated default home page index from user preferences.
      * Falls back to {@link #DEFAULT_PAGE} if the stored page is out of range.
      */
     public int getDefaultPage() {
+        // LC-Note: Always use default home page feature touch this place!
         int storedPage = mDefaultPage >= 0 ? mDefaultPage
                 : PreferenceCacheExtensionsKt.firstCached(mPreferenceManager2.getDefaultHomePage());
         if (storedPage < 0) {
             return DEFAULT_PAGE;
         }
-        if (mLauncher != null && mLauncher.isWorkspaceLoading()) {
-            return storedPage;
-        }
-        int pageCount = getChildCount();
-        if (pageCount == 0 || storedPage < pageCount) {
-            return storedPage;
+        if (isDefaultHomePageEverywhereEnabled()) {
+            if (mLauncher != null && mLauncher.isWorkspaceLoading()) {
+                return storedPage;
+            }
+            int pageCount = getChildCount();
+            if (pageCount == 0 || storedPage < pageCount) {
+                return storedPage;
+            }
+        } else {
+            int pageCount = getChildCount();
+            if (storedPage < pageCount) {
+                return storedPage;
+            }
         }
         return DEFAULT_PAGE;
     }
