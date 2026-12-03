@@ -36,19 +36,21 @@ fun UnifiedSearchPreference(
     val qsbHotseatStrokeWidth = prefs.hotseatQsbStrokeWidth.getAdapter()
     val strokeColorStyleAdapter = prefs2.strokeColorStyle.getAdapter()
     val hotseatQsbProviderAdapter by prefs2.hotseatQsbProvider.getAdapter()
+    val forceWebsiteAdapter = prefs2.hotseatQsbForceWebsite.getAdapter()
     val hiddenApps = prefs2.hiddenApps.getAdapter().state.value
     val isLawnchairHotseat = hotseatModeAdapter.state.value == LawnchairHotseat
     val effectiveProvider = SharedQsbPolicy.resolveProvider(
         context = context,
         hotseatMode = hotseatModeAdapter.state.value,
         configuredProvider = hotseatQsbProviderAdapter,
+        forceWebsite = forceWebsiteAdapter.state.value,
     )
     val isAppSearch = isLawnchairHotseat && effectiveProvider == AppSearch
 
     Column(modifier = modifier) {
         ExpandAndShrink(visible = hotseatModeAdapter.state.value != DisabledHotseat) {
             DockSearchBarPreview(
-                provider = hotseatQsbProviderAdapter,
+                provider = effectiveProvider,
                 themed = themeQsbAdapter.state.value,
                 cornerRadiusFactor = qsbCornerAdapter.state.value,
                 transparency = qsbAlphaAdapter.state.value,

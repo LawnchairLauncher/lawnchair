@@ -81,14 +81,14 @@ class SharedQsbTransitionMathTest {
     }
 
     @Test
-    fun sheetMode_crossfadesAtDockPositionBeforeRisingWithSheet() {
+    fun sheetMode_handsOffImmediatelyWithoutCrossfadeAndRidesInsideSheet() {
         val handoffOpenProgress = 1f - (dockPill.centerY - drawerPill.centerY) / shiftRange
-        val midCrossfadeProgress = 1f - handoffOpenProgress / 2f
-        val midAppsTranslationY = midCrossfadeProgress * shiftRange
+        val preHandoffProgress = 1f - handoffOpenProgress / 2f
+        val preHandoffTranslationY = preHandoffProgress * shiftRange
 
-        val midTransform = SharedQsbTransitionMath.computeTransform(
-            progress = midCrossfadeProgress,
-            appsProgressTranslationY = midAppsTranslationY,
+        val preHandoffTransform = SharedQsbTransitionMath.computeTransform(
+            progress = preHandoffProgress,
+            appsProgressTranslationY = preHandoffTranslationY,
             shiftRange = shiftRange,
             dockPill = dockPill,
             drawerPill = drawerPill,
@@ -98,11 +98,11 @@ class SharedQsbTransitionMathTest {
             appsViewAlpha = 1f,
         )
 
-        assertEquals(0.5f, midTransform.drawerAlpha, 0.001f)
-        assertEquals(0.5f, midTransform.dockAlpha, 0.001f)
-        val drawerScreenY = drawerPill.centerY + midAppsTranslationY + midTransform.drawerTranslationY
+        assertEquals(1f, preHandoffTransform.drawerAlpha, 0.0001f)
+        assertEquals(0f, preHandoffTransform.dockAlpha, 0.0001f)
+        val drawerScreenY = drawerPill.centerY + preHandoffTranslationY + preHandoffTransform.drawerTranslationY
         assertEquals(dockPill.centerY, drawerScreenY, 0.001f)
-        assertEquals(0f, midTransform.dockTranslationY, 0.001f)
+        assertEquals(0f, preHandoffTransform.dockTranslationY, 0.0001f)
 
         // After handoff, drawer QSB stays locked inside the sheet (translationY == 0)
         val postHandoffProgress = 0.5f

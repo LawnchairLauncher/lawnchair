@@ -51,6 +51,7 @@ import app.lawnchair.qsb.QsbActions
 import app.lawnchair.qsb.QsbIconId
 import app.lawnchair.qsb.SharedQsbPolicy
 import app.lawnchair.qsb.buildQsbStyle
+import app.lawnchair.qsb.getHotseatBackgroundColor
 import app.lawnchair.qsb.providers.Google
 import app.lawnchair.qsb.providers.PixelSearch
 import app.lawnchair.qsb.rememberAllAppsQsbState
@@ -169,8 +170,14 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                 val hotseatMode by prefs2.hotseatMode.asState()
                 val isHotseatEnabled by prefs2.isHotseatEnabled.asState()
                 val searchProviderPref by prefs2.hotseatQsbProvider.asState()
-                val searchProvider = remember(hotseatMode, searchProviderPref, context) {
-                    SharedQsbPolicy.resolveProvider(context, hotseatMode, searchProviderPref)
+                val forceWebsite by prefs2.hotseatQsbForceWebsite.asState()
+                val searchProvider = remember(hotseatMode, searchProviderPref, forceWebsite, context) {
+                    SharedQsbPolicy.resolveProvider(
+                        context = context,
+                        hotseatMode = hotseatMode,
+                        configuredProvider = searchProviderPref,
+                        forceWebsite = forceWebsite,
+                    )
                 }
                 val themedQsb by prefs2.themedHotseatQsb.asState()
                 val matchHotseatStyle by prefs2.matchHotseatQsbStyle.asState()
@@ -203,14 +210,21 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                     showLens = lensIntent != null,
                 )
 
-                val backgroundColor = if (supportBlur) {
+                val backgroundColor = if (useSameQsb) {
+                    getHotseatBackgroundColor(context, themedQsb)
+                } else if (supportBlur) {
                     ColorTokens.SearchboxHighlightBlur.resolveColor(context)
                 } else {
                     ColorTokens.SearchboxHighlight.resolveColor(context)
                 }
 
+                val inactiveBackgroundAlpha = if (useSameQsb) {
+                    prefs.hotseatQsbAlpha.observeAsState().value
+                } else {
+                    100
+                }
                 val backgroundAlpha by animateIntAsState(
-                    if (isFocused || !queryEmpty) 0 else 100,
+                    if (isFocused || !queryEmpty) 0 else inactiveBackgroundAlpha,
                 )
 
                 val cornerRadius = if (useSameQsb) {

@@ -42,7 +42,7 @@ sealed class QsbSearchProvider(
             ?.let { launcher.startActivity(it) }
     }
 
-    private fun createLaunchIntent(context: Context, forceWebsite: Boolean): Intent? {
+    internal fun createLaunchIntent(context: Context, forceWebsite: Boolean): Intent? {
         if (!forceWebsite) {
             val intent = createSearchIntent().takeIf { context.resolveIntent(it) != null }
             if (intent != null) {

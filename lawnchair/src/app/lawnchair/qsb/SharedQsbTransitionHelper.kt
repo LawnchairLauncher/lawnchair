@@ -61,9 +61,10 @@ object SharedQsbTransitionMath {
      * Computes transform properties for both the dock QSB and drawer QSB given vertical
      * All Apps transition [progress] (`1f` = Home, `0f` = All Apps).
      *
-     * In bottom-sheet mode ([isSheetMode] = true), the QSB stays aligned with the dock QSB while
-     * the rising sheet catches up to it, crossfading cleanly during that overlap, and then rides
-     * inside its sheet slot below the drag handle all the way to the top of All Apps.
+     * In bottom-sheet mode ([isSheetMode] = true), ownership hands off immediately to the drawer
+     * QSB as soon as the swipe begins (`openProgress > 0f`) with no dock crossfade, staying at the
+     * dock position while the rising sheet meets it and then riding aligned inside its sheet slot
+     * all the way to the top of All Apps.
      */
     fun computeTransform(
         progress: Float,
@@ -102,16 +103,16 @@ object SharedQsbTransitionMath {
                 DEFAULT_CROSSFADE_END_PROGRESS
             }
 
-            val crossfade = (openProgress / handoffOpenProgress).coerceIn(0f, 1f)
             val glideProgress = ((openProgress - handoffOpenProgress) / (1f - handoffOpenProgress))
                 .coerceIn(0f, 1f)
+            val isTransitioning = openProgress > 0f
 
             targetCenterX = lerp(dockCenterX, drawerCenterX, glideProgress)
             targetCenterY = minOf(dockCenterY, naturalDrawerScreenCenterY)
             drawerScaleX = lerp(startScaleX, 1f, glideProgress)
             drawerScaleY = lerp(startScaleY, 1f, glideProgress)
-            drawerAlpha = crossfade
-            dockAlpha = 1f - crossfade
+            drawerAlpha = if (isTransitioning) 1f else 0f
+            dockAlpha = if (isTransitioning) 0f else 1f
         } else {
             targetCenterX = lerp(dockCenterX, drawerCenterX, openProgress)
             targetCenterY = lerp(dockCenterY, drawerCenterY, openProgress)
@@ -350,9 +351,9 @@ object SharedQsbPolicy {
         context: Context,
         hotseatMode: HotseatMode,
         configuredProvider: QsbSearchProvider,
+        forceWebsite: Boolean = PreferenceManager2.getInstance(context).hotseatQsbForceWebsite.firstCached(),
     ): QsbSearchProvider = resolveProvider(hotseatMode, configuredProvider) { provider ->
-        LawnQsbLayout.resolveIntent(context, provider.createSearchIntent()) ||
-            LawnQsbLayout.resolveIntent(context, provider.createWebsiteIntent())
+        provider.createLaunchIntent(context, forceWebsite) != null
     }
 
     fun isExternalSharedQsb(
@@ -367,15 +368,21 @@ object SharedQsbPolicy {
 
     @JvmStatic
     fun isExternalSharedQsb(context: Context, prefs2: PreferenceManager2): Boolean {
+        val useSameQsb = prefs2.useSameQsb.firstCached()
+        val isHotseatEnabled = prefs2.isHotseatEnabled.firstCached()
         val hotseatMode = prefs2.hotseatMode.firstCached()
+        if (!useSameQsb || !isHotseatEnabled || hotseatMode == DisabledHotseat) {
+            return false
+        }
         val effectiveProvider = resolveProvider(
             context = context,
             hotseatMode = hotseatMode,
             configuredProvider = prefs2.hotseatQsbProvider.firstCached(),
+            forceWebsite = prefs2.hotseatQsbForceWebsite.firstCached(),
         )
         return isExternalSharedQsb(
-            useSameQsb = prefs2.useSameQsb.firstCached(),
-            isHotseatEnabled = prefs2.isHotseatEnabled.firstCached(),
+            useSameQsb = useSameQsb,
+            isHotseatEnabled = isHotseatEnabled,
             hotseatMode = hotseatMode,
             effectiveProvider = effectiveProvider,
         )
