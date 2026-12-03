@@ -403,6 +403,11 @@ class PreferenceManager2 @Inject constructor(
         defaultValue = Workspace.DEFAULT_PAGE,
     )
 
+    val alwaysUseDefaultHomePage = preference(
+        key = booleanPreferencesKey(name = "always_use_default_home_page"),
+        defaultValue = context.resources.getBoolean(R.bool.config_default_always_use_default_home_page),
+    )
+
     val legacyPopupOptionsMigrated = preference(
         key = booleanPreferencesKey(name = "legacy_popup_options_migrated"),
         defaultValue = false,
