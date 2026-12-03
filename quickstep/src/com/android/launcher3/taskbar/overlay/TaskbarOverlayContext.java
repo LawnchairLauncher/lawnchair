@@ -154,6 +154,10 @@ public class TaskbarOverlayContext extends BaseTaskbarContext {
                 Folder folder = ((FolderIcon) view).getFolder();
                 if (!folder.isOpen() && !folder.isDestroyed()) {
                     folder.animateOpen();
+                    folder.mapOverItems((itemInfo, itemView) -> {
+                        itemView.setOnLongClickListener(getAllAppsItemLongClickListener());
+                        return false;
+                    });
                     getStatsLogManager().logger().withItemInfo(folder.mInfo)
                             .log(LAUNCHER_FOLDER_OPEN);
                 }

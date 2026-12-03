@@ -7,6 +7,7 @@ import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
 import app.lawnchair.search.algorithms.SearchUtils
 import com.android.launcher3.LauncherAppState
+import com.android.launcher3.Utilities
 import com.android.launcher3.allapps.BaseAllAppsAdapter
 import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem
 import com.android.launcher3.allapps.search.AppsSearchContainerLayout
@@ -28,6 +29,8 @@ class TaskbarAppsSearchContainerLayout(context: Context, attrs: AttributeSet?) :
             override fun doSearch(query: String, callback: SearchCallback<AdapterItem>) {
                 val request = generation.incrementAndGet()
                 appState.model.enqueueModelUpdateTask { _, _, apps ->
+                    if (generation.get() != request) return@enqueueModelUpdateTask
+
                     val hiddenApps = prefs.hiddenApps.firstCached()
                     val hiddenAppsInSearch = prefs.hiddenAppsInSearch.firstCached()
                     val maxResults = prefs.maxAppSearchResultCount.firstCached()
@@ -45,7 +48,9 @@ class TaskbarAppsSearchContainerLayout(context: Context, attrs: AttributeSet?) :
                         )
                     }
                     handler.post {
-                        if (generation.get() == request) callback.onSearchResult(query, items)
+                        if (generation.get() == request && Utilities.trim(text) == query) {
+                            callback.onSearchResult(query, items)
+                        }
                     }
                 }
             }

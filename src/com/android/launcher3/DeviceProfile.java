@@ -2125,6 +2125,14 @@ public class DeviceProfile {
      * @return the bounds for which the open folders should be contained within
      */
     public Rect getAbsoluteOpenFolderBounds() {
+        return getAbsoluteOpenFolderBounds(true);
+    }
+
+    /**
+     * @param includeHotseat whether the launcher hotseat is visible behind the folder
+     * @return the bounds for which the open folders should be contained within
+     */
+    public Rect getAbsoluteOpenFolderBounds(boolean includeHotseat) {
         if (isVerticalBarLayout()) {
             // Folders should only appear right of the drop target bar and left of the hotseat
             return new Rect(
@@ -2134,7 +2142,9 @@ public class DeviceProfile {
                     mInsets.top + mDeviceProperties.getAvailableHeightPx());
         } else {
             // Folders should only appear below the drop target bar and above the hotseat
-            int hotseatTop = isTaskbarPresent ? getTaskbarProfile().getHeight() : hotseatBarSizePx;
+            int hotseatTop = isTaskbarPresent
+                    ? Math.max(getTaskbarProfile().getHeight(), includeHotseat ? hotseatBarSizePx : 0)
+                    : hotseatBarSizePx;
             return new Rect(mInsets.left + edgeMarginPx,
                     mInsets.top + getDropTargetProfile().getBarSizePx() + edgeMarginPx,
                     mInsets.left + mDeviceProperties.getAvailableWidthPx() - edgeMarginPx,
