@@ -67,6 +67,7 @@ import android.graphics.Point;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.hardware.display.DisplayManager;
+import android.os.Build;
 import android.os.IRemoteCallback;
 import android.os.Process;
 import android.os.Trace;
@@ -1859,18 +1860,26 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     }
 
     private boolean shouldLaunchInDesktop(int displayId, ItemInfo info) {
-        if (!DesktopModeFlags.ENABLE_DESKTOP_APP_LAUNCH_TRANSITIONS_BUGFIX.isTrue()) {
-            return false;
-        }
-        if (DesktopExperienceFlags.ENABLE_DESKTOP_FIRST_FULLSCREEN_REFOCUS_BUGFIX.isTrue()
-                && DisplayController.isInDesktopFirstMode(this)
-                && mControllers.taskbarRecentAppsController.hasSingleTask(info)) {
-            // Keep the fullscreen mode in desktop-first mode.
-            return false;
-        }
-        // Always launch in freeform if in external display.
-        return (DesktopExperienceFlags.ENABLE_FREEFORM_DISPLAY_LAUNCH_PARAMS.isTrue()
-                && isExternalDisplay(displayId)) || isTaskbarShowingDesktopTasks();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            // LC-Note: Requires Android 16 QPR1, only.
+            try {
+                if (!DesktopModeFlags.ENABLE_DESKTOP_APP_LAUNCH_TRANSITIONS_BUGFIX.isTrue()) {
+                    return false;
+                }
+                if (DesktopExperienceFlags.ENABLE_DESKTOP_FIRST_FULLSCREEN_REFOCUS_BUGFIX.isTrue()
+                        && DisplayController.isInDesktopFirstMode(this)
+                        && mControllers.taskbarRecentAppsController.hasSingleTask(info)) {
+                    // Keep the fullscreen mode in desktop-first mode.
+                    return false;
+                }
+                // Always launch in freeform if in external display.
+                return (DesktopExperienceFlags.ENABLE_FREEFORM_DISPLAY_LAUNCH_PARAMS.isTrue()
+                        && isExternalDisplay(displayId)) || isTaskbarShowingDesktopTasks();
+            } catch (NoSuchFieldError e) {
+                Log.w("LC-TaskbarActivityContext", "DesktopExperienceFlag for multiple flags isn't available", e);
+                return false;
+            }
+        } else return false;
     }
 
     private void launchDesktopApp(Intent intent, ItemInfo info, int displayId) {
