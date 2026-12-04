@@ -311,7 +311,10 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                     if (isOpening) {
                         folder.mFooter.alpha = 0f
                         footerAlphaDuration = LARGE_FOLDER_FOOTER_DURATION
-                        footerStartDelay = animationData.defaultDuration - footerAlphaDuration
+                        footerStartDelay =
+                            animationData.defaultDuration -
+                                footerAlphaDuration -
+                                getFolderAnimDurationDelta(folder.context)
                     }
                 }
 
