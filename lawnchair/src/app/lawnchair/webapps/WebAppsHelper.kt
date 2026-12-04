@@ -156,9 +156,10 @@ object WebAppsHelper {
                 (packageName == null || info.shortcutInfo.`package` == packageName)
         }
         val quiet = context.getSystemService(UserManager::class.java)?.isQuietModeEnabled(user) == true
-        val current = queryWebApps(context, user, packageName).map { si ->
+        // Keep the current entries if the query failed
+        val current = queryWebApps(context, user, packageName)?.map { si ->
             WebAppInfo(si).also { if (quiet) it.runtimeStatusFlags = it.runtimeStatusFlags or FLAG_DISABLED_QUIET_USER }
-        }
+        } ?: return false
         val previous = apps.data.filter(isAffected).map { (it as WebAppInfo).state }
         if (previous.toSet() == current.map { it.state }.toSet()) return false
 
@@ -175,14 +176,16 @@ object WebAppsHelper {
     private val WebAppInfo.state
         get() = listOf(shortcutKey, title, shortcutInfo.lastChangedTimestamp, runtimeStatusFlags)
 
-    private fun queryWebApps(context: Context, user: UserHandle, packageName: String?): List<ShortcutInfo> {
+    /** Returns null if the web apps can't be determined right now. */
+    private fun queryWebApps(context: Context, user: UserHandle, packageName: String?): List<ShortcutInfo>? {
         if (!isEnabled(context)) return emptyList()
-        val browsers = getBrowserPackages(context, user) ?: return emptyList()
+        val browsers = getBrowserPackages(context, user) ?: return null
         if (packageName != null && packageName !in browsers) return emptyList()
         val request = ShortcutRequest(context, user)
         if (packageName != null) request.forPackage(packageName)
-        return request.query(ShortcutRequest.PINNED)
-            .filter { it.`package` in browsers && it.isEnabled }
+        val result = request.query(ShortcutRequest.PINNED)
+        if (!result.wasSuccess()) return null
+        return result.filter { it.`package` in browsers && it.isEnabled }
     }
 
     /** Refreshes web apps of one package in the model and rebinds All Apps if needed. */
@@ -338,7 +341,7 @@ object WebAppsHelper {
     fun onTaskbarClick(taskbar: TaskbarActivityContext, view: View, info: WebAppInfo) {
         val controllers = taskbar.controllers
         if (controllers.uiController.recentsView?.isSplitSelectionActive == true) return
-        startWebApp(taskbar, view, info)
+        startWebApp(taskbar, view, info) ?: return
         controllers.uiController.onTaskbarIconLaunched(info)
         controllers.taskbarStashController.updateAndAnimateTransientTaskbar(true)
     }
