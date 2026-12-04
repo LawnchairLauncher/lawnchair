@@ -1108,4 +1108,12 @@
     <string name="lawnchair_action_failed">Failed to trigger action</string>
 
     <string name="please_wait">Please wait…</string>
+
+    <!-- Web apps (PWAs) in the app drawer -->
+    <string name="drawer_web_apps_label">Show web apps</string>
+    <string name="drawer_web_apps_description">Show web apps (PWAs) installed through your browser in the app drawer, even if they are not on the home screen</string>
+    <string name="webapps_added">%1$s was added to the app drawer</string>
+    <string name="webapps_remove_action">Remove web app</string>
+    <string name="webapps_remove_dialog_title">Remove %1$s?</string>
+    <string name="webapps_remove_dialog_message">The web app will be removed from the app drawer and the home screen. You can install it again from your browser.</string>
 </resources>

@@ -1634,6 +1634,9 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
                 mControllers.uiController.onTaskbarIconLaunched(info);
                 mControllers.taskbarStashController.updateAndAnimateTransientTaskbar(true);
             }
+        } else if (tag instanceof app.lawnchair.webapps.WebAppInfo webApp) {
+            // LC-Note: Web apps (PWAs) in All Apps are launched via the shortcut service
+            app.lawnchair.webapps.WebAppsHelper.onTaskbarClick(this, view, webApp);
         } else if (tag instanceof AppInfo) {
             // Tapping an item in AllApps
             AppInfo info = (AppInfo) tag;
