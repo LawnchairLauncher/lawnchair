@@ -20,8 +20,10 @@ import android.view.ViewTreeObserver.OnGlobalFocusChangeListener
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.TextView
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,16 +40,18 @@ import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.lifecycle.lifecycleScope
 import app.lawnchair.launcher
 import app.lawnchair.preferences.PreferenceManager
+import app.lawnchair.preferences.observeAsState
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.asState
 import app.lawnchair.preferences2.firstCached
 import app.lawnchair.qsb.LawnQsbLayout.Companion.getLensIntent
-import app.lawnchair.qsb.LawnQsbLayout.Companion.getSearchProvider
 import app.lawnchair.qsb.LawnQsbLayout.Companion.getVoiceIntent
 import app.lawnchair.qsb.LawnQsbUi
 import app.lawnchair.qsb.QsbActions
 import app.lawnchair.qsb.QsbIconId
+import app.lawnchair.qsb.SharedQsbPolicy
 import app.lawnchair.qsb.buildQsbStyle
+import app.lawnchair.qsb.getHotseatBackgroundColor
 import app.lawnchair.qsb.providers.Google
 import app.lawnchair.qsb.providers.PixelSearch
 import app.lawnchair.qsb.rememberAllAppsQsbState
@@ -87,6 +91,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
 
     private lateinit var hint: TextView
     private lateinit var input: FallbackSearchInputView
+    private lateinit var searchWrapper: View
     private lateinit var qsbShell: ComposeView
 
     private val qsbMarginTopAdjusting = resources.getDimensionPixelSize(R.dimen.qsb_margin_top_adjusting)
@@ -134,6 +139,8 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
 
         input = ViewCompat.requireViewById(this, R.id.input)
 
+        searchWrapper = ViewCompat.requireViewById(this, R.id.search_wrapper)
+
         qsbShell = ViewCompat.requireViewById(this, R.id.qsb_shell)
 
         qsbShell.apply {
@@ -160,12 +167,31 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                     }
                 }
 
+                val hotseatMode by prefs2.hotseatMode.asState()
+                val isHotseatEnabled by prefs2.isHotseatEnabled.asState()
                 val searchProviderPref by prefs2.hotseatQsbProvider.asState()
-                val searchProvider = remember(searchProviderPref, context) {
-                    getSearchProvider(context, searchProviderPref)
+                val forceWebsite by prefs2.hotseatQsbForceWebsite.asState()
+                val searchProvider = remember(hotseatMode, searchProviderPref, forceWebsite, context) {
+                    SharedQsbPolicy.resolveProvider(
+                        context = context,
+                        hotseatMode = hotseatMode,
+                        configuredProvider = searchProviderPref,
+                        forceWebsite = forceWebsite,
+                    )
                 }
                 val themedQsb by prefs2.themedHotseatQsb.asState()
-                val shouldShowIcons by prefs2.matchHotseatQsbStyle.asState()
+                val matchHotseatStyle by prefs2.matchHotseatQsbStyle.asState()
+                val useSameQsb by prefs2.useSameQsb.asState()
+                val isExternalSharedQsb = SharedQsbPolicy.isExternalSharedQsb(
+                    useSameQsb = useSameQsb,
+                    isHotseatEnabled = isHotseatEnabled,
+                    hotseatMode = hotseatMode,
+                    effectiveProvider = searchProvider,
+                )
+                LaunchedEffect(isExternalSharedQsb) {
+                    syncSearchInputInteraction(isExternalSharedQsb)
+                }
+                val shouldShowIcons = matchHotseatStyle || useSameQsb
 
                 val supportsLens = searchProvider == Google || searchProvider == PixelSearch
                 val voiceIntent = remember(searchProvider, context) {
@@ -179,41 +205,71 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                     searchProvider = searchProvider,
                     themed = themedQsb,
                     shouldShowIcons = shouldShowIcons,
-                    queryEmpty = queryEmpty,
+                    queryEmpty = queryEmpty || isExternalSharedQsb,
                     showMic = voiceIntent != null,
                     showLens = lensIntent != null,
                 )
 
-                val backgroundColor = if (supportBlur) {
+                val backgroundColor = if (useSameQsb) {
+                    getHotseatBackgroundColor(context, themedQsb)
+                } else if (supportBlur) {
                     ColorTokens.SearchboxHighlightBlur.resolveColor(context)
                 } else {
                     ColorTokens.SearchboxHighlight.resolveColor(context)
                 }
 
+                val inactiveBackgroundAlpha = if (useSameQsb) {
+                    prefs.hotseatQsbAlpha.observeAsState().value
+                } else {
+                    100
+                }
                 val backgroundAlpha by animateIntAsState(
-                    if (isFocused || !queryEmpty) 0 else 100,
+                    if (isFocused || !queryEmpty) 0 else inactiveBackgroundAlpha,
                 )
 
-                // Ignore other theme attributes to preserve existing behavior
+                val cornerRadius = if (useSameQsb) {
+                    prefs.hotseatQsbCornerRadius.observeAsState().value
+                } else {
+                    1f
+                }
+                val targetStrokeWidth = if (useSameQsb && !isFocused && queryEmpty) {
+                    prefs.hotseatQsbStrokeWidth.observeAsState().value
+                } else {
+                    0f
+                }
+                val strokeWidth by animateFloatAsState(targetStrokeWidth)
+                val strokeColor = if (useSameQsb) {
+                    prefs2.strokeColorStyle.asState().value.colorPreferenceEntry.lightColor.invoke(context)
+                } else {
+                    null
+                }
+
                 val style = buildQsbStyle(
                     context = context,
                     themed = themedQsb,
                     backgroundColor = backgroundColor,
                     backgroundAlpha = backgroundAlpha,
-                    cornerRadius = 1f,
-                    strokeColor = null,
-                    strokeWidth = 0f,
+                    cornerRadius = cornerRadius,
+                    strokeColor = strokeColor,
+                    strokeWidth = strokeWidth,
                 )
 
                 val actions = QsbActions(
                     onQsbClick = {
-                        if (input.text.isNullOrEmpty()) {
-                            searchAlgorithm?.doZeroStateSearch(this@AllAppsSearchInput)
+                        if (isExternalSharedQsb) {
+                            val launcher = context.launcher
+                            launcher.lifecycleScope.launch {
+                                searchProvider.launch(launcher)
+                            }
+                        } else {
+                            if (input.text.isNullOrEmpty()) {
+                                searchAlgorithm?.doZeroStateSearch(this@AllAppsSearchInput)
+                            }
+                            input.requestFocus()
+                            postShowKeyboard()
                         }
-                        input.requestFocus()
-                        postShowKeyboard()
                     },
-                    onStartIconClick = if (shouldShowIcons) {
+                    onStartIconClick = if (shouldShowIcons && !isExternalSharedQsb) {
                         {
                             val launcher = context.launcher
                             launcher.lifecycleScope.launch {
@@ -224,18 +280,22 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                         null
                     },
                     onEndIconClick = { id ->
-                        when (id) {
-                            QsbIconId.MIC -> voiceIntent?.let { context.startActivity(it) }
+                        runCatching {
+                            when (id) {
+                                QsbIconId.MIC -> voiceIntent?.let { context.startActivity(it) }
 
-                            QsbIconId.LENS -> lensIntent?.let { context.startActivity(it) }
+                                QsbIconId.LENS -> lensIntent?.let { context.startActivity(it) }
 
-                            QsbIconId.CLEAR -> {
-                                input.reset()
-                                searchAlgorithm?.doZeroStateSearch(this@AllAppsSearchInput)
-                                updateHint()
+                                QsbIconId.CLEAR -> {
+                                    if (!isExternalSharedQsb) {
+                                        input.reset()
+                                        searchAlgorithm?.doZeroStateSearch(this@AllAppsSearchInput)
+                                        updateHint()
+                                    }
+                                }
+
+                                else -> Unit
                             }
-
-                            else -> Unit
                         }
                     },
                 )
@@ -267,7 +327,10 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
         // Activate zero search on tap
         @SuppressLint("ClickableViewAccessibility")
         input.setOnTouchListener { _, event ->
-            if (event.action == MotionEvent.ACTION_DOWN && !input.hasFocus()) {
+            if (!SharedQsbPolicy.isExternalSharedQsb(launcher, prefs2) &&
+                event.action == MotionEvent.ACTION_DOWN &&
+                !input.hasFocus()
+            ) {
                 setDirectFocus(true)
             }
             false
@@ -341,6 +404,29 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
             // GONE so top margin/height do not reserve empty space above the app list.
             isGone = true
             layoutParams.height = 0
+        }
+        syncSearchInputInteraction(SharedQsbPolicy.isExternalSharedQsb(launcher, prefs2))
+    }
+
+    /**
+     * Disables in-drawer EditText/hint overlays when the shared QSB delegates directly
+     * to an external dock search provider instead of App Search.
+     */
+    private fun syncSearchInputInteraction(externalOnly: Boolean) {
+        searchWrapper.isGone = externalOnly
+        val interactive = !externalOnly
+        input.isFocusable = interactive
+        input.isFocusableInTouchMode = interactive
+        input.isClickable = interactive
+        if (externalOnly) {
+            if (input.hasFocus()) {
+                input.clearFocus()
+            }
+            if (!input.text.isNullOrEmpty()) {
+                input.reset()
+            }
+            hint.isVisible = false
+            setDirectFocus(false)
         }
     }
 
@@ -486,6 +572,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     }
 
     override fun preDispatchKeyEvent(event: KeyEvent) {
+        if (SharedQsbPolicy.isExternalSharedQsb(launcher, prefs2)) return
         // Determine if the key event was actual text, if so, focus the search bar and then dispatch
         // the key normally so that it can process this key event
         if (!searchBarController.isSearchFieldFocused && event.action == KeyEvent.ACTION_DOWN) {
