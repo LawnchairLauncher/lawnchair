@@ -123,8 +123,16 @@ public class TaskbarAllAppsSlideInView extends AbstractSlideInView<TaskbarOverla
                 Log.w(TAG, "overlayVRI is null, cannot notifyRendererOfExpensiveFrame()");
             } else {
                 Trace.instantForTrack(TRACE_TAG_APP, TAG, "notifyRendererForGpuLoadUp");
-                overlayVri.notifyRendererForGpuLoadUp("opening taskbar all apps");
-                overlayVri.notifyRendererOfExpensiveFrame();
+                try {
+                    overlayVri.notifyRendererForGpuLoadUp("opening taskbar all apps");
+                } catch (NoSuchMethodError e) {
+                    Log.w(TAG, "GPU load hint is unavailable", e);
+                }
+                try {
+                    overlayVri.notifyRendererOfExpensiveFrame();
+                } catch (NoSuchMethodError e) {
+                    Log.w(TAG, "Expensive frame hint is unavailable", e);
+                }
             }
         }
         mAllAppsCallbacks.onAllAppsTransitionStart(true);
