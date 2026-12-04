@@ -1634,11 +1634,8 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
                 mControllers.taskbarStashController.updateAndAnimateTransientTaskbar(true);
             }
         } else if (tag instanceof app.lawnchair.webapps.WebAppInfo webApp) {
-            // LC-Note: Web apps (PWAs) in All Apps are launched via the shortcut service,
-            // they can't be selected for split screen
-            if (recents == null || !recents.isSplitSelectionActive()) {
-                app.lawnchair.webapps.WebAppsHelper.startWebApp(this, view, webApp);
-            }
+            // LC-Note: Web apps (PWAs) in All Apps are launched via the shortcut service
+            app.lawnchair.webapps.WebAppsHelper.onTaskbarClick(this, view, webApp);
         } else if (tag instanceof AppInfo) {
             // Tapping an item in AllApps
             AppInfo info = (AppInfo) tag;

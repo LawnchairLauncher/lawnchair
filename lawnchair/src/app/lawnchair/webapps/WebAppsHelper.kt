@@ -24,6 +24,7 @@ import android.content.pm.LauncherApps.PinItemRequest
 import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.net.Uri
+import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
 import android.util.Log
@@ -47,6 +48,7 @@ import com.android.launcher3.model.data.ItemInfoWithIcon.FLAG_DISABLED_QUIET_USE
 import com.android.launcher3.pm.UserCache
 import com.android.launcher3.shortcuts.ShortcutKey
 import com.android.launcher3.shortcuts.ShortcutRequest
+import com.android.launcher3.taskbar.TaskbarActivityContext
 import com.android.launcher3.util.Executors.MODEL_EXECUTOR
 import com.android.launcher3.util.ItemInfoMatcher
 import com.android.launcher3.util.RunnableList
@@ -66,7 +68,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Hooks in Launcher3 code (kept as small as possible to ease AOSP merges):
  *  - `LoaderTask#loadAllApps` → [addWebApps]
  *  - `BgDataModel#updateShortcutPinnedState` → [addRetainedShortcuts]
- *  - `TaskbarActivityContext#onTaskbarIconClicked` → [startWebApp]
+ *  - `TaskbarActivityContext#onTaskbarIconClicked` → [onTaskbarClick]
  *  - `AddItemActivity#onCreate` → [handlePinRequest]
  *  - `SecondaryDropTarget` (uninstall) → [WebAppShortcuts.confirmRemove]
  */
@@ -76,6 +78,7 @@ object WebAppsHelper {
     private const val PREFS_NAME = "lawnchair_web_apps"
     private const val KEY_RETAINED = "retained_shortcuts"
     private const val SEPARATOR = "/"
+    private const val INTERACT_ACROSS_USERS = "android.permission.INTERACT_ACROSS_USERS"
 
     /** Any http(s) URL: only activities without a host restriction match it. */
     private val BROWSER_PROBES = listOf("http", "https").map {
@@ -87,20 +90,38 @@ object WebAppsHelper {
     fun isEnabled(context: Context): Boolean = PreferenceManager.getInstance(context).drawerWebApps.get()
 
     /**
-     * Packages of all installed web browsers: apps that open any http and https link. This is how
-     * Android itself tells browsers apart from apps that only handle links of certain hosts
-     * (`IntentFilter#handleAllWebDataURI`, which qualifies apps for the browser role).
+     * Packages of the web browsers installed for [user]: apps that open any http and https link.
+     * This is how Android itself tells browsers apart from apps that only handle links of certain
+     * hosts (`IntentFilter#handleAllWebDataURI`, which qualifies apps for the browser role).
+     *
+     * Returns null if the browsers can't be determined, so callers don't mistake a failed query
+     * for "no browsers installed".
      */
-    fun getBrowserPackages(context: Context): Set<String> = try {
+    fun getBrowserPackages(context: Context, user: UserHandle): Set<String>? = try {
+        val packageManager = packageManagerForUser(context, user)
         BROWSER_PROBES
             .map { probe ->
-                context.packageManager.queryIntentActivities(probe, PackageManager.MATCH_ALL)
+                packageManager.queryIntentActivities(probe, PackageManager.MATCH_ALL)
                     .mapNotNullTo(mutableSetOf()) { it.activityInfo?.packageName }
             }
             .reduce { browsers, packages -> browsers.apply { retainAll(packages) } }
     } catch (e: RuntimeException) {
         Log.w(TAG, "Unable to query browsers", e)
-        emptySet()
+        null
+    }
+
+    /**
+     * Querying the apps of another profile (e.g. work profile) needs INTERACT_ACROSS_USERS, which
+     * is only granted when Lawnchair is installed as a system app. Otherwise the browsers of the
+     * launcher's own profile are used, as profiles usually share them.
+     */
+    private fun packageManagerForUser(context: Context, user: UserHandle): PackageManager {
+        if (user == Process.myUserHandle() || !Utilities.ATLEAST_R ||
+            context.checkSelfPermission(INTERACT_ACROSS_USERS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return context.packageManager
+        }
+        return context.createContextAsUser(user, 0).packageManager
     }
 
     // -----------------------------------------------------------------------------------------
@@ -156,7 +177,7 @@ object WebAppsHelper {
 
     private fun queryWebApps(context: Context, user: UserHandle, packageName: String?): List<ShortcutInfo> {
         if (!isEnabled(context)) return emptyList()
-        val browsers = getBrowserPackages(context)
+        val browsers = getBrowserPackages(context, user) ?: return emptyList()
         if (packageName != null && packageName !in browsers) return emptyList()
         val request = ShortcutRequest(context, user)
         if (packageName != null) request.forPackage(packageName)
@@ -203,6 +224,10 @@ object WebAppsHelper {
     fun removeWebApp(context: Context, key: ShortcutKey) {
         val model = LauncherAppState.INSTANCE.get(context).model
         model.enqueueModelUpdateTask { taskController, _, apps ->
+            // A pending home screen install would pin it again and add it back to the home screen.
+            // The queue only holds items for a short time, others of the browser stay in All Apps.
+            ItemInstallQueue.INSTANCE.get(taskController.context)
+                .removeFromInstallQueue(hashSetOf(key.packageName), key.user)
             // Removes home screen icons from the model in a separate model task
             taskController.deleteAndBindComponentsRemoved(
                 ItemInfoMatcher.ofShortcutKeys(setOf(key)),
@@ -249,7 +274,7 @@ object WebAppsHelper {
     private fun acceptWebAppPinRequest(context: Context, request: PinItemRequest): Boolean {
         if (request.requestType != PinItemRequest.REQUEST_TYPE_SHORTCUT || !isEnabled(context)) return false
         val si = request.shortcutInfo ?: return false
-        if (si.`package` !in getBrowserPackages(context)) return false
+        if (si.`package` !in getBrowserPackages(context, si.userHandle).orEmpty()) return false
 
         // Retain before accepting, so a concurrent pin state sync can't unpin it again
         val key = ShortcutKey.fromInfo(si)
@@ -305,6 +330,19 @@ object WebAppsHelper {
         }
     }
 
+    /**
+     * Taskbar All Apps click hook: launches the web app like the taskbar launches apps. Web apps
+     * can't be selected for split screen, so they are ignored while a split app is being selected.
+     */
+    @JvmStatic
+    fun onTaskbarClick(taskbar: TaskbarActivityContext, view: View, info: WebAppInfo) {
+        val controllers = taskbar.controllers
+        if (controllers.uiController.recentsView?.isSplitSelectionActive == true) return
+        startWebApp(taskbar, view, info)
+        controllers.uiController.onTaskbarIconLaunched(info)
+        controllers.taskbarStashController.updateAndAnimateTransientTaskbar(true)
+    }
+
     // -----------------------------------------------------------------------------------------
     // Keeping web apps pinned
     // -----------------------------------------------------------------------------------------
@@ -343,18 +381,19 @@ object WebAppsHelper {
      * Pinned shortcuts hook: remembers browser shortcuts on the home screen and adds all remembered
      * web apps to [modelShortcuts], the list of shortcuts the launcher keeps pinned.
      *
-     * Retention ignores the drawer setting, so turning it off only hides web apps.
+     * Retention ignores the drawer setting, so turning it off only hides web apps. If the browsers
+     * can't be determined, all remembered web apps are kept pinned rather than unpinned.
      */
     @JvmStatic
     fun addRetainedShortcuts(context: Context, user: UserHandle, modelShortcuts: MutableList<ShortcutKey>) {
-        val browsers = getBrowserPackages(context)
-        val onHomeScreen = modelShortcuts.filter { it.packageName in browsers }
+        val browsers = getBrowserPackages(context, user)
+        val onHomeScreen = modelShortcuts.filter { browsers != null && it.packageName in browsers }
         if (onHomeScreen.isNotEmpty()) {
             updateRetained(context) { addAll(onHomeScreen.map { it.serialize(context) }) }
         }
         val known = modelShortcuts.toHashSet()
         getRetained(context, user)
-            .filter { it.packageName in browsers && it !in known }
+            .filter { (browsers == null || it.packageName in browsers) && it !in known }
             .forEach { modelShortcuts.add(it) }
     }
 }
