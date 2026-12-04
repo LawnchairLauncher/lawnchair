@@ -9,7 +9,7 @@ accompanist = "0.37.3"
 opto = "1.0.18"
 protobuf = "4.36.2"
 retrofit = "3.0.0"
-dagger = "2.60.1"
+dagger = "2.61"
 libsu = "6.0.0"
 refine = "4.4.0"
 exifinterface = "1.4.2"
@@ -31,7 +31,7 @@ androidx-baselineprofile = "androidx.baselineprofile:1.5.0"
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlin-parcelize = { id = "org.jetbrains.kotlin.plugin.parcelize", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
-google-ksp = "com.google.devtools.ksp:2.3.14"
+google-ksp = "com.google.devtools.ksp:2.3.15"
 google-protobuf = "com.google.protobuf:0.10.0"
 cash-licensee = "app.cash.licensee:1.14.1"
 rikka-refine = { id = "dev.rikka.tools.refine", version.ref = "refine" }
@@ -66,7 +66,7 @@ androidx-uiautomator = "androidx.test.uiautomator:uiautomator:2.4.1"
 androidx-window = "androidx.window:window:1.5.1"
 
 # Compose
-compose-bom = "androidx.compose:compose-bom:2026.11.01"
+compose-bom = "androidx.compose:compose-bom:2026.12.00"
 compose-foundation = { module = "androidx.compose.foundation:foundation" }
 compose-foundation-layout = { module = "androidx.compose.foundation:foundation-layout" }
 compose-material-icons = "androidx.compose.material:material-icons-extended:1.7.8"
