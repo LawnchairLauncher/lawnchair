@@ -16,10 +16,12 @@
 
 package com.android.quickstep.util
 
+import android.Manifest.permission.ACCESS_CONTEXTUAL_SEARCH
 import android.app.contextualsearch.ContextualSearchManager
 import android.app.contextualsearch.ContextualSearchManager.ENTRYPOINT_LONG_PRESS_HOME
 import android.app.contextualsearch.ContextualSearchManager.FEATURE_CONTEXTUAL_SEARCH
 import android.content.Context
+import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.util.Log
 import android.view.Display.DEFAULT_DISPLAY
 import androidx.annotation.VisibleForTesting
@@ -163,6 +165,12 @@ internal constructor(
                 !context.packageManager.hasSystemFeature(FEATURE_CONTEXTUAL_SEARCH)
         ) {
             Log.i(TAG, "Contextual Search invocation failed: no ContextualSearchManager")
+            statsLogManager.logger().log(LAUNCHER_LAUNCH_ASSISTANT_FAILED_SERVICE_ERROR)
+            return false
+        }
+        // LC-Note: This is to diagnose CtS/Omni/ContextualSearch endpoint
+        if (context.checkSelfPermission(ACCESS_CONTEXTUAL_SEARCH) != PERMISSION_GRANTED) {
+            Log.w("LC-ContextualSearchInvoker", "Contextual Search invocation failed: ACCESS_CONTEXTUAL_SEARCH not granted")
             statsLogManager.logger().log(LAUNCHER_LAUNCH_ASSISTANT_FAILED_SERVICE_ERROR)
             return false
         }
