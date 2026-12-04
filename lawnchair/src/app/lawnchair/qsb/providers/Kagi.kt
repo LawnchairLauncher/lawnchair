@@ -1,5 +1,6 @@
 package app.lawnchair.qsb.providers
 
+import android.content.Intent
 import app.lawnchair.qsb.ThemingMethod
 import com.android.launcher3.R
 
@@ -15,7 +16,8 @@ data object Kagi : QsbSearchProvider(
     themingMethod = ThemingMethod.TINT,
     packageName = "com.kagi.search",
     className = "com.kagi.search.HomeActivity",
-    action = "WIDGET_SEARCH_TEXT",
+    action = Intent.ACTION_VIEW,
+    dataUri = "com.kagi.search://widget",
     website = "https://kagi.com",
     type = QsbSearchProviderType.APP_AND_WEBSITE,
     sponsored = false,

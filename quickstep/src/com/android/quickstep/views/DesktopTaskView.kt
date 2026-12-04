@@ -580,6 +580,26 @@ class DesktopTaskView @JvmOverloads constructor(context: Context, attrs: Attribu
         ViewUtils.addAccessibleChildToList(backgroundView, outChildren)
     }
 
+    /**
+     * Removes a single member task's tile when exploded view is disabled without dismissing the
+     * whole [DesktopTaskView] (e.g. when another member task is locked).
+     *
+     * LC-Note: Task locking feature
+     */
+    fun removeMemberTask(taskId: Int) {
+        if (!removeTaskContainer(taskId)) return
+        if (taskContainers.isEmpty()) {
+            return
+        }
+        // If this task has a live window, then hide it.
+        // TODO(b/413120214) The dismissed view should fade out.
+        getRemoteTargetHandle(taskId)?.let {
+            it.taskViewSimulator.setTaskRectTransform(Matrix().apply { postScale(0.0f, 0.0f) })
+            it.taskViewSimulator.apply(it.transformParams)
+        }
+        updateTaskPositions()
+    }
+
     fun removeTaskFromExplodedView(taskId: Int, animate: Boolean) {
         if (!enableDesktopExplodedView()) {
             Log.e(
@@ -590,10 +610,7 @@ class DesktopTaskView @JvmOverloads constructor(context: Context, attrs: Attribu
         }
 
         // Remove the task's [taskContainer] and its associated Views.
-        val taskContainer = getTaskContainerById(taskId) ?: return
-        removeAndRecycleThumbnailView(taskContainer)
-        taskContainer.destroy()
-        taskContainers = taskContainers.filterNot { it == taskContainer }
+        if (!removeTaskContainer(taskId)) return
 
         // Dismiss the current DesktopTaskView if all its windows are closed.
         if (taskContainers.isEmpty()) {
@@ -626,6 +643,23 @@ class DesktopTaskView @JvmOverloads constructor(context: Context, attrs: Attribu
             previousOrganizedDesktopTaskPositions = viewModel!!.organizedDesktopTaskPositions
             updateTaskPositions()
         }
+    }
+
+    /** LC-Note: Task locking feature */
+    private fun removeTaskContainer(taskId: Int): Boolean {
+        val taskContainer = getTaskContainerById(taskId) ?: return false
+        removeAndRecycleThumbnailView(taskContainer)
+        taskContainer.destroy()
+        taskContainers = taskContainers.filterNot { it == taskContainer }
+        desktopTask?.let { desktop ->
+            this.groupTask =
+                DesktopTask(
+                    desktop.deskId,
+                    desktop.displayId,
+                    desktop.tasks.filterNot { it.key.id == taskId },
+                )
+        }
+        return true
     }
 
     private fun removeAndRecycleThumbnailView(taskContainer: TaskContainer) {
