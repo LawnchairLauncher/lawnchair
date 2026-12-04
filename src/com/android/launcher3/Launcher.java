@@ -1642,10 +1642,13 @@ public class Launcher extends StatefulActivity<LauncherState>
                     mAppsView.reset(isStarted() /* animate */);
                 }
 
-                if (shouldMoveToDefaultScreen && !mWorkspace.isHandlingTouch()) {
+                // LC-Note: Always use default home page feature
+                boolean useDefaultOnReturn = mWorkspace.isDefaultHomePageEverywhereEnabled();
+                if ((shouldMoveToDefaultScreen || useDefaultOnReturn)
+                        && !mWorkspace.isHandlingTouch()) {
                     if (mWorkspace.getNextPage() != mWorkspace.getDefaultPage()) {
                         mWorkspace.post(mWorkspace::moveToDefaultScreen);
-                    } else {
+                    } else if (shouldMoveToDefaultScreen) {
                         handleHomeTap();
                     }
                 }
@@ -2019,7 +2022,14 @@ public class Launcher extends StatefulActivity<LauncherState>
         } else {
             // Folder height is less than page height, so bound it to the absolute open folder
             // bounds if necessary
-            Rect folderBounds = deviceProfile.getAbsoluteOpenFolderBounds();
+            Hotseat hotseat = getHotseat();
+            ShortcutAndWidgetContainer hotseatIcons = hotseat.getShortcutsAndWidgets();
+            boolean hotseatVisible = hotseat.getAlpha() > 0
+                    && ((hotseatIcons != null && hotseatIcons.isShown()
+                            && hotseatIcons.getChildCount() > 0)
+                    || (deviceProfile.getHotseatProfile().getQsbHeight() > 0
+                            && hotseat.getQsb().isShown()));
+            Rect folderBounds = deviceProfile.getAbsoluteOpenFolderBounds(hotseatVisible);
             left = Math.max(folderBounds.left, Math.min(left, folderBounds.right - width));
             top = Math.max(folderBounds.top, Math.min(top, folderBounds.bottom - height));
         }
