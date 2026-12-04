@@ -231,8 +231,8 @@ public class FolderAnimationManager implements FolderAnimationCreator {
         if (isLargeFolder()) {
             if (mIsOpening) {
                 mFolder.mFooter.setAlpha(0);
-                footerAlphaDuration = LARGE_FOLDER_FOOTER_DURATION;
-                footerStartDelay = mDuration - footerAlphaDuration;
+                footerAlphaDuration = Math.min(LARGE_FOLDER_FOOTER_DURATION, mDuration);
+                footerStartDelay = Math.max(0, mDuration - footerAlphaDuration);
             } else {
                 footerAlphaDuration = 0;
                 footerStartDelay = 0;
