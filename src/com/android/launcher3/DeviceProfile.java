@@ -1341,6 +1341,11 @@ public class DeviceProfile {
             desiredWorkspaceHorizontalMarginPx =
                     (int) (desiredWorkspaceHorizontalMarginOriginalPx * scale);
         } else {
+            if (isVerticalLayout && iconScale < 1f) {
+                iconSizePx = Math.max(1, pxFromDp(inv.iconSize[mTypeIndex], mMetrics, iconScale));
+                iconTextSizePx = (int) (pxFromSp(inv.iconTextSize[mTypeIndex], mMetrics)
+                        * mTextFactors.getIconTextSizeFactor() * iconScale);
+            }
             iconDrawablePaddingPx = (int) (getNormalizedIconDrawablePadding() * iconScale);
             cellWidthPx = iconSizePx + iconDrawablePaddingPx;
             cellHeightPx = getIconSizeWithOverlap(iconSizePx)
