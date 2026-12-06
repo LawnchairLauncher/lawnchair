@@ -155,6 +155,8 @@
     <string name="folder_list_note">اسحب لليسار للتعديل، أو لليمين للحذف، أو اضغط لتحديث العناصر</string>
     <string name="apps_in_folder_label">إخفاء تطبيقات المجلدات</string>
     <string name="apps_in_folder_description">تُستبعد التطبيقات الموجودة في المجلدات من قوائم التطبيقات</string>
+    <string name="hide_single_app_folders_label">Hide single-app folders</string>
+    <string name="hide_single_app_folders_description">Folders containing only one app are not shown in the app drawer</string>
     <string name="folders_filter_duplicates">إخفاء التطبيقات الموجودة في مجلدات أخرى</string>
     <string name="folder_manage_apps">إدارة التطبيقات</string>
     <string name="my_folder_label">مجلدي</string>
@@ -214,6 +216,8 @@
     <string name="smartspace_calendar_description">السماح بعرض التاريخ بأنظمة تقويم غير ميلادية</string>
     <string name="workspace_increase_max_grid_size_label">رفع الحد الأقصى لحجم الشبكة</string>
     <string name="workspace_increase_max_grid_size_description">زيادة الحد الأقصى المسموح به لحجم شبكة الشاشة الرئيسية من 10 &#xd7; 10 إلى 20 &#xd7; 20</string>
+    <string name="always_use_default_home_page_label">Always use default home page</string>
+    <string name="always_use_default_home_page_description">Open the default home page on launch, when swiping up on a home screen page, and when returning from other apps</string>
     <string name="always_reload_icons_label">إعادة تحميل الأيقونات دائمًا</string>
     <string name="always_reload_icons_description">إعادة تحميل الأيقونات فورًا عند تغيير المظهر أو لون التمييز، دون حفظها مؤقتًا</string>
     <string name="always_reload_icons_warning">سيؤدي ذلك إلى تحديث الأيقونات بانتظام، مما يؤثر على الأداء. أوقِف تشغيل هذه المِيزة إذا لم يتم تحديث حُزْمَة الأيقونات بانتظام.</string>
@@ -751,11 +755,15 @@
     <string name="folder_preview_bg_color_label">لون خلفية الأيقونة</string>
     <string name="max_folder_columns">أقصى عدد من الأعمدة في المجلد</string>
     <string name="max_folder_rows">أقصى عدد من الصفوف في المجلد</string>
+    <string name="folder_animation_speed_label">Folder animation speed</string>
+    <string name="folder_animation_speed_slow">Slow</string>
+    <string name="folder_animation_speed_default">افتراضي</string>
+    <string name="folder_animation_speed_fast">Fast</string>
     <!-- Quickstep settings -->
     <string name="quickswitch_ignored_warning">سيتم تجاهل هذه الإعدادات لأن Lawnchair ليس معيّنًا كمزود شاشة التطبيقات الأخيرة</string>
     <string name="quickstep_incompatible">تكامل النظام غير متوافق</string>
     <string name="quickstep_incompatible_description">جهازك مُهيَّأ لاستخدام إيماءات النظام المعروفة باسم Quickstep، والتي يوفرها %1$s، لكن هذا الإصدار من %1$s غير متوافق مع إصدار أندرويد لديك. لمواصلة استخدام جهازك، أزِل تحديثات %1$s أو عطّل %1$s كمزود لإيماءات النظام.</string>
-    <string name="translucent_background">خلفية شبه شفافة</string>
+    <string name="custom_translucent_background_alpha_label">Custom background opacity</string>
     <string name="translucent_background_alpha">عتامة الخلفية</string>
     <string name="recents_actions_label">الإجراءات السريعة</string>
     <string name="action_share">مشاركة</string>

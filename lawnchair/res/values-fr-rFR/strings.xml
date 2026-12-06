@@ -131,6 +131,8 @@
     <string name="folder_list_note">Balayez vers la gauche pour modifier, balayez vers la droite pour supprimer, ou appuyez pour ajouter des éléments</string>
     <string name="apps_in_folder_label">Masquer les applis rangées dans un dossier</string>
     <string name="apps_in_folder_description">Les applis assignées à un dossier sont exclues des listes d\'applis</string>
+    <string name="hide_single_app_folders_label">Hide single-app folders</string>
+    <string name="hide_single_app_folders_description">Folders containing only one app are not shown in the app drawer</string>
     <string name="folders_filter_duplicates">Afficher seulement les applis uniques</string>
     <string name="folder_manage_apps">Gérer les applis</string>
     <string name="my_folder_label">Mon dossier</string>
@@ -190,6 +192,8 @@
     <string name="smartspace_calendar_description">Autoriser l\'affichage de la date dans les systèmes de calendrier non grégoriens</string>
     <string name="workspace_increase_max_grid_size_label">Augmenter la taille maximale de la grille de l\'écran d\'accueil</string>
     <string name="workspace_increase_max_grid_size_description">Augmenter la taille maximale autorisée de la grille de 10 &#xd7; 10 à 20 &#xd7; 20</string>
+    <string name="always_use_default_home_page_label">Toujours utiliser la page d\'accueil par défaut</string>
+    <string name="always_use_default_home_page_description">Ouvrir la page d\'accueil par défaut lors du lancement, du balayage vers le haut sur une page d\'écran d\'accueil, et lorsque vous revenez d\'une autre application</string>
     <string name="always_reload_icons_label">Toujours recharger les icônes</string>
     <string name="always_reload_icons_description">Éviter la mise en cache pour recharger immédiatement les icônes lorsque le thème ou la couleur d\'accentuation change</string>
     <string name="always_reload_icons_warning">Cela entraînera le rechargement régulier des icônes, ce qui aura un impact sur les performances. Désactivez cette option si le pack d\'icônes n\'est pas mis à jour régulièrement.</string>
@@ -723,11 +727,15 @@
     <string name="folder_preview_bg_color_label">Couleur de l\'arrière-plan des icônes</string>
     <string name="max_folder_columns">Colonnes max. dans les dossiers</string>
     <string name="max_folder_rows">Lignes max. dans les dossiers</string>
+    <string name="folder_animation_speed_label">Folder animation speed</string>
+    <string name="folder_animation_speed_slow">Slow</string>
+    <string name="folder_animation_speed_default">Par défaut</string>
+    <string name="folder_animation_speed_fast">Fast</string>
     <!-- Quickstep settings -->
     <string name="quickswitch_ignored_warning">Ces paramètres seront ignorés car Lawnchair n\'est pas défini comme fournisseur d\'écran Récents</string>
     <string name="quickstep_incompatible">Intégration système incompatible</string>
     <string name="quickstep_incompatible_description">Votre appareil est configuré pour que la navigation par gestes (appelée Quickstep) soit fournie par %1$s, mais la version installée n\'est pas compatible avec votre version d\'Android. Pour continuer à utiliser votre appareil, désinstallez les mises à jour de %1$s ou désactivez-le en tant que fournisseur système de navigation par gestes.</string>
-    <string name="translucent_background">Arrière-plan translucide</string>
+    <string name="custom_translucent_background_alpha_label">Custom background opacity</string>
     <string name="translucent_background_alpha">Opacité de l\'arrière-plan</string>
     <string name="recents_actions_label">Actions rapides</string>
     <string name="action_share">Partager</string>

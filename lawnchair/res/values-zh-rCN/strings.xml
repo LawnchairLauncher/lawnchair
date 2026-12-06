@@ -125,6 +125,8 @@
     <string name="folder_list_note">左滑编辑，右滑删除，或点击以更新内容</string>
     <string name="apps_in_folder_label">隐藏应用文件夹</string>
     <string name="apps_in_folder_description">分配给文件夹的应用程序被排除在应用抽屜之外</string>
+    <string name="hide_single_app_folders_label">Hide single-app folders</string>
+    <string name="hide_single_app_folders_description">Folders containing only one app are not shown in the app drawer</string>
     <string name="folders_filter_duplicates">仅显示唯一应用</string>
     <string name="folder_manage_apps">管理应用程式</string>
     <string name="my_folder_label">我的文件夹</string>
@@ -184,6 +186,8 @@
     <string name="smartspace_calendar_description">允许显示非公历系统的日期</string>
     <string name="workspace_increase_max_grid_size_label">增加网格大小上限</string>
     <string name="workspace_increase_max_grid_size_description">主屏幕网格最大尺寸从 10 &#xd7; 10 提升至 20 &#xd7; 20</string>
+    <string name="always_use_default_home_page_label">Always use default home page</string>
+    <string name="always_use_default_home_page_description">Open the default home page on launch, when swiping up on a home screen page, and when returning from other apps</string>
     <string name="always_reload_icons_label">始终重载图标</string>
     <string name="always_reload_icons_description">Avoid caching to reload icons immediately when theme or accent color changes</string>
     <string name="always_reload_icons_warning">开启后图标会定期刷新，可能影响性能。如果您的图标包更新不频繁，建议关闭此功能。</string>
@@ -716,11 +720,15 @@
     <string name="folder_preview_bg_color_label">图标背景颜色</string>
     <string name="max_folder_columns">最大文件夹列数</string>
     <string name="max_folder_rows">最大文件夹行数</string>
+    <string name="folder_animation_speed_label">Folder animation speed</string>
+    <string name="folder_animation_speed_slow">Slow</string>
+    <string name="folder_animation_speed_default">默认</string>
+    <string name="folder_animation_speed_fast">Fast</string>
     <!-- Quickstep settings -->
     <string name="quickswitch_ignored_warning">这些设置将被忽略，因为 Lawnchair 未被设置为“最近任务”屏幕提供方</string>
     <string name="quickstep_incompatible">不兼容的系统集成</string>
     <string name="quickstep_incompatible_description">您的设备已配置为使用由 %1$s 提供的系统手势，称为 Quickstep，但此版本的 %1$s 与您的 Android 版本不兼容。要继续使用您的设备，请卸载 %1$s 的更新或禁用 %1$s 作为系统手势提供程序。</string>
-    <string name="translucent_background">半透明背景</string>
+    <string name="custom_translucent_background_alpha_label">Custom background opacity</string>
     <string name="translucent_background_alpha">背景不透明度</string>
     <string name="recents_actions_label">快捷操作</string>
     <string name="action_share">分享</string>

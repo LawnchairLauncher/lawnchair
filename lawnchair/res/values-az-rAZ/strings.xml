@@ -131,6 +131,8 @@
     <string name="folder_list_note">Redaktə etmək üçün sola sürüşdürün, silmək üçün sağa sürüşdürün və ya elementləri yeniləmək üçün toxunun</string>
     <string name="apps_in_folder_label">Qovluqdakı tətbiqləri gizlət</string>
     <string name="apps_in_folder_description">Qovluqlara təyin edilmiş tətbiqlər tətbiq siyahılarında göstərilmir</string>
+    <string name="hide_single_app_folders_label">Hide single-app folders</string>
+    <string name="hide_single_app_folders_description">Folders containing only one app are not shown in the app drawer</string>
     <string name="folders_filter_duplicates">Yalnız unikal tətbiqləri göstər</string>
     <string name="folder_manage_apps">Tətbiqləri idarə et</string>
     <string name="my_folder_label">Mənim qovluğum</string>
@@ -190,6 +192,8 @@
     <string name="smartspace_calendar_description">Tarixin Qriqorian olmayan təqvim sistemlərində göstərilməsinə icazə ver</string>
     <string name="workspace_increase_max_grid_size_label">Maksimum tor ölçüsü limitini artır</string>
     <string name="workspace_increase_max_grid_size_description">Əsas ekran üçün icazə verilən maksimum tor ölçüsünü 10 &#xd7; 10-dan 20 &#xd7; 20-yə artır</string>
+    <string name="always_use_default_home_page_label">Always use default home page</string>
+    <string name="always_use_default_home_page_description">Open the default home page on launch, when swiping up on a home screen page, and when returning from other apps</string>
     <string name="always_reload_icons_label">İkonları həmişə yenidən yüklə</string>
     <string name="always_reload_icons_description">Mövzu və ya vurğu rəngi dəyişdikdə ikonların dərhal yenilənməsi üçün keşləmədən istifadə etmə</string>
     <string name="always_reload_icons_warning">Bu, ikonların müntəzəm olaraq yenilənməsinə səbəb olacaq və performansa təsir göstərə bilər. İkon paketi müntəzəm yenilənmirsə, bu seçimi söndürün.</string>
@@ -723,11 +727,15 @@
     <string name="folder_preview_bg_color_label">İkon fonunun rəngi</string>
     <string name="max_folder_columns">Maksimum qovluq sütunları</string>
     <string name="max_folder_rows">Maksimum qovluq sətirləri</string>
+    <string name="folder_animation_speed_label">Folder animation speed</string>
+    <string name="folder_animation_speed_slow">Slow</string>
+    <string name="folder_animation_speed_default">Standart</string>
+    <string name="folder_animation_speed_fast">Fast</string>
     <!-- Quickstep settings -->
     <string name="quickswitch_ignored_warning">Lawnchair Son tətbiqlər ekranı provayderi kimi təyin edilmədiyi üçün bu parametrlər nəzərə alınmayacaq</string>
     <string name="quickstep_incompatible">Uyğunsuz sistem inteqrasiyası</string>
     <string name="quickstep_incompatible_description">Cihazınız Quickstep kimi tanınan sistem jestlərinin %1$s tərəfindən təmin ediləcəyi şəkildə konfiqurasiya edilib, lakin %1$s proqramının bu versiyası Android versiyanız ilə uyğun deyil. Cihazınızdan istifadə etməyə davam etmək üçün %1$s yeniləmələrini silin və ya %1$s proqramını sistem jestləri provayderi kimi deaktiv edin.</string>
-    <string name="translucent_background">Yarımşəffaf fon</string>
+    <string name="custom_translucent_background_alpha_label">Custom background opacity</string>
     <string name="translucent_background_alpha">Fonun şəffaflıq səviyyəsi</string>
     <string name="recents_actions_label">Sürətli əməliyyatlar</string>
     <string name="action_share">Paylaş</string>
