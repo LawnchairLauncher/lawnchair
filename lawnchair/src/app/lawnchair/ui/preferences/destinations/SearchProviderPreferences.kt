@@ -94,7 +94,8 @@ fun SearchProviderPreferences(
                             showAppDownloadButton = !appInstalled,
                         )
                     }
-                    ExpandAndShrink(visible = selected && qsbSearchProvider.privateAction != null) {
+                    val usesApp = appInstalled && !forceWebsiteAdapter.state.value
+                    ExpandAndShrink(visible = selected && usesApp && qsbSearchProvider.privateAction != null) {
                         PreferenceDivider(startIndent = 40.dp)
                         SwitchPreference(
                             adapter = privateTabAdapter,
