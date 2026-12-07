@@ -131,8 +131,10 @@
     <string name="folder_list_note">Redaktə etmək üçün sola sürüşdürün, silmək üçün sağa sürüşdürün və ya elementləri yeniləmək üçün toxunun</string>
     <string name="apps_in_folder_label">Qovluqdakı tətbiqləri gizlət</string>
     <string name="apps_in_folder_description">Qovluqlara təyin edilmiş tətbiqlər tətbiq siyahılarında göstərilmir</string>
+    <string name="hide_single_app_folders_label">Hide single-app folders</string>
+    <string name="hide_single_app_folders_description">Folders containing only one app are not shown in the app drawer</string>
     <string name="folders_filter_duplicates">Yalnız unikal tətbiqləri göstər</string>
-    <string name="folder_manage_apps">Manage apps</string>
+    <string name="folder_manage_apps">Tətbiqləri idarə et</string>
     <string name="my_folder_label">Mənim qovluğum</string>
     <string name="sort_active_items_action">Aktiv elementləri sırala</string>
     <!-- A11y description -->
@@ -155,7 +157,7 @@
     -->
     <string name="settings">Parametrlər</string>
     <!-- Shown on large screens until a settings page is picked from the menu beside it. -->
-    <string name="settings_pick_a_page">Pick a setting from the menu</string>
+    <string name="settings_pick_a_page">Menyudan bir parametr seçin</string>
     <string name="general_label">Ümumi</string>
     <string name="general_description">Rənglər, ikon paketləri, bildiriş nöqtələri</string>
     <string name="home_screen_label">Əsas ekran</string>
@@ -190,8 +192,10 @@
     <string name="smartspace_calendar_description">Tarixin Qriqorian olmayan təqvim sistemlərində göstərilməsinə icazə ver</string>
     <string name="workspace_increase_max_grid_size_label">Maksimum tor ölçüsü limitini artır</string>
     <string name="workspace_increase_max_grid_size_description">Əsas ekran üçün icazə verilən maksimum tor ölçüsünü 10 &#xd7; 10-dan 20 &#xd7; 20-yə artır</string>
+    <string name="always_use_default_home_page_label">Always use default home page</string>
+    <string name="always_use_default_home_page_description">Open the default home page on launch, when swiping up on a home screen page, and when returning from other apps</string>
     <string name="always_reload_icons_label">İkonları həmişə yenidən yüklə</string>
-    <string name="always_reload_icons_description">Avoid caching to reload icons immediately when theme or accent color changes</string>
+    <string name="always_reload_icons_description">Mövzu və ya vurğu rəngi dəyişdikdə ikonların dərhal yenilənməsi üçün keşləmədən istifadə etmə</string>
     <string name="always_reload_icons_warning">Bu, ikonların müntəzəm olaraq yenilənməsinə səbəb olacaq və performansa təsir göstərə bilər. İkon paketi müntəzəm yenilənmirsə, bu seçimi söndürün.</string>
     <string name="show_deck_layout">Deck düzəni</string>
     <string name="show_deck_layout_description">Tətbiq siyirməsini gizlədən və yeni tətbiqləri avtomatik olaraq əsas ekrana əlavə edən düzən seçimini göstər</string>
@@ -203,9 +207,9 @@
     <string name="gesturenavcontract_label">GestureNavContract API-dən istifadə et</string>
     <string name="gesturenavcontract_description">Jest naviqasiyasından istifadə edilərkən Android-in təkmilləşdirilmiş animasiyalarını dəstəklə</string>
     <string name="gesturenavcontract_warning_incompatibility">Cihazınız tam dəstəklənmir. Bu, bəzi animasiyalarda vizual problemlərə səbəb ola bilər.</string>
-    <string name="vibration_feedback_level_label">Vibration feedback level</string>
+    <string name="vibration_feedback_level_label">Vibrasiya geribildirim səviyyəsi</string>
     <string name="vibration_feedback_no_feedback_choice">Heç biri</string>
-    <string name="vibration_feedback_minimal_choice">Minimal</string>
+    <string name="vibration_feedback_minimal_choice">Minimum</string>
     <string name="vibration_feedback_default_choice">Standart</string>
     <string name="vibration_feedback_expressive_choice">Ekspressiv</string>
     <string name="recents_lock_unlock">Tətbiq kilidləmə</string>
@@ -220,19 +224,19 @@
     App suggestions
     -->
     <string name="suggestion_pref_screen_title">Təkliflər</string>
-    <string name="global_predictions_label">Show suggestion features</string>
-    <string name="app_predictions_label">App suggestions</string>
-    <string name="prediction_mode_label">Suggestions provider</string>
-    <string name="app_predictions_disable_reason_pre_q_description">This feature requires Android 10 or higher</string>
+    <string name="global_predictions_label">Təklif funksiyalarını göstər</string>
+    <string name="app_predictions_label">Tətbiq təklifləri</string>
+    <string name="prediction_mode_label">Təklif provayderi</string>
+    <string name="app_predictions_disable_reason_pre_q_description">Bu funksiya Android 10 və ya daha yeni versiya tələb edir</string>
     <string name="prediction_mode_system">Sistem</string>
     <string name="prediction_mode_none">Söndürülüb</string>
-    <string name="prediction_weighted_usage_stats_label">Use device usage data</string>
-    <string name="prediction_weighted_usage_stats_description">Use your device\'s usage statistics to make suggestions more accurate</string>
-    <string name="dismissed_prediction_apps_label">Blocked apps</string>
-    <string name="dismissed_prediction_apps_label_with_count">Blocked apps (%1$d)</string>
-    <string name="prediction_system_settings">Manage system suggestions</string>
-    <string name="missing_usage_access_label">Usage access needed</string>
-    <string name="missing_usage_access_desc">To improve app suggestions, turn on usage access for <xliff:g id="name" example="Lawnchair">%1$s</xliff:g></string>
+    <string name="prediction_weighted_usage_stats_label">Cihaz istifadə məlumatlarından istifadə et</string>
+    <string name="prediction_weighted_usage_stats_description">Təkliflərin dəqiqliyini artırmaq üçün cihazınızın istifadə statistikasından istifadə et</string>
+    <string name="dismissed_prediction_apps_label">Bloklanmış tətbiqlər</string>
+    <string name="dismissed_prediction_apps_label_with_count">Bloklanmış tətbiqlər (%1$d)</string>
+    <string name="prediction_system_settings">Sistem təkliflərini idarə et</string>
+    <string name="missing_usage_access_label">İstifadə məlumatlarına giriş tələb olunur</string>
+    <string name="missing_usage_access_desc">Tətbiq təkliflərini təkmilləşdirmək üçün <xliff:g id="name" example="Lawnchair">%1$s</xliff:g> tətbiqi üçün istifadə məlumatlarına girişi aktivləşdirin</string>
     <!--
 
     Notifications
@@ -325,23 +329,23 @@
     <string name="icon_shape_clipboard_import_error">Müvəqqəti yaddaşda etibarlı ikon forması yoxdur</string>
     <!-- Icon pack settings -->
     <string name="icon_pack">İkon paketi</string>
-    <string name="get_more_icon_packs">Get more icons</string>
-    <string name="fallback_icon_source_title">Fallback icon source</string>
+    <string name="get_more_icon_packs">Daha çox ikon əldə et</string>
+    <string name="fallback_icon_source_title">Ehtiyat ikon mənbəyi</string>
     <string name="system_icons">Sistem ikonları</string>
     <string name="force_monochrome_label">Monoxrom rejimini məcburi tətbiq et</string>
     <string name="force_monochrome_description">Dəstəklənməyən tətbiqləri cari vurğu rəngi ilə yenidən rəngləndir.</string>
-    <string name="enforce_themed_icons_title">Enforce themed icons</string>
-    <string name="enforce_themed_icons_description">Even to unsupported apps (not recommended)</string>
+    <string name="enforce_themed_icons_title">Tematik ikonları məcburi tətbiq et</string>
+    <string name="enforce_themed_icons_description">Hətta dəstəklənməyən tətbiqlərdə də (tövsiyə edilmir)</string>
     <string name="themed_icon_title">Tematik ikonlar</string>
-    <string name="themed_icons_description">Adapt supported app icons to match your device\'s theme and color scheme. These icons are applied on top of your existing icon packs.</string>
+    <string name="themed_icons_description">Dəstəklənən tətbiq ikonlarını cihazınızın mövzusuna və rəng sxeminə uyğunlaşdırır. Bu ikonlar mövcud ikon paketlərinizin üzərinə tətbiq olunur.</string>
     <string name="themed_icons_off_label">Söndürülüb</string>
     <string name="themed_icons_home_label">Əsas ekran</string>
     <string name="themed_icons_home_and_drawer_label">Əsas ekran və tətbiq siyirməsi</string>
-    <string name="themed_icons_no_fallback">No fallback</string>
+    <string name="themed_icons_no_fallback">Ehtiyat mənbə yoxdur</string>
     <string name="lawnicons_not_installed_description">Dəstəklənən ikon paketi tapılmadı</string>
-    <string name="advanced_icon_settings_title">Advanced icon settings</string>
-    <string name="reshape_unthemed_icons_title">Reshape unthemed icons</string>
-    <string name="reshape_unthemed_icons_description">By adding a background</string>
+    <string name="advanced_icon_settings_title">Təkmil ikon parametrləri</string>
+    <string name="reshape_unthemed_icons_title">Tematik olmayan ikonların formasını dəyiş</string>
+    <string name="reshape_unthemed_icons_description">Fon əlavə etməklə</string>
     <!-- Fonts -->
     <string name="pref_fonts_add_fonts">Şriftlər əlavə et</string>
     <string name="pref_fonts_add_fonts_summary">OTF və TTF şriftləri dəstəklənir</string>
@@ -579,6 +583,10 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">Əsas ekranın döndərilməsi</string>
     <string name="home_screen_rotation_description">Cihaz döndərildikdə əsas ekranın da döndərilməsinə icazə ver</string>
+    <string name="pan_to_move_icon_label">Səhifələri keçmək üçün əy</string>
+    <string name="pan_to_move_icon_description">Tətbiqləri və ya vidcetləri yenidən yerləşdirərkən səhifələr arasında keçmək üçün telefonu sola və ya sağa əyin</string>
+    <string name="pan_to_move_sensitivity_label">Əyilmə həssaslığı</string>
+    <string name="pan_to_move_sensor_unavailable">Hərəkət sensoru qeydiyyatdan keçirilə bilmədiyi üçün əyilmə ilə hərəkət funksiyası əlçatan deyil.</string>
     <string name="auto_updater_label">Yeniləmələri avtomatik yoxla</string>
     <string name="auto_updater_description">Haqqında səhifəsi açıldıqda Nightly yeniləmələrini yoxlayır</string>
     <string name="live_information_label">Canlı məlumat</string>
@@ -657,7 +665,7 @@
     <string name="hotseat_bg_vertical_inset_top">Yuxarı kənar boşluğu</string>
     <string name="hotseat_bg_vertical_inset_bottom">Aşağı kənar boşluğu</string>
     <string name="hotseat_bg_color_label">Fon rəngi</string>
-    <string name="hotseat_bg_corner_radius">Background corner radius</string>
+    <string name="hotseat_bg_corner_radius">Fon künclərinin radiusu</string>
     <string name="hotseat_bg_alpha">Fonun şəffaflıq səviyyəsi</string>
     <!-- Pause apps shortcut -->
     <string name="pause">Dayandır</string>
@@ -669,7 +677,7 @@
     <string name="open_in_store_drop_target_label">Mağazada aç</string>
     <string name="dock_icons">Dok ikonları</string>
     <string name="dock_rows">Dok sətirləri</string>
-    <string name="dock_pages">Dock pages</string>
+    <string name="dock_pages">Dok səhifələri</string>
     <string name="state_folded">%1$s (qatlanmış)</string>
     <string name="state_unfolded">%1$s (açılmış)</string>
     <string name="folded_label">Qatlanmış</string>
@@ -719,11 +727,15 @@
     <string name="folder_preview_bg_color_label">İkon fonunun rəngi</string>
     <string name="max_folder_columns">Maksimum qovluq sütunları</string>
     <string name="max_folder_rows">Maksimum qovluq sətirləri</string>
+    <string name="folder_animation_speed_label">Folder animation speed</string>
+    <string name="folder_animation_speed_slow">Slow</string>
+    <string name="folder_animation_speed_default">Standart</string>
+    <string name="folder_animation_speed_fast">Fast</string>
     <!-- Quickstep settings -->
     <string name="quickswitch_ignored_warning">Lawnchair Son tətbiqlər ekranı provayderi kimi təyin edilmədiyi üçün bu parametrlər nəzərə alınmayacaq</string>
     <string name="quickstep_incompatible">Uyğunsuz sistem inteqrasiyası</string>
     <string name="quickstep_incompatible_description">Cihazınız Quickstep kimi tanınan sistem jestlərinin %1$s tərəfindən təmin ediləcəyi şəkildə konfiqurasiya edilib, lakin %1$s proqramının bu versiyası Android versiyanız ilə uyğun deyil. Cihazınızdan istifadə etməyə davam etmək üçün %1$s yeniləmələrini silin və ya %1$s proqramını sistem jestləri provayderi kimi deaktiv edin.</string>
-    <string name="translucent_background">Yarımşəffaf fon</string>
+    <string name="custom_translucent_background_alpha_label">Custom background opacity</string>
     <string name="translucent_background_alpha">Fonun şəffaflıq səviyyəsi</string>
     <string name="recents_actions_label">Sürətli əməliyyatlar</string>
     <string name="action_share">Paylaş</string>

@@ -24,6 +24,8 @@ import com.android.launcher3.folder.FolderAnimationSpringBuilderManager.Companio
 import com.android.launcher3.folder.FolderAnimationSpringBuilderManager.Companion.getPreviewIconsOnPage
 import com.android.launcher3.views.BaseDragLayer
 
+import app.lawnchair.util.getFolderAnimDuration
+
 /** Position and Scale values for animating opened/closed [Folder] */
 data class FolderAnimationData(
     /** is folder opening or closing */
@@ -74,7 +76,11 @@ data class FolderAnimationData(
                     folderIconWorkspacePosition,
                 )
             val scaledFolderRadius: Int = previewBackground.scaledRadius
-            val baseIconSize: Float = getBubbleTextView(itemsInPreview[0]).iconSize.toFloat()
+            // The preview can be empty when the folder has no bound child views yet. Fall back
+            // to the device profile icon size so that opening the folder does not crash.
+            val baseIconSize: Float =
+                itemsInPreview.firstOrNull()?.let { getBubbleTextView(it).iconSize.toFloat() }
+                    ?: mActivityContext.deviceProfile.iconSizePx.toFloat()
             val initialFolderSize = (scaledFolderRadius * 2) * scaleRelativeToDragLayer
             val initialFolderScale = previewSize / baseIconSize * scaleRelativeToDragLayer
 
@@ -123,7 +129,7 @@ data class FolderAnimationData(
                         folderRadiusDifference,
                 contentOffsetY = contentOffsetY,
                 defaultDuration =
-                    content.resources.getInteger(R.integer.config_materialFolderExpandDuration),
+                    getFolderAnimDuration(context),
             )
         }
     }

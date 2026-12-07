@@ -213,6 +213,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         if (folderInfo.container == ItemInfo.NO_ID) {
             lp.topMargin = grid.getAllAppsProfile().getIconSizePx() + grid.getAllAppsProfile().getIconDrawablePaddingPx();
             icon.mBackground = new PreviewBackground(activity.getDragLayer().getContext());
+            icon.mPreviewLayoutRule.setCenterSingleItem(true);
         } else {
             lp.topMargin = grid.iconSizePx + grid.iconDrawablePaddingPx;
         }

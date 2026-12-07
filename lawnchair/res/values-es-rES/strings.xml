@@ -131,6 +131,8 @@
     <string name="folder_list_note">Desliza hacia la izquierda para editar, hacia la derecha para eliminar, o pulsa para actualizar los elementos</string>
     <string name="apps_in_folder_label">Ocultar carpetas de apps</string>
     <string name="apps_in_folder_description">Las aplicaciones asignadas a carpetas están excluidas de la lista de aplicaciones</string>
+    <string name="hide_single_app_folders_label">Hide single-app folders</string>
+    <string name="hide_single_app_folders_description">Folders containing only one app are not shown in the app drawer</string>
     <string name="folders_filter_duplicates">Mostrar solo aplicaciones únicas</string>
     <string name="folder_manage_apps">Manage apps</string>
     <string name="my_folder_label">Mi carpeta</string>
@@ -190,6 +192,8 @@
     <string name="smartspace_calendar_description">Permite que se muestren fechas de calendarios no gregorianos</string>
     <string name="workspace_increase_max_grid_size_label">Incrementar el tamaño máximo de la cuadrícula</string>
     <string name="workspace_increase_max_grid_size_description">Aumenta el tamaño máximo permitido de la cuadrícula de la pantalla de inicio de 10 &#xd7; 10 a 20 &#xd7; 20</string>
+    <string name="always_use_default_home_page_label">Always use default home page</string>
+    <string name="always_use_default_home_page_description">Open the default home page on launch, when swiping up on a home screen page, and when returning from other apps</string>
     <string name="always_reload_icons_label">Recargar siempre los iconos</string>
     <string name="always_reload_icons_description">Avoid caching to reload icons immediately when theme or accent color changes</string>
     <string name="always_reload_icons_warning">Esto hará que los iconos se actualicen con regularidad y afectará el rendimiento. Desactívalo si el paquete de iconos no se actualiza con regularidad.</string>
@@ -579,6 +583,10 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">Girar pantalla de inicio</string>
     <string name="home_screen_rotation_description">Permite rotar la pantalla de inicio al girar el dispositivo</string>
+    <string name="pan_to_move_icon_label">Tilt to swipe pages</string>
+    <string name="pan_to_move_icon_description">Tilt your phone left or right to move between pages during rearrangement of apps/widgets</string>
+    <string name="pan_to_move_sensitivity_label">Tilt sensitivity</string>
+    <string name="pan_to_move_sensor_unavailable">Pan to move is unavailable because no motion sensor could be registered.</string>
     <string name="auto_updater_label">Buscar actualizaciones automáticamente</string>
     <string name="auto_updater_description">Busca actualizaciones Nightly al abrir la pantalla Acerca de</string>
     <string name="live_information_label">Información en vivo</string>
@@ -719,11 +727,15 @@
     <string name="folder_preview_bg_color_label">Color de fondo sin expandir</string>
     <string name="max_folder_columns">Columnas en carpeta</string>
     <string name="max_folder_rows">Filas en carpeta</string>
+    <string name="folder_animation_speed_label">Folder animation speed</string>
+    <string name="folder_animation_speed_slow">Slow</string>
+    <string name="folder_animation_speed_default">Predeterminado</string>
+    <string name="folder_animation_speed_fast">Fast</string>
     <!-- Quickstep settings -->
     <string name="quickswitch_ignored_warning">Estos ajustes se ignorarán porque Lawnchair no está configurado como proveedor de la pantalla de recientes</string>
     <string name="quickstep_incompatible">La integración del sistema es incompatible</string>
     <string name="quickstep_incompatible_description">Tu dispositivo está configurado para que los gestos del sistema, conocidos como Quickstep, los proporcione %1$s, pero esta versión de %1$s no es compatible con tu versión de Android. Para seguir usando tu dispositivo, desinstala las actualizaciones de %1$s o desactiva %1$s como proveedor de gestos del sistema.</string>
-    <string name="translucent_background">Fondo translúcido</string>
+    <string name="custom_translucent_background_alpha_label">Custom background opacity</string>
     <string name="translucent_background_alpha">Opacidad del fondo</string>
     <string name="recents_actions_label">Acciones rápidas</string>
     <string name="action_share">Compartir</string>

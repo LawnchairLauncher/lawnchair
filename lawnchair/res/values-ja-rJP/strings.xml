@@ -125,6 +125,8 @@
     <string name="folder_list_note">左にスワイプして編集、右にスワイプして削除、またはタップしてアイテムを更新します</string>
     <string name="apps_in_folder_label">フォルダーアプリを隠す</string>
     <string name="apps_in_folder_description">フォルダーに割り当てられたアプリはアプリリストから除外されます</string>
+    <string name="hide_single_app_folders_label">Hide single-app folders</string>
+    <string name="hide_single_app_folders_description">Folders containing only one app are not shown in the app drawer</string>
     <string name="folders_filter_duplicates">固有のアプリのみ表示</string>
     <string name="folder_manage_apps">Manage apps</string>
     <string name="my_folder_label">自分のフォルダー</string>
@@ -184,6 +186,8 @@
     <string name="smartspace_calendar_description">グレゴリオ暦以外の暦で日付を表示できるようにします</string>
     <string name="workspace_increase_max_grid_size_label">グリッドサイズ制限の上限を上げる</string>
     <string name="workspace_increase_max_grid_size_description">ホーム画面のグリッド数を10 &#xd7; 10から20 &#xd7; 20まで増やします</string>
+    <string name="always_use_default_home_page_label">Always use default home page</string>
+    <string name="always_use_default_home_page_description">Open the default home page on launch, when swiping up on a home screen page, and when returning from other apps</string>
     <string name="always_reload_icons_label">常にアイコンを再読み込みします</string>
     <string name="always_reload_icons_description">Avoid caching to reload icons immediately when theme or accent color changes</string>
     <string name="always_reload_icons_warning">これはアイコンを定期的に更新するのでパフォーマンスに影響を与えます。アイコンパックが定期的に更新されない場合はオフにしてください。</string>
@@ -573,6 +577,10 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">ホーム画面の回転</string>
     <string name="home_screen_rotation_description">デバイスが回転したときホーム画面も回転することを許可する</string>
+    <string name="pan_to_move_icon_label">Tilt to swipe pages</string>
+    <string name="pan_to_move_icon_description">Tilt your phone left or right to move between pages during rearrangement of apps/widgets</string>
+    <string name="pan_to_move_sensitivity_label">Tilt sensitivity</string>
+    <string name="pan_to_move_sensor_unavailable">Pan to move is unavailable because no motion sensor could be registered.</string>
     <string name="auto_updater_label">自動的にアップデートを確認</string>
     <string name="auto_updater_description">「このアプリについて」の画面を開くときNightlyのアップデートを確認します</string>
     <string name="live_information_label">ライブ情報</string>
@@ -712,11 +720,15 @@
     <string name="folder_preview_bg_color_label">アイコンの背景色</string>
     <string name="max_folder_columns">最大のフォルダー列数</string>
     <string name="max_folder_rows">フォルダーの行の最大値</string>
+    <string name="folder_animation_speed_label">Folder animation speed</string>
+    <string name="folder_animation_speed_slow">Slow</string>
+    <string name="folder_animation_speed_default">デフォルト</string>
+    <string name="folder_animation_speed_fast">Fast</string>
     <!-- Quickstep settings -->
     <string name="quickswitch_ignored_warning">Lawnchairが最近使ったアプリを表示するプロバイダーとして設定されていないため、これらの機能は無視されます</string>
     <string name="quickstep_incompatible">互換性のないシステム統合</string>
     <string name="quickstep_incompatible_description">お使いのデバイスは %1$s が提供する Quickstep として知られているシステムジェスチャーが設定されていますが、 %1$s のこのバージョンはお使いの Android のバージョンと互換性がありません。デバイスを引き続き使用するには、%1$s の更新をアンインストールするか、システムジェスチャープロバイダとして %1$s を無効にしてください。</string>
-    <string name="translucent_background">半透明の背景</string>
+    <string name="custom_translucent_background_alpha_label">Custom background opacity</string>
     <string name="translucent_background_alpha">背景の透明度</string>
     <string name="recents_actions_label">クイックアクション</string>
     <string name="action_share">共有する</string>

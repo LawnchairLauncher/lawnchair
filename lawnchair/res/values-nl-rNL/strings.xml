@@ -131,6 +131,8 @@
     <string name="folder_list_note">Veeg naar links om te bewerken, veeg naar rechts om te verwijderen of tik om items bij te werken</string>
     <string name="apps_in_folder_label">Map-apps verbergen</string>
     <string name="apps_in_folder_description">Apps toegewezen aan mappen worden uitgesloten van app lijsten</string>
+    <string name="hide_single_app_folders_label">Hide single-app folders</string>
+    <string name="hide_single_app_folders_description">Folders containing only one app are not shown in the app drawer</string>
     <string name="folders_filter_duplicates">Alleen unieke apps tonen</string>
     <string name="folder_manage_apps">Apps beheren</string>
     <string name="my_folder_label">Mijn map</string>
@@ -190,6 +192,8 @@
     <string name="smartspace_calendar_description">Weergave van datum in niet-Gregoriaanse kalender toestaan</string>
     <string name="workspace_increase_max_grid_size_label">Maximale rastergrootte verhogen</string>
     <string name="workspace_increase_max_grid_size_description">Het maximaal toegestane startscherm-raster vergroten van 10 &#xd7; 10 tot 20 &#xd7; 20</string>
+    <string name="always_use_default_home_page_label">Always use default home page</string>
+    <string name="always_use_default_home_page_description">Open the default home page on launch, when swiping up on a home screen page, and when returning from other apps</string>
     <string name="always_reload_icons_label">Iconen altijd vernieuwen</string>
     <string name="always_reload_icons_description">Vermijd cachen om iconen direct te verversen wanneer het thema of accentkleur verandert</string>
     <string name="always_reload_icons_warning">Dit zorgt ervoor dat iconen regelmatig worden vernieuwd, waardoor de prestaties worden beïnvloed. Schakel dit uit als het icoonpakket niet regelmatig wordt bijgewerkt.</string>
@@ -579,6 +583,10 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">Startscherm-rotatie</string>
     <string name="home_screen_rotation_description">Startscherm-rotatie toestaan wanneer het apparaat wordt gedraaid</string>
+    <string name="pan_to_move_icon_label">Kantelen om door pagina\'s te bladeren</string>
+    <string name="pan_to_move_icon_description">Kantel je telefoon naar links of rechts om tussen pagina\'s te bewegen tijdens het opnieuw inrichten van apps/widgets</string>
+    <string name="pan_to_move_sensitivity_label">Kantelgevoeligheid</string>
+    <string name="pan_to_move_sensor_unavailable">Niet beschikbaar omdat er geen bewegingssensor geregistreerd kon worden.</string>
     <string name="auto_updater_label">Automatisch op updates controleren</string>
     <string name="auto_updater_description">Controleert op Nightly-updates bij het openen van het Over scherm</string>
     <string name="live_information_label">Huidige informatie</string>
@@ -719,11 +727,15 @@
     <string name="folder_preview_bg_color_label">Achtergrondkleur icoonachtergrond</string>
     <string name="max_folder_columns">Maximum aantal mapkolommen</string>
     <string name="max_folder_rows">Maximum aantal maprijen</string>
+    <string name="folder_animation_speed_label">Folder animation speed</string>
+    <string name="folder_animation_speed_slow">Slow</string>
+    <string name="folder_animation_speed_default">Standaard</string>
+    <string name="folder_animation_speed_fast">Fast</string>
     <!-- Quickstep settings -->
     <string name="quickswitch_ignored_warning">Deze instellingen worden genegeerd omdat Lawnchair niet is ingesteld als de aanbieder voor het scherm Recente apps</string>
     <string name="quickstep_incompatible">Incompatibele systeemintegratie</string>
     <string name="quickstep_incompatible_description">Je toestel is geconfigureerd voor systeemgebaren (bekend als Quickstep) geleverd door %1$s, maar deze versie van %1$s is niet compatibel met deze Android-versie. Om het toestel te blijven gebruiken, dien je %1$s updates te verwijderen of %1$s uit te schakelen als een aanbieder van systeemgebaren.</string>
-    <string name="translucent_background">Doorschijnende achtergrond</string>
+    <string name="custom_translucent_background_alpha_label">Custom background opacity</string>
     <string name="translucent_background_alpha">Achtergronddekking</string>
     <string name="recents_actions_label">Snelle acties</string>
     <string name="action_share">Delen</string>

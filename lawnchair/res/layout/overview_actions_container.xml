@@ -19,7 +19,8 @@
 <app.lawnchair.overview.LawnchairOverviewActionsView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_gravity="center_horizontal|bottom">
+    android:layout_gravity="center_horizontal|bottom"
+    android:theme="?attr/overviewActionsContainerStyle">
 
     <LinearLayout
         android:id="@+id/action_buttons"
@@ -35,7 +36,7 @@
 
         <app.lawnchair.views.CustomButton
             android:id="@+id/action_screenshot"
-            style="@style/OverviewActionButton"
+            style="?attr/overviewActionButtonStyle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:drawableStart="@drawable/ic_screenshot"
@@ -49,7 +50,7 @@
 
         <app.lawnchair.views.CustomButton
             android:id="@+id/action_share"
-            style="@style/OverviewActionButton"
+            style="?attr/overviewActionButtonStyle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:drawableStart="@drawable/ic_share"
@@ -63,7 +64,7 @@
 
         <Button
             android:id="@+id/action_split"
-            style="@style/OverviewActionButton"
+            style="?attr/overviewActionButtonStyle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/action_split"
@@ -78,7 +79,7 @@
 
         <app.lawnchair.views.CustomButton
             android:id="@+id/action_lens"
-            style="@style/OverviewActionButton"
+            style="?attr/overviewActionButtonStyle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:drawableStart="@drawable/ic_lens"
@@ -92,7 +93,7 @@
             android:visibility="gone" />
 
         <app.lawnchair.views.CustomButton
-            style="@style/OverviewActionButton"
+            style="?attr/overviewActionButtonStyle"
             android:id="@+id/action_clear_all"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -109,7 +110,7 @@
             android:visibility="gone" />
 
         <app.lawnchair.views.CustomButton
-            style="@style/OverviewActionButton"
+            style="?attr/overviewActionButtonStyle"
             android:id="@+id/action_locked"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -129,7 +130,7 @@
 
     <app.lawnchair.views.CustomButton
         android:id="@+id/action_save_app_pair"
-        style="@style/OverviewActionButton"
+        style="?attr/overviewActionButtonStyle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="@string/action_save_app_pair"

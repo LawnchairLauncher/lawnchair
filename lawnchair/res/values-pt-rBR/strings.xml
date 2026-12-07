@@ -131,6 +131,8 @@
     <string name="folder_list_note">Deslize para a esquerda para editar, deslize para a direita para excluir, ou toque para atualizar itens</string>
     <string name="apps_in_folder_label">Ocultar aplicativos da pasta</string>
     <string name="apps_in_folder_description">Os aplicativos atribuídos a pastas são excluídos das listas de aplicativos</string>
+    <string name="hide_single_app_folders_label">Hide single-app folders</string>
+    <string name="hide_single_app_folders_description">Folders containing only one app are not shown in the app drawer</string>
     <string name="folders_filter_duplicates">Mostrar apenas apps únicos</string>
     <string name="folder_manage_apps">Gerenciar aplicativos</string>
     <string name="my_folder_label">Minha pasta</string>
@@ -190,6 +192,8 @@
     <string name="smartspace_calendar_description">Permitir a exibição de datas em sistemas de calendário não-Gregorianos</string>
     <string name="workspace_increase_max_grid_size_label">Aumentar o limite de tamanho máximo da grade</string>
     <string name="workspace_increase_max_grid_size_description">Aumentar o tamanho máximo permitido da grade da tela inicial de 10 &#xd7; 10 para 20 &#xd7; 20</string>
+    <string name="always_use_default_home_page_label">Always use default home page</string>
+    <string name="always_use_default_home_page_description">Open the default home page on launch, when swiping up on a home screen page, and when returning from other apps</string>
     <string name="always_reload_icons_label">Sempre recarregar ícones</string>
     <string name="always_reload_icons_description">Evita caching para recarregar ícones imediatamente quando a cor de destaque ou temas forem alterados</string>
     <string name="always_reload_icons_warning">Isso fará com que os ícones atualizem regularmente, impactando na performance. Desligue se o pacote de ícones não atualiza regularmente.</string>
@@ -580,6 +584,10 @@ Essa nova versão é atualização Major e pode ser menos estável\".</string>
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">Rotação da tela inicial</string>
     <string name="home_screen_rotation_description">Permitir a rotação da tela inicial quando o dispositivo for girado</string>
+    <string name="pan_to_move_icon_label">Tilt to swipe pages</string>
+    <string name="pan_to_move_icon_description">Tilt your phone left or right to move between pages during rearrangement of apps/widgets</string>
+    <string name="pan_to_move_sensitivity_label">Tilt sensitivity</string>
+    <string name="pan_to_move_sensor_unavailable">Pan to move is unavailable because no motion sensor could be registered.</string>
     <string name="auto_updater_label">Automaticamente procurar por atualizações</string>
     <string name="auto_updater_description">Procura por atualizações Nightly quando abrir a tela de sobre</string>
     <string name="live_information_label">Informação ao vivo</string>
@@ -720,11 +728,15 @@ Essa nova versão é atualização Major e pode ser menos estável\".</string>
     <string name="folder_preview_bg_color_label">Cor de fundo do ícone</string>
     <string name="max_folder_columns">Máximo de colunas nas pastas</string>
     <string name="max_folder_rows">Máximo de linhas nas pastas</string>
+    <string name="folder_animation_speed_label">Folder animation speed</string>
+    <string name="folder_animation_speed_slow">Slow</string>
+    <string name="folder_animation_speed_default">Padrão</string>
+    <string name="folder_animation_speed_fast">Fast</string>
     <!-- Quickstep settings -->
     <string name="quickswitch_ignored_warning">Estas opções serão ignoradas porque Lawnchair não está configurado como o provedor da tela de aplicativos recentes</string>
     <string name="quickstep_incompatible">Integração de sistema incompatível</string>
     <string name="quickstep_incompatible_description">Seu dispositivo está configurado para usar gestos do sistema, conhecido como Quickstep, concedido por %1$s, mas esta versão de %1$s não é compatível com sua versão Android. Para continuar usando seu dispositivo, desinstale as atualizações de %1$s ou desative %1$s como provedor de gestos do sistema.</string>
-    <string name="translucent_background">Fundo translúcido</string>
+    <string name="custom_translucent_background_alpha_label">Custom background opacity</string>
     <string name="translucent_background_alpha">Opacidade do fundo</string>
     <string name="recents_actions_label">Ações rápidas</string>
     <string name="action_share">Compartilhar</string>

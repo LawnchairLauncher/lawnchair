@@ -143,6 +143,8 @@
     <string name="folder_list_note">Смахните влево для редактирования, Смахните вправо для удаления или Коснитесь для обновления элементов</string>
     <string name="apps_in_folder_label">Скрыть приложения в папках</string>
     <string name="apps_in_folder_description">Скрывать приложения в папках из общего списка приложений</string>
+    <string name="hide_single_app_folders_label">Hide single-app folders</string>
+    <string name="hide_single_app_folders_description">Folders containing only one app are not shown in the app drawer</string>
     <string name="folders_filter_duplicates">Показывать только неповторяющиеся приложения</string>
     <string name="folder_manage_apps">Управлять приложениями</string>
     <string name="my_folder_label">Моя папка</string>
@@ -202,6 +204,8 @@
     <string name="smartspace_calendar_description">Разрешить отображение даты в календарях не-грегорианского типа</string>
     <string name="workspace_increase_max_grid_size_label">Увеличить макс. размер сетки</string>
     <string name="workspace_increase_max_grid_size_description">Увеличить макс. допустимый размер сетки глав. экрана с 10 &#xd7; 10 на 20 &#xd7; 20</string>
+    <string name="always_use_default_home_page_label">Always use default home page</string>
+    <string name="always_use_default_home_page_description">Open the default home page on launch, when swiping up on a home screen page, and when returning from other apps</string>
     <string name="always_reload_icons_label">Всегда перезагружать иконки</string>
     <string name="always_reload_icons_description">Обновлять иконки после того, как акцентные цвета обновятся</string>
     <string name="always_reload_icons_warning">Это приведет к регулярному обновлению значков и может повлиять на производительность. Отключите, если набор значков не обновляется регулярно.</string>
@@ -591,6 +595,10 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">Поворот главного экрана</string>
     <string name="home_screen_rotation_description">Разрешить поворот главного экрана при повороте устройства</string>
+    <string name="pan_to_move_icon_label">Tilt to swipe pages</string>
+    <string name="pan_to_move_icon_description">Tilt your phone left or right to move between pages during rearrangement of apps/widgets</string>
+    <string name="pan_to_move_sensitivity_label">Tilt sensitivity</string>
+    <string name="pan_to_move_sensor_unavailable">Pan to move is unavailable because no motion sensor could be registered.</string>
     <string name="auto_updater_label">Автоматически проверять обновления</string>
     <string name="auto_updater_description">Проверять обновление \"ночных\" сборок приложения при открытии экрана \"О программе\"</string>
     <string name="live_information_label">Информация в реальном времени</string>
@@ -733,11 +741,15 @@
     <string name="folder_preview_bg_color_label">Цвет фона иконки</string>
     <string name="max_folder_columns">Макс. кол-во столбцов в папке</string>
     <string name="max_folder_rows">Макс. кол-во строк в папке</string>
+    <string name="folder_animation_speed_label">Folder animation speed</string>
+    <string name="folder_animation_speed_slow">Slow</string>
+    <string name="folder_animation_speed_default">По умолчанию</string>
+    <string name="folder_animation_speed_fast">Fast</string>
     <!-- Quickstep settings -->
     <string name="quickswitch_ignored_warning">Эти настройки будут проигнорированы, так как Lawnchair не установлен в качестве провайдера Экрана недавних приложений</string>
     <string name="quickstep_incompatible">Несовместимая системная интеграция</string>
     <string name="quickstep_incompatible_description">Ваше устройство настроено на использование системных жестов (Quickstep), предоставляемых %1$s, но текущая версия %1$s не совместима с вашей версией Android. Чтобы продолжить использование вашего устройства, удалите обновления %1$s или отключите %1$s как поставщика системных жестов.</string>
-    <string name="translucent_background">Полупрозрачный фон</string>
+    <string name="custom_translucent_background_alpha_label">Custom background opacity</string>
     <string name="translucent_background_alpha">Прозрачность фона</string>
     <string name="recents_actions_label">Быстрые действия</string>
     <string name="action_share">Поделиться</string>

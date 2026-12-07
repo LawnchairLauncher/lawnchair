@@ -125,6 +125,8 @@
     <string name="folder_list_note">항목을 왼쪽으로 스와이프 하면 편집, 오른쪽으로 스와이프 해서 삭제를, 탭하여 업데이트할 수 있습니다</string>
     <string name="apps_in_folder_label">폴더 앱 숨기기</string>
     <string name="apps_in_folder_description">폴더에 지정한 앱을 앱 목록에서 제외</string>
+    <string name="hide_single_app_folders_label">Hide single-app folders</string>
+    <string name="hide_single_app_folders_description">Folders containing only one app are not shown in the app drawer</string>
     <string name="folders_filter_duplicates">중복 앱 숨기기</string>
     <string name="folder_manage_apps">Manage apps</string>
     <string name="my_folder_label">내 폴더</string>
@@ -184,6 +186,8 @@
     <string name="smartspace_calendar_description">그레고리력을 사용하지 않는 달력 시스템에서 날짜 표시 허용</string>
     <string name="workspace_increase_max_grid_size_label">최대 그리드 크기 제한 늘리기</string>
     <string name="workspace_increase_max_grid_size_description">허용되는 최대 홈 화면 그리드 크기를 10 &#xd7; 10에서 20 &#xd7; 20으로 늘립니다</string>
+    <string name="always_use_default_home_page_label">Always use default home page</string>
+    <string name="always_use_default_home_page_description">Open the default home page on launch, when swiping up on a home screen page, and when returning from other apps</string>
     <string name="always_reload_icons_label">항상 아이콘 새로고침</string>
     <string name="always_reload_icons_description">Avoid caching to reload icons immediately when theme or accent color changes</string>
     <string name="always_reload_icons_warning">아이콘을 정기적으로 갱신하여, 성능에 영향을 줍니다. 아이콘이 정기적으로 갱신되지 않는다면 끄세요.</string>
@@ -574,6 +578,10 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">홈 화면 회전</string>
     <string name="home_screen_rotation_description">기기 회전 때 홈 화면 회전 허용</string>
+    <string name="pan_to_move_icon_label">Tilt to swipe pages</string>
+    <string name="pan_to_move_icon_description">Tilt your phone left or right to move between pages during rearrangement of apps/widgets</string>
+    <string name="pan_to_move_sensitivity_label">Tilt sensitivity</string>
+    <string name="pan_to_move_sensor_unavailable">Pan to move is unavailable because no motion sensor could be registered.</string>
     <string name="auto_updater_label">업데이트 자동 확인</string>
     <string name="auto_updater_description">정보 화면을 열 때 Nightly 업데이트 확인</string>
     <string name="live_information_label">실시간 정보</string>
@@ -713,11 +721,15 @@
     <string name="folder_preview_bg_color_label">아이콘 배경색</string>
     <string name="max_folder_columns">최대 폴더 열</string>
     <string name="max_folder_rows">최대 폴더 행</string>
+    <string name="folder_animation_speed_label">Folder animation speed</string>
+    <string name="folder_animation_speed_slow">Slow</string>
+    <string name="folder_animation_speed_default">기본</string>
+    <string name="folder_animation_speed_fast">Fast</string>
     <!-- Quickstep settings -->
     <string name="quickswitch_ignored_warning">Lawnchair가 최근 앱 화면 제공자로 설정되지 않아 설정이 무시됩니다</string>
     <string name="quickstep_incompatible">호환되지 않는 시스템 통합</string>
     <string name="quickstep_incompatible_description">Quickstep으로 알려져 있는, 기기가 %1$s에서 제공하는 시스템 제스처가 설정되어 있지만, %1$s의 이 버전은 사용하고 계신 Android 버전과 호환되지 않습니다. 장치를 계속 사용하려면 %1$s 업데이트를 제거하거나 %1$s 시스템 제스처 공급자를 비활성화하십시오.</string>
-    <string name="translucent_background">반투명 배경</string>
+    <string name="custom_translucent_background_alpha_label">Custom background opacity</string>
     <string name="translucent_background_alpha">배경 투명도</string>
     <string name="recents_actions_label">빠른 바로가기</string>
     <string name="action_share">공유</string>

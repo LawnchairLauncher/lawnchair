@@ -131,6 +131,8 @@
     <string name="folder_list_note">Esvarar cara á esquerda para editar, esvarar cara á dereita para eliminar ou premer para actualizar os elementos</string>
     <string name="apps_in_folder_label">Ocultar aplicacións en cartafoles</string>
     <string name="apps_in_folder_description">As aplicacións asignadas a cartafoles están excluídas das listas de aplicacións</string>
+    <string name="hide_single_app_folders_label">Hide single-app folders</string>
+    <string name="hide_single_app_folders_description">Folders containing only one app are not shown in the app drawer</string>
     <string name="folders_filter_duplicates">Só amosar aplicacións únicas</string>
     <string name="folder_manage_apps">Manage apps</string>
     <string name="my_folder_label">O meu cartafol</string>
@@ -190,6 +192,8 @@
     <string name="smartspace_calendar_description">Permitir amosar a data en sistemas de calendario non gregorianos</string>
     <string name="workspace_increase_max_grid_size_label">Aumentar o límite máximo do tamaño da grella</string>
     <string name="workspace_increase_max_grid_size_description">Aumentar o tamaño máximo permitido da grella da pantalla de inicio de 10 &#xd7; 10 a 20 &#xd7; 20</string>
+    <string name="always_use_default_home_page_label">Always use default home page</string>
+    <string name="always_use_default_home_page_description">Open the default home page on launch, when swiping up on a home screen page, and when returning from other apps</string>
     <string name="always_reload_icons_label">Recargar sempre as iconas</string>
     <string name="always_reload_icons_description">Avoid caching to reload icons immediately when theme or accent color changes</string>
     <string name="always_reload_icons_warning">Isto fará que as iconas se actualicen con regularidade, o que afectará ao rendemento. Desactívao se o paquete de iconas non se actualiza con frecuencia.</string>
@@ -579,6 +583,10 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">Rotación da pantalla de inicio</string>
     <string name="home_screen_rotation_description">Permitir a rotación da pantalla de inicio cando se xira o dispositivo</string>
+    <string name="pan_to_move_icon_label">Tilt to swipe pages</string>
+    <string name="pan_to_move_icon_description">Tilt your phone left or right to move between pages during rearrangement of apps/widgets</string>
+    <string name="pan_to_move_sensitivity_label">Tilt sensitivity</string>
+    <string name="pan_to_move_sensor_unavailable">Pan to move is unavailable because no motion sensor could be registered.</string>
     <string name="auto_updater_label">Comprobar automaticamente se hai actualizacións</string>
     <string name="auto_updater_description">Comproba se hai actualizacións Nightly ao abrir a pantalla Acerca de</string>
     <string name="live_information_label">Información en tempo real</string>
@@ -719,11 +727,15 @@
     <string name="folder_preview_bg_color_label">Cor do fondo da icona</string>
     <string name="max_folder_columns">Número máximo de columnas do cartafol</string>
     <string name="max_folder_rows">Número máximo de filas do cartafol</string>
+    <string name="folder_animation_speed_label">Folder animation speed</string>
+    <string name="folder_animation_speed_slow">Slow</string>
+    <string name="folder_animation_speed_default">Predeterminado</string>
+    <string name="folder_animation_speed_fast">Fast</string>
     <!-- Quickstep settings -->
     <string name="quickswitch_ignored_warning">Ignoraranse estes axustes porque Lawnchair non está configurado como o provedor da pantalla de Aplicacións recentes</string>
     <string name="quickstep_incompatible">Integración de sistema incompatible</string>
     <string name="quickstep_incompatible_description">O teu dispositivo está configurado para utilizar xestos do sistema, coñecidos como Quickstep, proporcionados por %1$s; porén, esta versión de %1$s non é compatible coa túa versión de Android. Para seguir usando o dispositivo, desinstala as actualizacións de %1$s ou desactiva %1$s como provedor de xestos do sistema.</string>
-    <string name="translucent_background">Fondo translúcido</string>
+    <string name="custom_translucent_background_alpha_label">Custom background opacity</string>
     <string name="translucent_background_alpha">Opacidade do fondo</string>
     <string name="recents_actions_label">Accións rapidas</string>
     <string name="action_share">Compartir</string>

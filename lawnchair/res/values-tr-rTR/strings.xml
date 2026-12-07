@@ -131,6 +131,8 @@
     <string name="folder_list_note">Düzenlemek için sola kaydırın, silmek için sağa kaydırın veya ögeleri güncellemek için dokunun</string>
     <string name="apps_in_folder_label">Klasör uygulamalarını gizle</string>
     <string name="apps_in_folder_description">Klasörlere koyulan uygulamalar uygulama listelerinden hariç tutulur</string>
+    <string name="hide_single_app_folders_label">Hide single-app folders</string>
+    <string name="hide_single_app_folders_description">Folders containing only one app are not shown in the app drawer</string>
     <string name="folders_filter_duplicates">Sadece farklı uygulamaları göster</string>
     <string name="folder_manage_apps">Manage apps</string>
     <string name="my_folder_label">Benim klasörüm</string>
@@ -190,6 +192,8 @@
     <string name="smartspace_calendar_description">Gregoryen olmayan takvim sistemlerinde tarihin gösterilmesine izin ver</string>
     <string name="workspace_increase_max_grid_size_label">Maksimum ızgara boyutu sınırını artır</string>
     <string name="workspace_increase_max_grid_size_description">Ana ekrandaki izin verilen maksimum ızgara boyutunu 10 &#xd7; 10\'dan 20 &#xd7; 20\'ye yükseltin</string>
+    <string name="always_use_default_home_page_label">Always use default home page</string>
+    <string name="always_use_default_home_page_description">Open the default home page on launch, when swiping up on a home screen page, and when returning from other apps</string>
     <string name="always_reload_icons_label">Simgeleri her zaman yeniden yükle</string>
     <string name="always_reload_icons_description">Avoid caching to reload icons immediately when theme or accent color changes</string>
     <string name="always_reload_icons_warning">Bu, simgelerin düzenli olarak yenilenmesine neden olarak performansı olumsuz etkileyecektir. Simge paketi düzenli olarak güncellenmiyorsa bu özelliği kapatın.</string>
@@ -579,6 +583,10 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">Ana ekranı döndür</string>
     <string name="home_screen_rotation_description">Cihaz döndürüldüğünde ana ekranın dönmesine izin ver</string>
+    <string name="pan_to_move_icon_label">Tilt to swipe pages</string>
+    <string name="pan_to_move_icon_description">Tilt your phone left or right to move between pages during rearrangement of apps/widgets</string>
+    <string name="pan_to_move_sensitivity_label">Tilt sensitivity</string>
+    <string name="pan_to_move_sensor_unavailable">Pan to move is unavailable because no motion sensor could be registered.</string>
     <string name="auto_updater_label">Güncellemeleri otomatik kontrol et</string>
     <string name="auto_updater_description">Hakkında ekranını açarken Deneysel güncellemeleri kontrol et</string>
     <string name="live_information_label">Canlı bilgi</string>
@@ -719,11 +727,15 @@
     <string name="folder_preview_bg_color_label">Simge arka plan rengi</string>
     <string name="max_folder_columns">Maksimum klasör sütunu</string>
     <string name="max_folder_rows">Maksimum klasör satırı</string>
+    <string name="folder_animation_speed_label">Folder animation speed</string>
+    <string name="folder_animation_speed_slow">Slow</string>
+    <string name="folder_animation_speed_default">Varsayılan</string>
+    <string name="folder_animation_speed_fast">Fast</string>
     <!-- Quickstep settings -->
     <string name="quickswitch_ignored_warning">Lawnchair, Son Kullanılanlar ekranı sağlayıcısı olarak ayarlanmadığı için bu ayarlar göz ardı edilecektir</string>
     <string name="quickstep_incompatible">Uyumsuz sistem entegrasyonu</string>
     <string name="quickstep_incompatible_description">Cihazınız, %1$s tarafından sağlanan ve Quickstep olarak bilinen sistem hareketlerine sahip olacak şekilde yapılandırılmıştır ancak %1$s\'nin bu sürümü Android sürümünüzle uyumlu değildir. Cihazınızı kullanmaya devam etmek için %1$s güncellemelerini kaldırın veya %1$s\'yi sistem hareketi sağlayıcısı olarak devre dışı bırakın.</string>
-    <string name="translucent_background">Yarı saydam arka plan</string>
+    <string name="custom_translucent_background_alpha_label">Custom background opacity</string>
     <string name="translucent_background_alpha">Arka plan opaklığı</string>
     <string name="recents_actions_label">Hızlı işlemler</string>
     <string name="action_share">Paylaş</string>
