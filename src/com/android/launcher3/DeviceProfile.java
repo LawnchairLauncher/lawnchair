@@ -1567,6 +1567,8 @@ public class DeviceProfile {
         folderChildTextSizePx = pxFromSp(invIconTextSizeDp, mMetrics, scale);
         folderLabelTextSizePx = Math.max(minLabelTextSize,
                 (int) (folderChildTextSizePx * folderLabelTextScale));
+        // LC-Note: Scale labels before layout so hidden labels take no space
+        folderChildTextSizePx *= mTextFactors.getIconFolderTextSizeFactor();
         int textHeight = Utilities.calculateTextHeight(folderChildTextSizePx);
         maxFolderChildTextLineCount = 1;
 
@@ -1619,7 +1621,6 @@ public class DeviceProfile {
         }
 
         folderLabelTextSizePx *= mTextFactors.getIconFolderTextSizeFactor();
-        folderChildTextSizePx *= mTextFactors.getIconFolderTextSizeFactor();
     }
 
     public void updateInsets(Rect insets) {
