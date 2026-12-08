@@ -23,6 +23,7 @@ import static android.view.Display.INVALID_DISPLAY;
 import android.annotation.IntDef;
 import android.app.ActivityManager.RecentTaskInfo;
 import android.app.TaskInfo;
+import android.os.Build;
 import android.os.Parcel;
 import android.os.Parcelable;
 
@@ -208,6 +209,15 @@ public class GroupedTaskInfo implements Parcelable {
         mSplitBounds = parcel.readTypedObject(SplitBounds.CREATOR);
         mType = parcel.readInt();
         mMinimizedTaskIds = parcel.createIntArray();
+        // LC-Note: Android 17 (API 37) appends mTaskExtras (TaskIdToExtraInfo) to GroupedTaskInfo.
+        if (Build.VERSION.SDK_INT >= 37 && parcel.readInt() != 0) {
+            final int extrasSize = parcel.readInt();
+            for (int i = 0; i < extrasSize; i++) {
+                parcel.readInt();
+                parcel.readLong();
+                parcel.readFloat();
+            }
+        }
     }
 
     /**
@@ -416,6 +426,10 @@ public class GroupedTaskInfo implements Parcelable {
         parcel.writeTypedObject(mSplitBounds, flags);
         parcel.writeInt(mType);
         parcel.writeIntArray(mMinimizedTaskIds);
+        // LC-Note: Android 17 (API 37) expects trailing mTaskExtras (null = 0).
+        if (Build.VERSION.SDK_INT >= 37) {
+            parcel.writeInt(0);
+        }
     }
 
     @Override
