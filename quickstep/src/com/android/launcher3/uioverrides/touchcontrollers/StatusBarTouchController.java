@@ -156,6 +156,9 @@ public class StatusBarTouchController implements TouchController {
         if (action == ACTION_DOWN) {
             mCanIntercept = canInterceptTouch(ev);
             if (!mCanIntercept) {
+                if (Utilities.ATLEAST_CINNAMON_BUN) {
+                    clearEventDispatcher();
+                }
                 return false;
             }
             mDownEvents.clear();
@@ -164,26 +167,29 @@ public class StatusBarTouchController implements TouchController {
             mDownEvents.put(pid, new PointF(ev.getX(), ev.getY()));
             if (Utilities.ATLEAST_CINNAMON_BUN) {
                 clearEventDispatcher();
-                mEventDispatcher.dispatchEvent(ev);
             }
         } else if (ev.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN) {
             // Check!! should only set it only when threshold is not entered.
             mDownEvents.put(pid, new PointF(ev.getX(idx), ev.getY(idx)));
         }
         if (!mCanIntercept) {
+            if (Utilities.ATLEAST_CINNAMON_BUN) {
+                clearEventDispatcher();
+            }
             return false;
         }
         if (!Utilities.ATLEAST_R) {
             return false;
         }
-        if (Utilities.ATLEAST_CINNAMON_BUN && (action == ACTION_UP || action == ACTION_CANCEL)) {
-            clearEventDispatcher();
-            return false;
+        if (Utilities.ATLEAST_CINNAMON_BUN) {
+            if (action == ACTION_UP || action == ACTION_CANCEL) {
+                clearEventDispatcher();
+                return false;
+            }
+            // LC-Note: Cache the full pre-intercept touch stream (including pointer transitions).
+            mEventDispatcher.dispatchEvent(ev);
         }
         if (action == ACTION_MOVE && mDownEvents.contains(pid)) {
-            if (Utilities.ATLEAST_CINNAMON_BUN) {
-                mEventDispatcher.dispatchEvent(ev);
-            }
             float dy = ev.getY(idx) - mDownEvents.get(pid).y;
             float dx = ev.getX(idx) - mDownEvents.get(pid).x;
             // Currently input dispatcher will not do touch transfer if there are more than
@@ -192,7 +198,9 @@ public class StatusBarTouchController implements TouchController {
             if (dy > mTouchSlop && dy > Math.abs(dx) && ev.getPointerCount() == 1) {
                 if (Utilities.ATLEAST_CINNAMON_BUN) {
                     // LC-Note: Android 17 (API 37) forwards the full touch stream instead of using FLAG_SLIPPERY.
-                    mEventDispatcher.setConsumer(this::dispatchTouchEvent);
+                    if (!mEventDispatcher.hasConsumer()) {
+                        mEventDispatcher.setConsumer(this::dispatchTouchEvent);
+                    }
                     return true;
                 }
                 ev.setAction(ACTION_DOWN);
