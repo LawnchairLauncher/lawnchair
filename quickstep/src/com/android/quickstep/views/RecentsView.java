@@ -101,6 +101,9 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
+import android.os.IBinder;
+import android.os.Parcel;
+import android.os.RemoteException;
 import android.os.SystemClock;
 import android.os.Trace;
 import android.os.UserHandle;
@@ -6885,6 +6888,40 @@ public abstract class RecentsView<
                     mActivity.clearForceInvisibleFlag(STATE_HANDLER_INVISIBILITY_FLAGS);
                 }
             });
+        }
+
+        // LC-Note: Android 17 (API 37) passes IPipAnimationListener.PipResources in tx 2
+        // (onPipResourceDimensionsChanged) instead of two raw ints.
+        @Override
+        public boolean onTransact(int code, Parcel data, Parcel reply, int flags)
+                throws RemoteException {
+            if (Utilities.ATLEAST_CINNAMON_BUN && code == IBinder.FIRST_CALL_TRANSACTION + 1) {
+                data.enforceInterface(DESCRIPTOR);
+                int cornerRadius = 0;
+                int shadowRadius = 0;
+                if (data.readInt() != 0) {
+                    int startPos = data.dataPosition();
+                    int parcelableSize = data.readInt();
+                    if (parcelableSize >= 4) {
+                        if (data.readInt() != 0) {
+                            int nestedStart = data.dataPosition();
+                            int nestedSize = data.readInt();
+                            if (nestedSize >= 4) {
+                                data.setDataPosition(nestedStart + nestedSize);
+                            }
+                        }
+                        if (data.dataPosition() - startPos + 8 <= parcelableSize) {
+                            cornerRadius = data.readInt();
+                            shadowRadius = data.readInt();
+                        }
+                        data.setDataPosition(startPos + parcelableSize);
+                    }
+                }
+                data.enforceNoDataAvail();
+                onPipResourceDimensionsChanged(cornerRadius, shadowRadius);
+                return true;
+            }
+            return super.onTransact(code, data, reply, flags);
         }
 
         @Override
