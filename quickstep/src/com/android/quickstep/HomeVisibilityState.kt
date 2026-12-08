@@ -20,6 +20,7 @@ import android.os.IBinder
 import android.os.Parcel
 import android.os.RemoteException
 import android.util.Log
+import android.view.Display
 import android.view.InsetsState
 import android.view.WindowInsets
 import com.android.launcher3.Utilities
@@ -45,7 +46,7 @@ class HomeVisibilityState {
     fun init(transitions: IShellTransitions?) {
         if (!FeatureFlags.enableHomeTransitionListener()) return
         try {
-            transitions?.setHomeTransitionListener(
+            val listener =
                 object : Stub() {
                     override fun onTransact(
                         code: Int,
@@ -101,7 +102,25 @@ class HomeVisibilityState {
                         navbarInsetPosition = displayFrame.bottom - bottomInset
                     }
                 }
-            )
+            if (Utilities.ATLEAST_CINNAMON_BUN && transitions != null) {
+                // LC-Note: Android 17 (API 37) IShellTransitions.setHomeTransitionListener takes (listener, displayId).
+                val data = Parcel.obtain(transitions.asBinder())
+                try {
+                    data.writeInterfaceToken(IShellTransitions.DESCRIPTOR)
+                    data.writeStrongInterface(listener)
+                    data.writeInt(Display.DEFAULT_DISPLAY)
+                    transitions.asBinder().transact(
+                        IBinder.FIRST_CALL_TRANSACTION + 4,
+                        data,
+                        null,
+                        IBinder.FLAG_ONEWAY,
+                    )
+                } finally {
+                    data.recycle()
+                }
+            } else {
+                transitions?.setHomeTransitionListener(listener)
+            }
         } catch (e: RemoteException) {
             Log.w(TAG, "Failed call setHomeTransitionListener", e)
         }

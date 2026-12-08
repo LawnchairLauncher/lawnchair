@@ -38,6 +38,7 @@ import android.os.Trace.traceBegin
 import android.os.Trace.traceEnd
 import android.os.UserHandle
 import android.util.Log
+import android.view.Display
 import android.view.IRemoteAnimationRunner
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -941,7 +942,33 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
     fun registerRemoteTransition(remoteTransition: RemoteTransition?, filter: TransitionFilter) {
         remoteTransition ?: return
         executeWithErrorLog({ "Failed call registerRemoteTransition" }) {
-            shellTransitions?.registerRemote(filter, remoteTransition)
+            val transitions = shellTransitions ?: return@executeWithErrorLog
+            if (Utilities.ATLEAST_CINNAMON_BUN) {
+                // LC-Note: Android 17 (API 37) embeds TransitionFilter inside RemoteTransition
+                // and IShellTransitions.registerRemote takes only RemoteTransition.
+                try {
+                    RemoteTransition::class.java
+                        .getMethod("setFilter", TransitionFilter::class.java)
+                        .invoke(remoteTransition, filter)
+                } catch (e: ReflectiveOperationException) {
+                    Log.w(TAG, "Failed to set TransitionFilter on RemoteTransition", e)
+                }
+                val data = Parcel.obtain(transitions.asBinder())
+                try {
+                    data.writeInterfaceToken(IShellTransitions.DESCRIPTOR)
+                    data.writeTypedObject(remoteTransition, 0)
+                    transitions.asBinder().transact(
+                        LC_TRANSACTION_registerRemote,
+                        data,
+                        null,
+                        IBinder.FLAG_ONEWAY,
+                    )
+                } finally {
+                    data.recycle()
+                }
+            } else {
+                transitions.registerRemote(filter, remoteTransition)
+            }
         }
         remoteTransitions.putIfAbsent(remoteTransition, filter)
     }
@@ -1524,6 +1551,10 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
         /** LC-Note: onAnimationStartWithSurfaceTransac binder code */
         private const val LC_TRANSACTION_onAnimationStartWithSurfaceTransaction =
             IBinder.FIRST_CALL_TRANSACTION + 4
+
+        /** LC-Note: IShellTransitions.registerRemote binder code (= 1 in IShellTransitions.aidl) */
+        private const val LC_TRANSACTION_registerRemote =
+            IBinder.FIRST_CALL_TRANSACTION + 1
 
         /** LC-Note: Should use AOSP 16.0 recents transition AIDL? */
         private fun usesAOSPBaklavaInitialRecentsTransitionAidl(): Boolean {
