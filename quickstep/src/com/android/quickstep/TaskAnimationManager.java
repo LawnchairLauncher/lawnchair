@@ -532,6 +532,16 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
     }
 
     void onLauncherDestroyed() {
+        // LC-Note: Force-finish an already-running recents animation (e.g. mid-PiP recreate)
+        // matching Android 17 TaskAnimationManager so the transition doesn't deadlock.
+        if (mController != null) {
+            finishRunningRecentsAnimation(
+                    /* toHome= */ false,
+                    /* forceFinish= */ true,
+                    /* forceFinishCb= */ null,
+                    mController);
+            return;
+        }
         if (!mRecentsAnimationStartPending) {
             return;
         }
