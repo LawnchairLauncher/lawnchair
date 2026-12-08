@@ -280,8 +280,8 @@ public final class QuickstepWidgetHolder extends LauncherWidgetHolder {
             boolean engagementMetrics = false;
             try {
                 engagementMetrics = android.appwidget.flags.Flags.engagementMetrics();
-            } catch (LinkageError e) {
-                engagementMetrics = false;
+            } catch (LinkageError ignored) {
+                // Default to false when platform Flags class is unavailable.
             }
             if (!engagementMetrics) return null;
 

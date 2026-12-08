@@ -320,8 +320,8 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
             boolean imeSwitcherRevamp = false;
             try {
                 imeSwitcherRevamp = Flags.imeSwitcherRevamp();
-            } catch (LinkageError e) {
-                imeSwitcherRevamp = false;
+            } catch (LinkageError ignored) {
+                // Default to false when platform Flags class is unavailable.
             }
             final int switcherResId = imeSwitcherRevamp
                     ? com.android.internal.R.drawable.ic_ime_switcher_new

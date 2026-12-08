@@ -36,7 +36,10 @@ class PipFlags {
         */
         private val enableDesktopWindowingPipCompat = Build.VERSION.SDK_INT >= 36 && Build.VERSION.SDK_INT_FULL >= 3600001 && try { // Literal int because https://github.com/LawnchairLauncher/lawnchair/issues/6817
             ENABLE_DESKTOP_WINDOWING_PIP.isTrue
-        } catch (e: Throwable) {
+        } catch (e: Exception) {
+            Log.d("LC-PipFlags", "Failed to get ENABLE_DESKTOP_WINDOWING_PIP flag, defaulting to false", e)
+            false
+        } catch (e: LinkageError) {
             Log.d("LC-PipFlags", "Failed to get ENABLE_DESKTOP_WINDOWING_PIP flag, defaulting to false", e)
             false
         }

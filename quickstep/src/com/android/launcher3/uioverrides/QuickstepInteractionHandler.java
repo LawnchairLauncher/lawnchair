@@ -90,15 +90,20 @@ class QuickstepInteractionHandler implements RemoteViews.InteractionHandler,
             // use the Quickstep transition animation.
             try {
                 IActivityTaskManagerHidden atm = Refine.unsafeCast(ActivityTaskManager.getService());
-                IBinder launchCookie;
+                IBinder launchCookie = null;
                 if (Utilities.ATLEAST_CINNAMON_BUN) {
                     // LC-Note: Android 17 (API 37) changed ActivityOptions.getLaunchCookie()
                     // to return ActivityOptions.LaunchCookie wrapping the IBinder.
-                    Object cookie = ActivityOptions.class.getMethod("getLaunchCookie")
-                            .invoke(activityOptions.options);
-                    launchCookie = cookie != null
-                            ? (IBinder) cookie.getClass().getField("binder").get(cookie)
-                            : null;
+                    try {
+                        Object cookie = ActivityOptions.class.getMethod("getLaunchCookie")
+                                .invoke(activityOptions.options);
+                        if (cookie != null) {
+                            launchCookie = (IBinder) cookie.getClass().getField("binder")
+                                    .get(cookie);
+                        }
+                    } catch (ReflectiveOperationException e) {
+                        Log.w(TAG, "Failed to unwrap LaunchCookie", e);
+                    }
                 } else {
                     launchCookie = activityOptions.options.getLaunchCookie();
                 }
@@ -112,7 +117,7 @@ class QuickstepInteractionHandler implements RemoteViews.InteractionHandler,
                             pendingIntent.getCreatorPackage(),
                             activityOptions.options.getRemoteAnimationAdapter());
                 }
-            } catch (NullPointerException | RemoteException | ReflectiveOperationException e) {
+            } catch (NullPointerException | RemoteException e) {
                 // pE-TODO(C7evQZDJ): Remove NullPointerException after fixing
                 // Do nothing.
             }

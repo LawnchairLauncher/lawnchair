@@ -243,8 +243,8 @@ public class TaskbarNavButtonController implements TaskbarControllers.LoggableTa
                 boolean imeSwitcherRevamp = false;
                 try {
                     imeSwitcherRevamp = Flags.imeSwitcherRevamp();
-                } catch (LinkageError e) {
-                    imeSwitcherRevamp = false;
+                } catch (LinkageError ignored) {
+                    // Default to false when platform Flags class is unavailable.
                 }
                 if (imeSwitcherRevamp) {
                     logEvent(LAUNCHER_TASKBAR_IME_SWITCHER_BUTTON_LONGPRESS);

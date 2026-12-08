@@ -110,8 +110,8 @@ public class KeyButtonRipple extends Drawable {
         if (VERSION.SDK_INT_FULL >= 3600001) {
             try {
                 useViewConfigurationApis = Flags.viewconfigurationApis();
-            } catch (LinkageError e) {
-                useViewConfigurationApis = false;
+            } catch (LinkageError ignored) {
+                // Default to false when platform Flags class is unavailable.
             }
         }
         if (useViewConfigurationApis) {

@@ -7,6 +7,15 @@ import android.view.InputChannel
 import java.lang.reflect.InvocationTargetException
 
 object InputConsumerCompat {
+    private val createInputConsumerMethod by lazy {
+        IWindowManager::class.java.getMethod(
+            "createInputConsumer",
+            IBinder::class.java,
+            String::class.java,
+            Int::class.java,
+        )
+    }
+
     @JvmStatic
     @Throws(RemoteException::class)
     fun createInputConsumer(
@@ -14,19 +23,14 @@ object InputConsumerCompat {
         token: IBinder,
         name: String,
         displayId: Int,
-    ): InputChannel {
+    ): InputChannel? {
         if (LawnchairQuickstepCompat.ATLEAST_CINNAMON_BUN) {
             try {
-                val method = IWindowManager::class.java.getMethod(
-                    "createInputConsumer",
-                    IBinder::class.java,
-                    String::class.java,
-                    Int::class.java,
-                )
-                return method.invoke(windowManager, token, name, displayId) as InputChannel
+                return createInputConsumerMethod.invoke(windowManager, token, name, displayId) as? InputChannel
             } catch (e: InvocationTargetException) {
                 val cause = e.cause
                 if (cause is RemoteException) throw cause
+                if (cause is RuntimeException) throw cause
                 throw RuntimeException("Failed to create input consumer", cause ?: e)
             } catch (e: ReflectiveOperationException) {
                 throw RuntimeException("Failed to create input consumer", e)
