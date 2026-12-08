@@ -50,21 +50,36 @@ object TaskSnapshotCompat {
 
     @JvmStatic
     fun wrapToBitmap(snapshot: TaskSnapshot): Bitmap? {
-        return try {
-            val bitmap = wrapToBitmapMethod.invoke(snapshot) as? Bitmap
-            closeBufferMethod.invoke(snapshot)
-            val densityDpi = getDensityDpiMethod.invoke(snapshot) as Int
-            if (bitmap != null && densityDpi > 0 && bitmap.density != densityDpi) {
-                bitmap.density = densityDpi
-            }
-            bitmap
+        val bitmap = try {
+            wrapToBitmapMethod.invoke(snapshot) as? Bitmap
         } catch (e: InvocationTargetException) {
             Log.w(TAG, "Failed to wrap snapshot to bitmap", e.cause ?: e)
             null
         } catch (e: ReflectiveOperationException) {
             Log.w(TAG, "TaskSnapshot.wrapToBitmap not available", e)
             null
+        } finally {
+            try {
+                closeBufferMethod.invoke(snapshot)
+            } catch (e: InvocationTargetException) {
+                Log.w(TAG, "Failed to close snapshot buffer", e.cause ?: e)
+            } catch (e: ReflectiveOperationException) {
+                Log.w(TAG, "TaskSnapshot.closeBuffer not available", e)
+            }
         }
+        if (bitmap != null) {
+            try {
+                val densityDpi = getDensityDpiMethod.invoke(snapshot) as Int
+                if (densityDpi > 0 && bitmap.density != densityDpi) {
+                    bitmap.density = densityDpi
+                }
+            } catch (e: InvocationTargetException) {
+                Log.w(TAG, "Failed to read snapshot density", e.cause ?: e)
+            } catch (e: ReflectiveOperationException) {
+                Log.w(TAG, "TaskSnapshot.getDensityDpi not available", e)
+            }
+        }
+        return bitmap
     }
 
     @Throws(RemoteException::class)
