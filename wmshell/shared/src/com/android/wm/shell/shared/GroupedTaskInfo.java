@@ -198,6 +198,13 @@ public class GroupedTaskInfo implements Parcelable {
         }
     }
 
+    // LC-Note: Android 17.0 (android-17.0.0_r1 / CP2A, SDK_INT_FULL 3700000) has no mTaskExtras;
+    // Android 17.1+ (CP3A / android-17.0.0_r2 / CP4A, SDK_INT_FULL >= 3700001) appends non-null
+    // TaskIdToExtraInfo after mMinimizedTaskIds. Literal int per Lawnchair issue #6817.
+    private static boolean hasTaskExtras() {
+        return Build.VERSION.SDK_INT >= 37 && Build.VERSION.SDK_INT_FULL >= 3700001;
+    }
+
     protected GroupedTaskInfo(@NonNull Parcel parcel) {
         mDeskId = parcel.readInt();
         mDeskDisplayId = parcel.readInt();
@@ -210,8 +217,7 @@ public class GroupedTaskInfo implements Parcelable {
         mSplitBounds = parcel.readTypedObject(SplitBounds.CREATOR);
         mType = parcel.readInt();
         mMinimizedTaskIds = parcel.createIntArray();
-        // LC-Note: Android 17 (API 37) appends mTaskExtras (TaskIdToExtraInfo) to GroupedTaskInfo.
-        if (Build.VERSION.SDK_INT >= 37 && parcel.readInt() != 0) {
+        if (hasTaskExtras() && parcel.readInt() != 0) {
             final int extrasSize = parcel.readInt();
             if (extrasSize < 0 || extrasSize > parcel.dataAvail() / 16) {
                 throw new BadParcelableException("Invalid mTaskExtras size: " + extrasSize);
@@ -430,8 +436,9 @@ public class GroupedTaskInfo implements Parcelable {
         parcel.writeTypedObject(mSplitBounds, flags);
         parcel.writeInt(mType);
         parcel.writeIntArray(mMinimizedTaskIds);
-        // LC-Note: Android 17 (API 37) expects trailing mTaskExtras (null = 0).
-        if (Build.VERSION.SDK_INT >= 37) {
+        // LC-Note: Android 17.1+ expects non-null trailing mTaskExtras (presence = 1, size = 0).
+        if (hasTaskExtras()) {
+            parcel.writeInt(1);
             parcel.writeInt(0);
         }
     }
