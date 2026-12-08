@@ -254,11 +254,13 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
             systemUiProxy?.let { proxy ->
                 if (Utilities.ATLEAST_CINNAMON_BUN) {
                     // LC-Note: Android 17 (API 37) ISystemUiProxy.onBackEvent takes (KeyEvent, displayId).
+                    val displayId = backEvent?.displayId?.takeIf { it != Display.INVALID_DISPLAY }
+                        ?: Display.DEFAULT_DISPLAY
                     val data = Parcel.obtain(proxy.asBinder())
                     try {
                         data.writeInterfaceToken(ISystemUiProxy.DESCRIPTOR)
                         data.writeTypedObject(backEvent, 0)
-                        data.writeInt(Display.DEFAULT_DISPLAY)
+                        data.writeInt(displayId)
                         proxy.asBinder().transact(
                             LC_TRANSACTION_onBackEvent,
                             data,
@@ -397,7 +399,12 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
             systemUiProxy?.startScreenPinning(taskId)
         }
 
-    fun onOverviewShown(fromHome: Boolean, tag: String = TAG) =
+    @JvmOverloads
+    fun onOverviewShown(
+        fromHome: Boolean,
+        tag: String = TAG,
+        displayId: Int = Display.DEFAULT_DISPLAY,
+    ) =
         executeWithErrorLog(
             { "Failed call onOverviewShown from: ${(if (fromHome) "home" else "app")}" },
             tag = tag,
@@ -408,7 +415,7 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
                     val data = Parcel.obtain(proxy.asBinder())
                     try {
                         data.writeInterfaceToken(ISystemUiProxy.DESCRIPTOR)
-                        data.writeInt(Display.DEFAULT_DISPLAY)
+                        data.writeInt(displayId)
                         proxy.asBinder().transact(
                             LC_TRANSACTION_onOverviewShown_CinnamonBun,
                             data,
@@ -985,25 +992,29 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
                 if (Utilities.ATLEAST_CINNAMON_BUN) {
                     // LC-Note: Android 17 (API 37) embeds TransitionFilter inside RemoteTransition
                     // and IShellTransitions.registerRemote takes only RemoteTransition.
-                    try {
+                    val filterSet = try {
                         RemoteTransition::class.java
                             .getMethod("setFilter", TransitionFilter::class.java)
                             .invoke(remoteTransition, filter)
+                        true
                     } catch (e: ReflectiveOperationException) {
                         Log.w(TAG, "Failed to set TransitionFilter on RemoteTransition", e)
+                        false
                     }
-                    val data = Parcel.obtain(transitions.asBinder())
-                    try {
-                        data.writeInterfaceToken(IShellTransitions.DESCRIPTOR)
-                        data.writeTypedObject(remoteTransition, 0)
-                        transitions.asBinder().transact(
-                            LC_TRANSACTION_registerRemote,
-                            data,
-                            null,
-                            IBinder.FLAG_ONEWAY,
-                        )
-                    } finally {
-                        data.recycle()
+                    if (filterSet) {
+                        val data = Parcel.obtain(transitions.asBinder())
+                        try {
+                            data.writeInterfaceToken(IShellTransitions.DESCRIPTOR)
+                            data.writeTypedObject(remoteTransition, 0)
+                            transitions.asBinder().transact(
+                                LC_TRANSACTION_registerRemote,
+                                data,
+                                null,
+                                IBinder.FLAG_ONEWAY,
+                            )
+                        } finally {
+                            data.recycle()
+                        }
                     }
                 } else {
                     transitions.registerRemote(filter, remoteTransition)
@@ -1584,7 +1595,7 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
         private const val LC_TRANSACTION_startRecentsTransition_NothingOS_4_BaklavaInitial =
             IBinder.FIRST_CALL_TRANSACTION + 5
 
-        /** LC-Note: onAnimationStart binder code (= 2 in IRecentsAnimationRunner.aidl) */
+        /** LC-Note: IRecentsAnimationRunner.onAnimationStart binder code (AIDL id = 2, tx 3) */
         private const val LC_TRANSACTION_onAnimationStart =
             IBinder.FIRST_CALL_TRANSACTION + 2
 
@@ -1592,15 +1603,15 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
         private const val LC_TRANSACTION_onAnimationStartWithSurfaceTransaction =
             IBinder.FIRST_CALL_TRANSACTION + 4
 
-        /** LC-Note: IShellTransitions.registerRemote binder code (= 1 in IShellTransitions.aidl) */
+        /** LC-Note: IShellTransitions.registerRemote binder code (AIDL id = 1, tx 2) */
         private const val LC_TRANSACTION_registerRemote =
             IBinder.FIRST_CALL_TRANSACTION + 1
 
-        /** LC-Note: ISystemUiProxy.onBackEvent binder code (= 44 in ISystemUiProxy.aidl) */
+        /** LC-Note: ISystemUiProxy.onBackEvent binder code (AIDL id = 44, tx 45) */
         private const val LC_TRANSACTION_onBackEvent =
             IBinder.FIRST_CALL_TRANSACTION + 44
 
-        /** LC-Note: Android 17 ISystemUiProxy.onOverviewShown(displayId) binder code */
+        /** LC-Note: Android 17 ISystemUiProxy.onOverviewShown(displayId) binder code (AIDL id = 61, tx 62) */
         private const val LC_TRANSACTION_onOverviewShown_CinnamonBun =
             IBinder.FIRST_CALL_TRANSACTION + 61
 

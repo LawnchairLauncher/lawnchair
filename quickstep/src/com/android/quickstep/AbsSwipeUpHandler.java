@@ -2385,7 +2385,8 @@ public abstract class AbsSwipeUpHandler<
         });
         mTaskAnimationManager.enableLiveTileRestartListener();
 
-        SystemUiProxy.INSTANCE.get(mContext).onOverviewShown(false, TAG);
+        SystemUiProxy.INSTANCE.get(mContext)
+                .onOverviewShown(false, TAG, mGestureState.getDisplayId());
         doLogGesture(RECENTS, mRecentsView.getCurrentPageTaskView());
         reset();
     }
