@@ -100,6 +100,7 @@ import android.graphics.PorterDuff;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
+import android.os.BadParcelableException;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.os.Parcel;
@@ -6902,19 +6903,33 @@ public abstract class RecentsView<
                 if (data.readInt() != 0) {
                     int startPos = data.dataPosition();
                     int parcelableSize = data.readInt();
-                    if (parcelableSize >= 4) {
-                        if (data.readInt() != 0) {
+                    if (parcelableSize < 4
+                            || parcelableSize > Integer.MAX_VALUE - startPos
+                            || parcelableSize - 4 > data.dataAvail()) {
+                        throw new BadParcelableException(
+                                "Invalid PipResources parcel size: " + parcelableSize);
+                    }
+                    int endPos = startPos + parcelableSize;
+                    try {
+                        if (endPos - data.dataPosition() >= 4 && data.readInt() != 0) {
+                            if (endPos - data.dataPosition() < 4) {
+                                throw new BadParcelableException(
+                                        "Truncated BoxShadowSettings parcel header");
+                            }
                             int nestedStart = data.dataPosition();
                             int nestedSize = data.readInt();
-                            if (nestedSize >= 4) {
-                                data.setDataPosition(nestedStart + nestedSize);
+                            if (nestedSize < 4 || nestedSize > endPos - nestedStart) {
+                                throw new BadParcelableException(
+                                        "Invalid BoxShadowSettings parcel size: " + nestedSize);
                             }
+                            data.setDataPosition(nestedStart + nestedSize);
                         }
-                        if (data.dataPosition() - startPos + 8 <= parcelableSize) {
+                        if (endPos - data.dataPosition() >= 8) {
                             cornerRadius = data.readInt();
                             shadowRadius = data.readInt();
                         }
-                        data.setDataPosition(startPos + parcelableSize);
+                    } finally {
+                        data.setDataPosition(endPos);
                     }
                 }
                 data.enforceNoDataAvail();

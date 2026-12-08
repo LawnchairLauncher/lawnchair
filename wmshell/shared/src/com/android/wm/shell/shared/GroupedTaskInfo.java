@@ -23,6 +23,7 @@ import static android.view.Display.INVALID_DISPLAY;
 import android.annotation.IntDef;
 import android.app.ActivityManager.RecentTaskInfo;
 import android.app.TaskInfo;
+import android.os.BadParcelableException;
 import android.os.Build;
 import android.os.Parcel;
 import android.os.Parcelable;
@@ -212,6 +213,9 @@ public class GroupedTaskInfo implements Parcelable {
         // LC-Note: Android 17 (API 37) appends mTaskExtras (TaskIdToExtraInfo) to GroupedTaskInfo.
         if (Build.VERSION.SDK_INT >= 37 && parcel.readInt() != 0) {
             final int extrasSize = parcel.readInt();
+            if (extrasSize < 0 || extrasSize > parcel.dataAvail() / 16) {
+                throw new BadParcelableException("Invalid mTaskExtras size: " + extrasSize);
+            }
             for (int i = 0; i < extrasSize; i++) {
                 parcel.readInt();
                 parcel.readLong();
