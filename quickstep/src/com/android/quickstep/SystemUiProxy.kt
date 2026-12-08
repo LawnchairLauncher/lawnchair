@@ -251,25 +251,26 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
 
     fun onBackEvent(backEvent: KeyEvent?) =
         executeWithErrorLog({ "Failed call onBackPressed" }) {
-            val proxy = systemUiProxy ?: return@executeWithErrorLog
-            if (Utilities.ATLEAST_CINNAMON_BUN) {
-                // LC-Note: Android 17 (API 37) ISystemUiProxy.onBackEvent takes (KeyEvent, displayId).
-                val data = Parcel.obtain(proxy.asBinder())
-                try {
-                    data.writeInterfaceToken(ISystemUiProxy.DESCRIPTOR)
-                    data.writeTypedObject(backEvent, 0)
-                    data.writeInt(Display.DEFAULT_DISPLAY)
-                    proxy.asBinder().transact(
-                        LC_TRANSACTION_onBackEvent,
-                        data,
-                        null,
-                        IBinder.FLAG_ONEWAY,
-                    )
-                } finally {
-                    data.recycle()
+            systemUiProxy?.let { proxy ->
+                if (Utilities.ATLEAST_CINNAMON_BUN) {
+                    // LC-Note: Android 17 (API 37) ISystemUiProxy.onBackEvent takes (KeyEvent, displayId).
+                    val data = Parcel.obtain(proxy.asBinder())
+                    try {
+                        data.writeInterfaceToken(ISystemUiProxy.DESCRIPTOR)
+                        data.writeTypedObject(backEvent, 0)
+                        data.writeInt(Display.DEFAULT_DISPLAY)
+                        proxy.asBinder().transact(
+                            LC_TRANSACTION_onBackEvent,
+                            data,
+                            null,
+                            IBinder.FLAG_ONEWAY,
+                        )
+                    } finally {
+                        data.recycle()
+                    }
+                } else {
+                    proxy.onBackEvent(backEvent)
                 }
-            } else {
-                proxy.onBackEvent(backEvent)
             }
         }
 
@@ -401,24 +402,25 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
             { "Failed call onOverviewShown from: ${(if (fromHome) "home" else "app")}" },
             tag = tag,
         ) {
-            val proxy = systemUiProxy ?: return@executeWithErrorLog
-            if (Utilities.ATLEAST_CINNAMON_BUN) {
-                // LC-Note: Android 17 (API 37) moved ISystemUiProxy.onOverviewShown to tx 62 taking displayId.
-                val data = Parcel.obtain(proxy.asBinder())
-                try {
-                    data.writeInterfaceToken(ISystemUiProxy.DESCRIPTOR)
-                    data.writeInt(Display.DEFAULT_DISPLAY)
-                    proxy.asBinder().transact(
-                        LC_TRANSACTION_onOverviewShown_CinnamonBun,
-                        data,
-                        null,
-                        IBinder.FLAG_ONEWAY,
-                    )
-                } finally {
-                    data.recycle()
+            systemUiProxy?.let { proxy ->
+                if (Utilities.ATLEAST_CINNAMON_BUN) {
+                    // LC-Note: Android 17 (API 37) moved ISystemUiProxy.onOverviewShown to tx 62 taking displayId.
+                    val data = Parcel.obtain(proxy.asBinder())
+                    try {
+                        data.writeInterfaceToken(ISystemUiProxy.DESCRIPTOR)
+                        data.writeInt(Display.DEFAULT_DISPLAY)
+                        proxy.asBinder().transact(
+                            LC_TRANSACTION_onOverviewShown_CinnamonBun,
+                            data,
+                            null,
+                            IBinder.FLAG_ONEWAY,
+                        )
+                    } finally {
+                        data.recycle()
+                    }
+                } else {
+                    proxy.onOverviewShown(fromHome)
                 }
-            } else {
-                proxy.onOverviewShown(fromHome)
             }
         }
 
@@ -979,32 +981,33 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
     fun registerRemoteTransition(remoteTransition: RemoteTransition?, filter: TransitionFilter) {
         remoteTransition ?: return
         executeWithErrorLog({ "Failed call registerRemoteTransition" }) {
-            val transitions = shellTransitions ?: return@executeWithErrorLog
-            if (Utilities.ATLEAST_CINNAMON_BUN) {
-                // LC-Note: Android 17 (API 37) embeds TransitionFilter inside RemoteTransition
-                // and IShellTransitions.registerRemote takes only RemoteTransition.
-                try {
-                    RemoteTransition::class.java
-                        .getMethod("setFilter", TransitionFilter::class.java)
-                        .invoke(remoteTransition, filter)
-                } catch (e: ReflectiveOperationException) {
-                    Log.w(TAG, "Failed to set TransitionFilter on RemoteTransition", e)
+            shellTransitions?.let { transitions ->
+                if (Utilities.ATLEAST_CINNAMON_BUN) {
+                    // LC-Note: Android 17 (API 37) embeds TransitionFilter inside RemoteTransition
+                    // and IShellTransitions.registerRemote takes only RemoteTransition.
+                    try {
+                        RemoteTransition::class.java
+                            .getMethod("setFilter", TransitionFilter::class.java)
+                            .invoke(remoteTransition, filter)
+                    } catch (e: ReflectiveOperationException) {
+                        Log.w(TAG, "Failed to set TransitionFilter on RemoteTransition", e)
+                    }
+                    val data = Parcel.obtain(transitions.asBinder())
+                    try {
+                        data.writeInterfaceToken(IShellTransitions.DESCRIPTOR)
+                        data.writeTypedObject(remoteTransition, 0)
+                        transitions.asBinder().transact(
+                            LC_TRANSACTION_registerRemote,
+                            data,
+                            null,
+                            IBinder.FLAG_ONEWAY,
+                        )
+                    } finally {
+                        data.recycle()
+                    }
+                } else {
+                    transitions.registerRemote(filter, remoteTransition)
                 }
-                val data = Parcel.obtain(transitions.asBinder())
-                try {
-                    data.writeInterfaceToken(IShellTransitions.DESCRIPTOR)
-                    data.writeTypedObject(remoteTransition, 0)
-                    transitions.asBinder().transact(
-                        LC_TRANSACTION_registerRemote,
-                        data,
-                        null,
-                        IBinder.FLAG_ONEWAY,
-                    )
-                } finally {
-                    data.recycle()
-                }
-            } else {
-                transitions.registerRemote(filter, remoteTransition)
             }
         }
         remoteTransitions.putIfAbsent(remoteTransition, filter)
