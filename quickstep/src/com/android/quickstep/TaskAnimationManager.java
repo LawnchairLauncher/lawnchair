@@ -35,6 +35,7 @@ import android.content.Intent;
 import android.os.SystemProperties;
 import android.util.Log;
 import android.view.RemoteAnimationTarget;
+import android.window.DesktopExperienceFlags;
 import android.window.TransitionInfo;
 
 import androidx.annotation.NonNull;
@@ -392,8 +393,9 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
      * @param homeAction The lambda to execute for the standard home action on the default display.
      */
     public void maybeStartHomeAction(Runnable homeAction) {
-        // LC-Ignored: Intentional, all Android desktop flags are disabled
-        if (!false) {
+        // LC-Note: ENABLE_REJECT_HOME_TRANSITION was removed in Android 17 (API 37).
+        if (Utilities.ATLEAST_CINNAMON_BUN
+                || !DesktopExperienceFlags.ENABLE_REJECT_HOME_TRANSITION.isTrue()) {
           homeAction.run();
           return;
         }
@@ -534,7 +536,7 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
     void onLauncherDestroyed() {
         // LC-Note: Force-finish an already-running recents animation (e.g. mid-PiP recreate)
         // matching Android 17 TaskAnimationManager so the transition doesn't deadlock.
-        if (mController != null) {
+        if (Utilities.ATLEAST_CINNAMON_BUN && mController != null) {
             finishRunningRecentsAnimation(
                     /* toHome= */ false,
                     /* forceFinish= */ true,
