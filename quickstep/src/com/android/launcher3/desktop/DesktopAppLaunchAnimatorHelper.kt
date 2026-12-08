@@ -27,6 +27,7 @@ import android.view.SurfaceControl.Transaction
 import android.view.WindowManager.TRANSIT_CLOSE
 import android.view.WindowManager.TRANSIT_OPEN
 import android.view.WindowManager.TRANSIT_TO_BACK
+import android.window.DesktopModeFlags
 import android.window.TransitionInfo
 import android.window.TransitionInfo.Change
 import androidx.core.animation.addListener
@@ -35,6 +36,7 @@ import com.android.app.animation.Interpolators
 import com.android.internal.jank.Cuj
 import com.android.internal.jank.InteractionJankMonitor
 import com.android.internal.policy.ScreenDecorationsUtils
+import com.android.launcher3.Utilities
 import com.android.launcher3.desktop.DesktopAppLaunchTransition.AppLaunchType
 import com.android.launcher3.desktop.DesktopAppLaunchTransition.Companion.LAUNCH_CHANGE_MODES
 import com.android.wm.shell.shared.animation.MinimizeAnimator
@@ -108,12 +110,20 @@ class DesktopAppLaunchAnimatorHelper(
             change.mode == TRANSIT_TO_BACK && change.taskInfo?.isFreeform == true
         }
 
+    private fun isTrampolineCloseAnimationEnabled(): Boolean =
+        // LC-Note: ENABLE_DESKTOP_TRAMPOLINE_CLOSE_ANIMATION_BUGFIX was removed in Android 17 (API 37).
+        if (Utilities.ATLEAST_BAKLAVA && !Utilities.ATLEAST_CINNAMON_BUN) {
+            try {
+                DesktopModeFlags.ENABLE_DESKTOP_TRAMPOLINE_CLOSE_ANIMATION_BUGFIX.isTrue
+            } catch (_: LinkageError) {
+                false
+            }
+        } else {
+            false
+        }
+
     private fun getTrampolineCloseChange(info: TransitionInfo): Change? {
-        if (
-            info.changes.size < 2 ||
-            // LC-Ignored: Intentional, all Android desktop flags are disabled
-            !false
-        ) {
+        if (info.changes.size < 2 || !isTrampolineCloseAnimationEnabled()) {
             return null
         }
         val openChange =
