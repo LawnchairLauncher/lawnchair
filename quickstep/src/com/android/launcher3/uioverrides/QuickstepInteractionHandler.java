@@ -23,6 +23,7 @@ import android.app.ActivityTaskManager;
 import android.app.IActivityTaskManagerHidden;
 import android.app.PendingIntent;
 import android.content.Intent;
+import android.os.IBinder;
 import android.os.RemoteException;
 import android.util.Log;
 import android.util.Pair;
@@ -30,6 +31,7 @@ import android.view.View;
 import android.widget.RemoteViews;
 import android.window.SplashScreen;
 
+import com.android.launcher3.Utilities;
 import com.android.launcher3.logging.StatsLogManager;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.util.ActivityOptionsWrapper;
@@ -88,17 +90,29 @@ class QuickstepInteractionHandler implements RemoteViews.InteractionHandler,
             // use the Quickstep transition animation.
             try {
                 IActivityTaskManagerHidden atm = Refine.unsafeCast(ActivityTaskManager.getService());
+                IBinder launchCookie;
+                if (Utilities.ATLEAST_CINNAMON_BUN) {
+                    // LC-Note: Android 17 (API 37) changed ActivityOptions.getLaunchCookie()
+                    // to return ActivityOptions.LaunchCookie wrapping the IBinder.
+                    Object cookie = ActivityOptions.class.getMethod("getLaunchCookie")
+                            .invoke(activityOptions.options);
+                    launchCookie = cookie != null
+                            ? (IBinder) cookie.getClass().getField("binder").get(cookie)
+                            : null;
+                } else {
+                    launchCookie = activityOptions.options.getLaunchCookie();
+                }
                 try {
                     atm.registerRemoteAnimationForNextActivityStart(
                             pendingIntent.getCreatorPackage(),
                             activityOptions.options.getRemoteAnimationAdapter(),
-                            activityOptions.options.getLaunchCookie());
+                            launchCookie);
                 } catch (NoSuchMethodError e) {
                     atm.registerRemoteAnimationForNextActivityStart(
                             pendingIntent.getCreatorPackage(),
                             activityOptions.options.getRemoteAnimationAdapter());
                 }
-            } catch (NullPointerException | RemoteException e) {
+            } catch (NullPointerException | RemoteException | ReflectiveOperationException e) {
                 // pE-TODO(C7evQZDJ): Remove NullPointerException after fixing
                 // Do nothing.
             }
