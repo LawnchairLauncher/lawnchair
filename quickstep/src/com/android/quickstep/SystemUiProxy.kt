@@ -1351,6 +1351,28 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
             reply: Parcel?,
             flags: Int,
         ): Boolean {
+            if (Utilities.ATLEAST_CINNAMON_BUN && code == LC_TRANSACTION_onAnimationStart) {
+                // LC-Note: Android 17 (API 37) removed minimizedHomeBounds from onAnimationStart.
+                data.enforceInterface(IRecentsAnimationRunner.DESCRIPTOR)
+                val controller = IRecentsAnimationController.Stub.asInterface(
+                    data.readStrongBinder())
+                val apps = data.createTypedArray(RemoteAnimationTarget.CREATOR)
+                val wallpapers = data.createTypedArray(RemoteAnimationTarget.CREATOR)
+                val homeContentInsets = data.readTypedObject(Rect.CREATOR)
+                val extras = data.readTypedObject(Bundle.CREATOR)
+                val transitionInfo = data.readTypedObject(TransitionInfo.CREATOR)
+                data.enforceNoDataAvail()
+                onAnimationStart(
+                    controller,
+                    apps,
+                    wallpapers,
+                    homeContentInsets,
+                    null,
+                    extras,
+                    transitionInfo,
+                )
+                return true
+            }
             if (usesNothingOs4BaklavaInitialRecentsTransitionAidl()
                     && code == LC_TRANSACTION_onAnimationStartWithSurfaceTransaction) {
                 // LC-Note: What even the fuck this is (this handles a Nothing OS 4 binder transaction)
@@ -1494,6 +1516,10 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
          * is higher than AOSP 16.0 or [LC_TRANSACTION_startRecentsTransition_AOSP_BaklavaInitial] */
         private const val LC_TRANSACTION_startRecentsTransition_NothingOS_4_BaklavaInitial =
             IBinder.FIRST_CALL_TRANSACTION + 5
+
+        /** LC-Note: onAnimationStart binder code (= 2 in IRecentsAnimationRunner.aidl) */
+        private const val LC_TRANSACTION_onAnimationStart =
+            IBinder.FIRST_CALL_TRANSACTION + 2
 
         /** LC-Note: onAnimationStartWithSurfaceTransac binder code */
         private const val LC_TRANSACTION_onAnimationStartWithSurfaceTransaction =
