@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.lawnchair.animation.FolderAnimationSpeed
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
 import app.lawnchair.preferences2.preferenceManager2
@@ -75,6 +76,21 @@ fun ExperimentalFeaturesPreferences(
                 label = stringResource(R.string.show_deck_layout),
                 description = stringResource(R.string.show_deck_layout_description),
             )
+
+            /* TODO: Make this stable in the next version of Lawnchair 16 */
+            ListPreference(
+                adapter = prefs2.folderAnimationSpeed.getAdapter(),
+                entries = FolderAnimationSpeed.entries(),
+                label = stringResource(R.string.folder_animation_speed_label),
+            )
+
+            // Promote when we found a more permanent place for this feature.
+            SwitchPreference(
+                adapter = prefs2.alwaysUseDefaultHomePage.getAdapter(),
+                label = stringResource(id = R.string.always_use_default_home_page_label),
+                description = stringResource(id = R.string.always_use_default_home_page_description),
+            )
+
             SwitchPreference(
                 checked = hasPermission && enableWallpaperBlur.state.value,
                 onCheckedChange = {
@@ -121,7 +137,6 @@ fun ExperimentalFeaturesPreferences(
             onPauseOrDispose { }
         }
 
-        val alwaysReloadIconsAdapter = prefs2.alwaysReloadIcons.getAdapter()
         val enableGncAdapter = prefs.enableGnc.getAdapter()
         val vibrationFeedbackLevelAdapter = prefs.vibrationFeedbackLevel.getAdapter()
 
@@ -130,15 +145,6 @@ fun ExperimentalFeaturesPreferences(
             heading = stringResource(R.string.internal_label),
             description = stringResource(R.string.internal_description),
         ) {
-            SwitchPreference(
-                adapter = alwaysReloadIconsAdapter,
-                label = stringResource(id = R.string.always_reload_icons_label),
-                description = stringResource(id = R.string.always_reload_icons_description),
-            )
-            ExpandAndShrink(visible = alwaysReloadIconsAdapter.state.value) {
-                WarningPreference(stringResource(R.string.always_reload_icons_warning))
-            }
-
             SwitchPreference(
                 adapter = enableGncAdapter,
                 label = stringResource(id = R.string.gesturenavcontract_label),

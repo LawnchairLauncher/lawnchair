@@ -10,7 +10,6 @@ public class ClippedFolderIconLayoutRule {
     public static final float MIN_SCALE = 0.44f;
     public static final float MAX_SCALE = 0.51f;
 
-    // TODO: figure out exact radius for different icons
     private static final float MAX_RADIUS_DILATION = 0.25f;
     // The max amount of overlap the preview items can go outside of the background bounds.
     public static final float ICON_OVERLAP_FACTOR = 1 + (MAX_RADIUS_DILATION / 2f);
@@ -28,6 +27,16 @@ public class ClippedFolderIconLayoutRule {
     private boolean mIsRtl;
     private float mBaselineIconScale;
     private int mNumFolderColumns;
+    private boolean mCenterSingleItem;
+
+    /**
+     * LC-Note: App drawer folders may hold a single app when "Hide single-app folders" is off;
+     * center it there. Workspace folders keep the AOSP layout, where a lone item sits in the
+     * left slot of the two-item layout (e.g. while a folder is being created).
+     */
+    public void setCenterSingleItem(boolean centerSingleItem) {
+        mCenterSingleItem = centerSingleItem;
+    }
 
     /**
      * initialize the layout rule
@@ -138,6 +147,10 @@ public class ClippedFolderIconLayoutRule {
     }
 
     private void getPosition(int index, int curNumItems, float[] result) {
+        if (mCenterSingleItem && curNumItems == 1) {
+            result[0] = result[1] = mAvailableSpace / 2 - (mIconSize * scaleForItem(1, 0)) / 2;
+            return;
+        }
         // The case of two items is homomorphic to the case of one.
         curNumItems = Math.max(curNumItems, 2);
 

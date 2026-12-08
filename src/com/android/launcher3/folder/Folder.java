@@ -102,6 +102,7 @@ import com.android.launcher3.config.FeatureFlags;
 import com.android.launcher3.dagger.LauncherComponentProvider;
 import com.android.launcher3.dragndrop.DragController.DragListener;
 import com.android.launcher3.dragndrop.DragOptions;
+import com.android.launcher3.graphics.PathWrapper;
 import com.android.launcher3.graphics.ShapeDelegate;
 import com.android.launcher3.graphics.ThemeManager;
 import com.android.launcher3.logger.LauncherAtom.FromState;
@@ -243,7 +244,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
     @Thunk
     int mTargetRank, mPrevTargetRank, mEmptyCellRank;
 
-    private Path mClipPath;
+    private PathWrapper mClipPath;
 
     @ViewDebug.ExportedProperty(category = "launcher",
             mapping = {
@@ -404,9 +405,6 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
             Executors.UI_HELPER_EXECUTOR.execute(() -> {
                 // Only show arrows if a mouse or touchpad is connected to the device
                 int arrowVisibility = isPointerEnabled(ctx) ? View.VISIBLE : View.GONE;
-                if (mLeftArrow != null) mLeftArrow.setVisibility(arrowVisibility);
-                if (mRightArrow != null) mRightArrow.setVisibility(arrowVisibility);
-
                 // If the arrows are visible, then their touch box will slightly overlap with the
                 // footer's padding by 8dp. Update it for proper alignment. PaddingEnd was always
                 // equal to paddingRight in both LTR & RTL mode, so isRtl is manually accounted for
@@ -415,12 +413,18 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
                                 ? R.dimen.folder_footer_horiz_padding_minus_arrow_overlap
                                 : R.dimen.folder_footer_horiz_padding);
                 boolean isRtl = Utilities.isRtl(getResources());
-                mFooter.setPadding(
-                        isRtl ? endPadding : mFooter.getPaddingLeft(),
-                        mFooter.getPaddingTop(),
-                        isRtl ? mFooter.getPaddingRight() : endPadding,
-                        mFooter.getPaddingBottom()
-                );
+                // UI_HELPER_EXECUTOR is a worker looper, so touch the views from the main thread.
+                Executors.MAIN_EXECUTOR.execute(() -> {
+                    if (mPageIndicator.getVisibility() != View.VISIBLE) return;
+                    if (mLeftArrow != null) mLeftArrow.setVisibility(arrowVisibility);
+                    if (mRightArrow != null) mRightArrow.setVisibility(arrowVisibility);
+                    mFooter.setPadding(
+                            isRtl ? endPadding : mFooter.getPaddingLeft(),
+                            mFooter.getPaddingTop(),
+                            isRtl ? mFooter.getPaddingRight() : endPadding,
+                            mFooter.getPaddingBottom()
+                    );
+                });
             });
         } else {
             ((MarginLayoutParams) mFolderName.getLayoutParams()).setMarginEnd(0);
@@ -963,7 +967,10 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
      * Determines whether we should animate the folder opening.
      */
     boolean shouldAnimateOpen(List<ItemInfo> items) {
-        if (items == null || items.size() <= 1) {
+        // LC-Note: App drawer folders may hold a single app when "Hide single-app folders" is
+        // off, so they must still open with one item.
+        int minItems = isInAppDrawer() ? 1 : 2;
+        if (items == null || items.size() < minItems) {
             Log.d(TAG, "Couldn't animate folder open because items is: " + items);
             return false;
         }
@@ -1004,9 +1011,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
 
     @Override
     protected void handleClose(boolean animate) {
-        mIsOpen = false;
         mContent.setCanAnnouncePageDescriptionForFolder(false);
-
         if (!animate && mCurrentAnimator != null && mCurrentAnimator.isRunning()) {
             mCurrentAnimator.cancel();
         }
@@ -1040,12 +1045,18 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
 
     private void animateClosed() {
         if (mIsAnimatingClosed) {
+            cancelRunningAnimations();
             return;
         }
 
         int size = getIconsInReadingOrder().size();
         if (size <= 1) {
             Log.d(TAG, "Couldn't animate folder closed because there's " + size + " icons");
+            // LC-Note: A single-app drawer folder can be open (see shouldAnimateOpen), so its
+            // opening animation may still run; cancel it so it can't set STATE_OPEN afterwards.
+            if (isInAppDrawer()) {
+                cancelRunningAnimations();
+            }
             closeComplete(false);
             post(this::announceAccessibilityChanges);
             return;
@@ -1096,6 +1107,8 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
     }
 
     private void closeComplete(boolean wasAnimated) {
+        mIsOpen = false;
+
         // TODO: Clear all active animations.
         BaseDragLayer parent = (BaseDragLayer) getParent();
         if (parent != null) {
@@ -1138,34 +1151,9 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         setState(STATE_CLOSED);
         mContent.setCurrentPage(0);
 
-        // Expressive folder animations dim the workspace scrim and scale workspace/hotseat. When the
-        // folder is dismissed without running the close animation (e.g. launching an app), those
-        // effects are not cleared by FolderScrimAnimationListener — restore them here.
-        restoreLauncherAfterFolderDismissed();
-    }
-
-    /**
-     * Resets scrim and workspace/hotseat scale after folder is removed from the hierarchy.
-     */
-    private void restoreLauncherAfterFolderDismissed() {
-        if (!(mActivityContext instanceof Launcher launcher)) {
-            return;
-        }
-        ScrimView scrim = launcher.getScrimView();
-        if (scrim != null) {
-            scrim.setAlpha(1f);
-            scrim.setScrimColors(
-                    launcher.getStateManager().getState().getWorkspaceScrimColor(launcher));
-        }
-        SCALE_PROPERTY.set(launcher.getWorkspace(), 1f);
-        SCALE_PROPERTY.set(launcher.getHotseat(), 1f);
-        // Clear any stuck workspace/hotseat RenderEffect if we are not in a depth-blur state.
-        // Expressive folder open/close can race with All Apps depth blur and leave icons blurred.
-        if (Utilities.ATLEAST_S
-                && launcher.getStateManager().getState().getDepth(launcher) == 0f) {
-            for (View target : launcher.getDepthBlurTargets()) {
-                target.setRenderEffect(null);
-            }
+        if (Flags.enableExpressiveFolderExpansion()) {
+            FolderAnimationSpringBuilderManager.resetLauncherScale(mLauncherDelegate);
+            FolderAnimationSpringBuilderManager.resetScrimAndZoom(mLauncherDelegate);
         }
     }
 
@@ -1330,7 +1318,9 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
                     && target != this) {
                 replaceFolderWithFinalItem();
             }
-        } else {
+        } else if (!isInAppDrawer()) {
+            // LC-Note: App drawer folders keep the dragged item (see onDragStart), so there is
+            // nothing to return; doing so would show it twice and add a duplicate to the folder.
             // The drag failed, we need to return the item to the folder
             ItemInfo info = d.dragInfo;
             View icon = (mCurrentDragView != null && mCurrentDragView.getTag() == info)
@@ -1534,6 +1524,10 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
     }
 
     void replaceFolderWithFinalItem() {
+        // LC-Note: App drawer folders are not on the workspace, so there is no cell to put the
+        // final item in (crashes in addInScreen). They may legitimately hold a single app when
+        // "Hide single-app folders" is off, so keep them as folders.
+        if (isInAppDrawer()) return;
         mDestroyed = mLauncherDelegate.replaceFolderWithFinalItem(this);
     }
 
@@ -2039,7 +2033,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
      * rounded rect.
      */
     @Override
-    public void setClipPath(Path clipPath) {
+    public void setClipPath(PathWrapper clipPath) {
         mClipPath = clipPath;
         invalidate();
     }
@@ -2047,11 +2041,19 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
     @Override
     protected void dispatchDraw(Canvas canvas) {
         if (mClipPath != null) {
+            // clipPath is non-null while clip reveal animation is playing
             int count = canvas.save();
-            canvas.clipPath(mClipPath);
+            canvas.clipPath(mClipPath.getPath());
             mBackground.draw(canvas);
+            if (!mIsAnimatingClosed) {
+                // If animating open, clip the content to the clip path to keep in bounds.
+                super.dispatchDraw(canvas);
+            }
             canvas.restoreToCount(count);
-            super.dispatchDraw(canvas);
+            if (mIsAnimatingClosed) {
+                // If animating closed, avoid clipping content as preview items protrude past clip.
+                super.dispatchDraw(canvas);
+            }
         } else {
             mBackground.draw(canvas);
             super.dispatchDraw(canvas);

@@ -33,11 +33,9 @@ class FolderViewModel(
             initialValue = null,
         )
 
-    val allFolderPackages: StateFlow<Set<String>?> = folders
+    val allFolderItemKeys: StateFlow<Set<String>?> = folders
         .map { folderList ->
-            folderList?.flatMap { folder -> folder.itemComponentKeys }
-                ?.map { key -> key.substringBefore("/") }
-                ?.toSet()
+            folderList?.flatMap { folder -> folder.itemComponentKeys }?.toSet()
         }
         .stateIn(
             scope = viewModelScope,

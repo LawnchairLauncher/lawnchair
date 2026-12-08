@@ -1,5 +1,6 @@
 package app.lawnchair.util
 
+import androidx.core.text.util.LocalePreferences
 import kotlin.math.roundToInt
 
 class Temperature(val value: Int, val unit: Unit) {
@@ -13,7 +14,7 @@ class Temperature(val value: Int, val unit: Unit) {
 
         Celsius(0f, 100f, "°C"),
         Fahrenheit(32f, 212f, "°F"),
-        Kelvin(273f, 373f, "K"),
+        Kelvin(273.15f, 373.15f, "K"),
         Rakine(491.67f, 671.641f, "°R"),
         Delisle(-100f, 50f, "°D"),
         Newton(0f, 33f, "°N"),
@@ -25,6 +26,15 @@ class Temperature(val value: Int, val unit: Unit) {
     }
 
     companion object {
+
+        // The unit picked in Android's regional preferences (Android 14+), or null
+        // when none was picked, so the source's own unit is kept.
+        fun preferredUnit(): Unit? = when (LocalePreferences.getTemperatureUnit(false)) {
+            LocalePreferences.TemperatureUnit.CELSIUS -> Unit.Celsius
+            LocalePreferences.TemperatureUnit.FAHRENHEIT -> Unit.Fahrenheit
+            LocalePreferences.TemperatureUnit.KELVIN -> Unit.Kelvin
+            else -> null
+        }
 
         // TODO: Use Unit directly after https://github.com/pinterest/ktlint/issues/2353 is fixed.
         @Suppress("RemoveRedundantQualifierName")

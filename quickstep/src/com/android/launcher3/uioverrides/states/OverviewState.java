@@ -21,6 +21,7 @@ import static com.android.launcher3.Flags.enableScalingRevealHomeAnimation;
 import static com.android.launcher3.logging.StatsLogManager.LAUNCHER_STATE_OVERVIEW;
 
 import android.content.Context;
+import android.graphics.Color;
 import android.graphics.Rect;
 import android.os.SystemProperties;
 
@@ -34,7 +35,7 @@ import com.android.launcher3.util.DisplayController;
 import com.android.launcher3.util.Themes;
 import com.android.launcher3.views.ActivityContext;
 import com.android.launcher3.views.ScrimColors;
-import com.android.quickstep.util.BaseDepthController;
+import com.android.quickstep.util.BaseDepthControllerImpl;
 import com.android.quickstep.util.LayoutUtils;
 import com.android.quickstep.views.RecentsView;
 import com.android.quickstep.views.TaskView;
@@ -170,10 +171,13 @@ public class OverviewState extends LauncherState {
         // Lawnchair-TODO-Colour: Check overviewScrimForegroundPrimary and overviewScrimForegroundSecondary
         // Lawnchair-TODO-Colour: Move to OverviewScrim
         return new ScrimColors(
-                /* backgroundColor */ Themes.getAttrColor(launcher, ColorTokens.OverviewScrimOverBlur.resolveColor(launcher)),
-                /* foregroundColor */ ColorUtils.compositeColors(
-                Themes.getAttrColor(launcher, R.attr.overviewScrimForegroundPrimary),
-                Themes.getAttrColor(launcher, R.attr.overviewScrimForegroundSecondary)));
+                /* backgroundColor */ ColorTokens.OverviewScrimOverBlur.resolveColor(launcher),
+                /* foregroundColor */ PreferenceManager.getInstance(launcher)
+                        .getRecentsTranslucentBackground().get()
+                        ? Color.TRANSPARENT
+                        : ColorUtils.compositeColors(
+                                Themes.getAttrColor(launcher, R.attr.overviewScrimForegroundPrimary),
+                                Themes.getAttrColor(launcher, R.attr.overviewScrimForegroundSecondary)));
     }
 
     @Override
@@ -217,8 +221,8 @@ public class OverviewState extends LauncherState {
         // TODO(178661709): revert to always scaled
         if (enableScalingRevealHomeAnimation()) {
             return SystemProperties.getBoolean("ro.launcher.depth.overview", true)
-                    ? BaseDepthController.DEPTH_70_PERCENT
-                    : BaseDepthController.DEPTH_0_PERCENT;
+                    ? BaseDepthControllerImpl.DEPTH_70_PERCENT
+                    : BaseDepthControllerImpl.DEPTH_0_PERCENT;
         } else {
             return SystemProperties.getBoolean("ro.launcher.depth.overview", true) ? 1 : 0;
         }
