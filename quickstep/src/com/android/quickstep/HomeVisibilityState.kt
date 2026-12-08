@@ -16,6 +16,8 @@
 
 package com.android.quickstep
 
+import android.os.IBinder
+import android.os.Parcel
 import android.os.RemoteException
 import android.util.Log
 import android.view.InsetsState
@@ -45,6 +47,26 @@ class HomeVisibilityState {
         try {
             transitions?.setHomeTransitionListener(
                 object : Stub() {
+                    override fun onTransact(
+                        code: Int,
+                        data: Parcel,
+                        reply: Parcel?,
+                        flags: Int,
+                    ): Boolean {
+                        if (Utilities.ATLEAST_CINNAMON_BUN && code == IBinder.FIRST_CALL_TRANSACTION) {
+                            // LC-Note: Android 17 (API 37) passes 4 booleans to onHomeVisibilityChanged.
+                            data.enforceInterface(interfaceDescriptor!!)
+                            val isVisible = data.readBoolean()
+                            data.readBoolean()
+                            data.readBoolean()
+                            data.readBoolean()
+                            data.enforceNoDataAvail()
+                            onHomeVisibilityChanged(isVisible)
+                            return true
+                        }
+                        return super.onTransact(code, data, reply, flags)
+                    }
+
                     override fun onHomeVisibilityChanged(isVisible: Boolean) {
                         Utilities.postAsyncCallback(Executors.MAIN_EXECUTOR.handler) {
                             isHomeVisible = isVisible
