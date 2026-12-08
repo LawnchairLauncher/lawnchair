@@ -1621,6 +1621,11 @@ public class DeviceProfile {
         }
 
         folderLabelTextSizePx *= mTextFactors.getIconFolderTextSizeFactor();
+        if (folderLabelTextSizePx == 0) {
+            // LC-Note: The folder name is hidden, so keep room only for the page indicator
+            folderFooterHeightPx = Math.max(folderContentPaddingTop,
+                    res.getDimensionPixelSize(R.dimen.folder_arrow_touchbox_length));
+        }
     }
 
     public void updateInsets(Rect insets) {
