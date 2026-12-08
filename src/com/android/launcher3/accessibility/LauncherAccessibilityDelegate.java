@@ -193,6 +193,8 @@ public class LauncherAccessibilityDelegate extends BaseAccessibilityDelegate<Lau
                 BubbleTextHolder holder = (BubbleTextHolder) host;
                 dragCondition = holder.getBubbleText() == null ? null
                         : holder.getBubbleText().startLongPressAction();
+            } else if (host instanceof FolderIcon folderIcon) {
+                dragCondition = folderIcon.startLongPressAction();
             }
             return dragCondition != null;
         } else if (action == MOVE) {

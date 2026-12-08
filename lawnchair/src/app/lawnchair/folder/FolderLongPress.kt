@@ -2,6 +2,7 @@ package app.lawnchair.folder
 
 import android.graphics.Rect
 import android.graphics.RectF
+import android.view.View
 import com.android.launcher3.DropTarget
 import com.android.launcher3.Launcher
 import com.android.launcher3.R
@@ -67,6 +68,8 @@ object FolderLongPress {
                 folderIcon.setIconVisible(true)
                 if (dragStarted) {
                     popup.close(true)
+                } else {
+                    folderIcon.visibility = View.VISIBLE
                 }
             }
         }
