@@ -18,14 +18,15 @@ package com.android.quickstep
 
 import android.os.IBinder
 import android.os.Parcel
+import android.os.Process
 import android.os.RemoteException
 import android.util.Log
-import android.view.Display
 import android.view.InsetsState
 import android.view.WindowInsets
 import com.android.launcher3.Utilities
 import com.android.launcher3.config.FeatureFlags
 import com.android.launcher3.util.Executors
+import com.android.wm.shell.shared.IHomeTransitionListener
 import com.android.wm.shell.shared.IHomeTransitionListener.Stub
 import com.android.wm.shell.shared.IShellTransitions
 
@@ -56,7 +57,7 @@ class HomeVisibilityState {
                     ): Boolean {
                         if (Utilities.ATLEAST_CINNAMON_BUN && code == IBinder.FIRST_CALL_TRANSACTION) {
                             // LC-Note: Android 17 (API 37) passes 4 booleans to onHomeVisibilityChanged.
-                            data.enforceInterface(interfaceDescriptor!!)
+                            data.enforceInterface(IHomeTransitionListener.DESCRIPTOR)
                             val isVisible = data.readBoolean()
                             data.readBoolean()
                             data.readBoolean()
@@ -103,12 +104,12 @@ class HomeVisibilityState {
                     }
                 }
             if (Utilities.ATLEAST_CINNAMON_BUN && transitions != null) {
-                // LC-Note: Android 17 (API 37) IShellTransitions.setHomeTransitionListener takes (listener, displayId).
+                // LC-Note: Android 17 (API 37) IShellTransitions.setHomeTransitionListener takes (listener, userId).
                 val data = Parcel.obtain(transitions.asBinder())
                 try {
                     data.writeInterfaceToken(IShellTransitions.DESCRIPTOR)
                     data.writeStrongInterface(listener)
-                    data.writeInt(Display.DEFAULT_DISPLAY)
+                    data.writeInt(Process.myUserHandle().identifier)
                     transitions.asBinder().transact(
                         IBinder.FIRST_CALL_TRANSACTION + 4,
                         data,
