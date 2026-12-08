@@ -35,7 +35,8 @@ sealed class QsbSearchProvider(
 
     suspend fun launch(launcher: Launcher) {
         val prefs = PreferenceManager2.getInstance(launcher)
-        val forceWebsite = prefs.hotseatQsbForceWebsite.first()
+        // A value left over from another provider must not send an app-only provider to its website.
+        val forceWebsite = type != QsbSearchProviderType.APP && prefs.hotseatQsbForceWebsite.first()
         launch(launcher, forceWebsite)
     }
 
