@@ -249,6 +249,11 @@ public class LauncherBackAnimationController {
             });
         }
 
+        // LC-Note: Android 17 (API 37) added a boolean parameter to IOnBackInvokedCallback.onBackStarted.
+        public void onBackStarted(BackMotionEvent backEvent, boolean unused) {
+            onBackStarted(backEvent);
+        }
+
         @Override
         public void setTriggerBack(boolean triggerBack) {
             // TODO(b/261654570): track touch from the Launcher process.
