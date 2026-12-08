@@ -128,7 +128,6 @@ import android.view.animation.Interpolator;
 import android.widget.ListView;
 import android.widget.OverScroller;
 import android.widget.Toast;
-import android.window.DesktopModeFlags;
 import android.window.PictureInPictureSurfaceTransaction;
 import android.window.TransitionInfo;
 
@@ -4403,8 +4402,8 @@ public abstract class RecentsView<
                                     SystemUiProxy.INSTANCE
                                             .get(getContext())
                                             .removeDesk(desktopTask.getDeskId());
-                                } else if (DesktopModeFlags
-                                        .ENABLE_DESKTOP_WINDOWING_BACK_NAVIGATION.isTrue()) {
+                                } else if (false) {
+                                    // LC-Ignored: Intentional, all Android desktop flags are disabled
                                     SystemUiProxy.INSTANCE
                                             .get(getContext())
                                             .removeDefaultDeskInDisplay(
