@@ -56,12 +56,14 @@ class HomeVisibilityState {
                         flags: Int,
                     ): Boolean {
                         if (Utilities.ATLEAST_CINNAMON_BUN && code == IBinder.FIRST_CALL_TRANSACTION) {
-                            // LC-Note: Android 17 (API 37) passes 4 booleans to onHomeVisibilityChanged.
+                            // LC-Note: Android 17.0 passes 3 booleans and Android 17.2+ passes 4 booleans to onHomeVisibilityChanged.
                             data.enforceInterface(IHomeTransitionListener.DESCRIPTOR)
                             val isVisible = data.readBoolean()
                             data.readBoolean()
                             data.readBoolean()
-                            data.readBoolean()
+                            if (data.dataAvail() >= 4) {
+                                data.readBoolean()
+                            }
                             data.enforceNoDataAvail()
                             onHomeVisibilityChanged(isVisible)
                             return true
