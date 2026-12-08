@@ -17,7 +17,6 @@ package com.android.launcher3.taskbar
 
 import android.content.Context
 import android.util.Log
-import android.window.DesktopExperienceFlags
 import android.window.DesktopModeFlags
 import androidx.annotation.VisibleForTesting
 import com.android.launcher3.BubbleTextView.RunningAppState
@@ -64,12 +63,8 @@ class TaskbarRecentAppsController(
             }
         }
 
-    val enableRecentTasksThrottle =
-        if (Utilities.ATLEAST_BAKLAVA_1) {
-            DesktopExperienceFlags.ENABLE_TASKBAR_RECENT_TASKS_THROTTLE_BUGFIX.isTrue
-        } else {
-            false
-        }
+    // LC-Ignored: Intentional, all Android desktop flags are disabled
+    val enableRecentTasksThrottle = false
 
     // TODO(b/343532825): Add a setting to disable Recents even when the flag is on.
     var canShowRecentApps = enableRecentsInTaskbar()
