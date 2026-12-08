@@ -251,7 +251,26 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
 
     fun onBackEvent(backEvent: KeyEvent?) =
         executeWithErrorLog({ "Failed call onBackPressed" }) {
-            systemUiProxy?.onBackEvent(backEvent)
+            val proxy = systemUiProxy ?: return@executeWithErrorLog
+            if (Utilities.ATLEAST_CINNAMON_BUN) {
+                // LC-Note: Android 17 (API 37) ISystemUiProxy.onBackEvent takes (KeyEvent, displayId).
+                val data = Parcel.obtain(proxy.asBinder())
+                try {
+                    data.writeInterfaceToken(ISystemUiProxy.DESCRIPTOR)
+                    data.writeTypedObject(backEvent, 0)
+                    data.writeInt(Display.DEFAULT_DISPLAY)
+                    proxy.asBinder().transact(
+                        LC_TRANSACTION_onBackEvent,
+                        data,
+                        null,
+                        IBinder.FLAG_ONEWAY,
+                    )
+                } finally {
+                    data.recycle()
+                }
+            } else {
+                proxy.onBackEvent(backEvent)
+            }
         }
 
     fun onImeSwitcherPressed() =
@@ -382,7 +401,25 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
             { "Failed call onOverviewShown from: ${(if (fromHome) "home" else "app")}" },
             tag = tag,
         ) {
-            systemUiProxy?.onOverviewShown(fromHome)
+            val proxy = systemUiProxy ?: return@executeWithErrorLog
+            if (Utilities.ATLEAST_CINNAMON_BUN) {
+                // LC-Note: Android 17 (API 37) moved ISystemUiProxy.onOverviewShown to tx 62 taking displayId.
+                val data = Parcel.obtain(proxy.asBinder())
+                try {
+                    data.writeInterfaceToken(ISystemUiProxy.DESCRIPTOR)
+                    data.writeInt(Display.DEFAULT_DISPLAY)
+                    proxy.asBinder().transact(
+                        LC_TRANSACTION_onOverviewShown_CinnamonBun,
+                        data,
+                        null,
+                        IBinder.FLAG_ONEWAY,
+                    )
+                } finally {
+                    data.recycle()
+                }
+            } else {
+                proxy.onOverviewShown(fromHome)
+            }
         }
 
     @MainThread
@@ -1555,6 +1592,14 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
         /** LC-Note: IShellTransitions.registerRemote binder code (= 1 in IShellTransitions.aidl) */
         private const val LC_TRANSACTION_registerRemote =
             IBinder.FIRST_CALL_TRANSACTION + 1
+
+        /** LC-Note: ISystemUiProxy.onBackEvent binder code (= 44 in ISystemUiProxy.aidl) */
+        private const val LC_TRANSACTION_onBackEvent =
+            IBinder.FIRST_CALL_TRANSACTION + 44
+
+        /** LC-Note: Android 17 ISystemUiProxy.onOverviewShown(displayId) binder code */
+        private const val LC_TRANSACTION_onOverviewShown_CinnamonBun =
+            IBinder.FIRST_CALL_TRANSACTION + 61
 
         /** LC-Note: Should use AOSP 16.0 recents transition AIDL? */
         private fun usesAOSPBaklavaInitialRecentsTransitionAidl(): Boolean {
