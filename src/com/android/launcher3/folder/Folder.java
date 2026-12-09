@@ -1498,6 +1498,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
             // LC-Note: The footer height follows the page count, so re-place the open folder
             // when items are added or removed across a page
             post(() -> {
+                if (mState != STATE_OPEN) return;
                 centerAboutIcon();
                 requestLayout();
             });
