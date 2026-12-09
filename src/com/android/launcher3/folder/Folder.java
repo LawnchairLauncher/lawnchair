@@ -1467,6 +1467,11 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
 
     @VisibleForTesting
     int getFooterHeight() {
+        DeviceProfile dp = mActivityContext.getDeviceProfile();
+        // LC-Note: With labels hidden, a single-page folder has nothing in its footer
+        if (dp.folderLabelTextSizePx == 0 && mContent.getPageCount() <= 1) {
+            return dp.folderContentPaddingTop;
+        }
         return mFooterHeight;
     }
 
@@ -1481,7 +1486,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         mContent.measure(contentAreaWidthSpec, contentAreaHeightSpec);
 
         mFooter.measure(contentAreaWidthSpec,
-                MeasureSpec.makeMeasureSpec(mFooterHeight, MeasureSpec.EXACTLY));
+                MeasureSpec.makeMeasureSpec(getFooterHeight(), MeasureSpec.EXACTLY));
 
         int folderWidth = getPaddingLeft() + getPaddingRight() + contentWidth;
         int folderHeight = getFolderHeight(contentHeight);
