@@ -94,8 +94,9 @@ public abstract class BaseAccessibilityDelegate<T extends Context & ActivityCont
         } else if (host instanceof BubbleTextHolder) {
             BubbleTextHolder holder = (BubbleTextHolder) host;
             return holder.getBubbleText() != null && holder.getBubbleText().canShowLongPressPopup();
-        } else if (host instanceof FolderIcon) {
-            return mContext instanceof Launcher;
+        } else if (host instanceof FolderIcon folderIcon) {
+            return mContext instanceof Launcher && (folderIcon.mInfo.id != ItemInfo.NO_ID
+                    || folderIcon.mInfo.container != ItemInfo.NO_ID);
         } else {
             return false;
         }

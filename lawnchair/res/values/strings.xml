@@ -149,6 +149,7 @@
     <string name="edit_folder">Edit folder</string>
     <string name="enable_cover_mode">Enable cover mode</string>
     <string name="disable_cover_mode">Disable cover mode</string>
+    <string name="launch_cover_app">Open cover app</string>
     <string name="add_label">Add</string>
     <string name="edit_label">Edit</string>
     <string name="apply_label">Apply</string>
