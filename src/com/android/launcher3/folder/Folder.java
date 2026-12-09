@@ -239,6 +239,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
 
     protected LinearLayout mFooter;
     private int mFooterHeight;
+    private int mPlacedFooterHeight;
 
     // Cell ranks used for drag and drop
     @Thunk
@@ -1404,6 +1405,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         BaseDragLayer parent = mActivityContext.getDragLayer();
         int width = getFolderWidth();
         int height = getFolderHeight();
+        mPlacedFooterHeight = getFooterHeight();
 
         parent.getDescendantRectRelativeToSelf(mFolderIcon, sTempRect);
         int centerX = sTempRect.centerX();
@@ -1491,6 +1493,15 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         int folderWidth = getPaddingLeft() + getPaddingRight() + contentWidth;
         int folderHeight = getFolderHeight(contentHeight);
         setMeasuredDimension(folderWidth, folderHeight);
+
+        if (mState == STATE_OPEN && getFooterHeight() != mPlacedFooterHeight) {
+            // LC-Note: The footer height follows the page count, so re-place the open folder
+            // when items are added or removed across a page
+            post(() -> {
+                centerAboutIcon();
+                requestLayout();
+            });
+        }
     }
 
     /**
