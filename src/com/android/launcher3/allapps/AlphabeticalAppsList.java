@@ -388,6 +388,17 @@ public class AlphabeticalAppsList<T extends Context & ActivityContext> implement
         return position;
     }
 
+    /** LC-Note: Lets Lawnchair hide apps in the private space section. */
+    protected boolean isHiddenApp(AppInfo info) {
+        return false;
+    }
+
+    // LC-Note: Drops apps hidden in Lawnchair (mItemFilter only covers the main list). For display
+    // only: the install counts use the unfiltered split.
+    private List<AppInfo> withoutHiddenApps(List<AppInfo> apps) {
+        return apps.stream().filter(info -> !isHiddenApp(info)).collect(Collectors.toList());
+    }
+
     private int addPrivateSpaceApps(int position) {
 
         /* LC-Note: Fix for missing flags and account for NCDFE */
@@ -438,7 +449,7 @@ public class AlphabeticalAppsList<T extends Context & ActivityContext> implement
                 .log(LAUNCHER_PRIVATE_SPACE_PREINSTALLED_APPS_COUNT);
 
         // Add user installed apps
-        position = addAppsWithSections(split.get(true), position);
+        position = addAppsWithSections(withoutHiddenApps(split.get(true)), position);
         // Add system apps separator.
         if (Flags.privateSpaceSysAppsSeparation()) {
             position = mPrivateProviderManager.addSystemAppsDivider(mAdapterItems);
@@ -449,7 +460,7 @@ public class AlphabeticalAppsList<T extends Context & ActivityContext> implement
             }
         }
         // Add system apps.
-        position = addAppsWithSections(split.get(false), position);
+        position = addAppsWithSections(withoutHiddenApps(split.get(false)), position);
 
         if (enableMovingContentIntoPrivateSpace) {
             // Look for the private space app via package and move it after header.
