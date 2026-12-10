@@ -18,7 +18,6 @@ package com.android.quickstep.views
 
 import android.app.ActivityTaskManager.INVALID_TASK_ID
 import android.view.View
-import android.window.DesktopModeFlags
 import androidx.core.graphics.toRectF
 import androidx.core.view.children
 import androidx.core.view.contains
@@ -503,7 +502,8 @@ constructor(
                 uiHelperExecutor.execute {
                     if (areMultiDesksFlagsEnabled()) {
                         systemUiProxy.removeDesk(groupTask.deskId)
-                    } else if (DesktopModeFlags.ENABLE_DESKTOP_WINDOWING_BACK_NAVIGATION.isTrue) {
+                    } else if (false) {
+                        // LC-Ignored: Intentional, all Android desktop flags are disabled
                         systemUiProxy.removeDefaultDeskInDisplay(groupTask.displayId)
                     } else {
                         groupTask.tasks.forEach { task ->

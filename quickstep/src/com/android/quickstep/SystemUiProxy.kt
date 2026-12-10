@@ -38,6 +38,7 @@ import android.os.Trace.traceBegin
 import android.os.Trace.traceEnd
 import android.os.UserHandle
 import android.util.Log
+import android.view.Display
 import android.view.IRemoteAnimationRunner
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -250,7 +251,29 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
 
     fun onBackEvent(backEvent: KeyEvent?) =
         executeWithErrorLog({ "Failed call onBackPressed" }) {
-            systemUiProxy?.onBackEvent(backEvent)
+            systemUiProxy?.let { proxy ->
+                if (Utilities.ATLEAST_CINNAMON_BUN) {
+                    // LC-Note: Android 17 (API 37) ISystemUiProxy.onBackEvent takes (KeyEvent, displayId).
+                    val displayId = backEvent?.displayId?.takeIf { it != Display.INVALID_DISPLAY }
+                        ?: Display.DEFAULT_DISPLAY
+                    val data = Parcel.obtain(proxy.asBinder())
+                    try {
+                        data.writeInterfaceToken(ISystemUiProxy.DESCRIPTOR)
+                        data.writeTypedObject(backEvent, 0)
+                        data.writeInt(displayId)
+                        proxy.asBinder().transact(
+                            LC_TRANSACTION_onBackEvent,
+                            data,
+                            null,
+                            IBinder.FLAG_ONEWAY,
+                        )
+                    } finally {
+                        data.recycle()
+                    }
+                } else {
+                    proxy.onBackEvent(backEvent)
+                }
+            }
         }
 
     fun onImeSwitcherPressed() =
@@ -376,12 +399,36 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
             systemUiProxy?.startScreenPinning(taskId)
         }
 
-    fun onOverviewShown(fromHome: Boolean, tag: String = TAG) =
+    @JvmOverloads
+    fun onOverviewShown(
+        fromHome: Boolean,
+        tag: String = TAG,
+        displayId: Int = Display.DEFAULT_DISPLAY,
+    ) =
         executeWithErrorLog(
             { "Failed call onOverviewShown from: ${(if (fromHome) "home" else "app")}" },
             tag = tag,
         ) {
-            systemUiProxy?.onOverviewShown(fromHome)
+            systemUiProxy?.let { proxy ->
+                if (Utilities.ATLEAST_CINNAMON_BUN) {
+                    // LC-Note: Android 17 (API 37) moved ISystemUiProxy.onOverviewShown to tx 62 taking displayId.
+                    val data = Parcel.obtain(proxy.asBinder())
+                    try {
+                        data.writeInterfaceToken(ISystemUiProxy.DESCRIPTOR)
+                        data.writeInt(displayId)
+                        proxy.asBinder().transact(
+                            LC_TRANSACTION_onOverviewShown_CinnamonBun,
+                            data,
+                            null,
+                            IBinder.FLAG_ONEWAY,
+                        )
+                    } finally {
+                        data.recycle()
+                    }
+                } else {
+                    proxy.onOverviewShown(fromHome)
+                }
+            }
         }
 
     @MainThread
@@ -941,7 +988,38 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
     fun registerRemoteTransition(remoteTransition: RemoteTransition?, filter: TransitionFilter) {
         remoteTransition ?: return
         executeWithErrorLog({ "Failed call registerRemoteTransition" }) {
-            shellTransitions?.registerRemote(filter, remoteTransition)
+            shellTransitions?.let { transitions ->
+                if (Utilities.ATLEAST_CINNAMON_BUN) {
+                    // LC-Note: Android 17 (API 37) embeds TransitionFilter inside RemoteTransition
+                    // and IShellTransitions.registerRemote takes only RemoteTransition.
+                    val filterSet = try {
+                        RemoteTransition::class.java
+                            .getMethod("setFilter", TransitionFilter::class.java)
+                            .invoke(remoteTransition, filter)
+                        true
+                    } catch (e: ReflectiveOperationException) {
+                        Log.w(TAG, "Failed to set TransitionFilter on RemoteTransition", e)
+                        false
+                    }
+                    if (filterSet) {
+                        val data = Parcel.obtain(transitions.asBinder())
+                        try {
+                            data.writeInterfaceToken(IShellTransitions.DESCRIPTOR)
+                            data.writeTypedObject(remoteTransition, 0)
+                            transitions.asBinder().transact(
+                                LC_TRANSACTION_registerRemote,
+                                data,
+                                null,
+                                IBinder.FLAG_ONEWAY,
+                            )
+                        } finally {
+                            data.recycle()
+                        }
+                    }
+                } else {
+                    transitions.registerRemote(filter, remoteTransition)
+                }
+            }
         }
         remoteTransitions.putIfAbsent(remoteTransition, filter)
     }
@@ -1351,6 +1429,28 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
             reply: Parcel?,
             flags: Int,
         ): Boolean {
+            if (Utilities.ATLEAST_CINNAMON_BUN && code == LC_TRANSACTION_onAnimationStart) {
+                // LC-Note: Android 17 (API 37) removed minimizedHomeBounds from onAnimationStart.
+                data.enforceInterface(IRecentsAnimationRunner.DESCRIPTOR)
+                val controller = IRecentsAnimationController.Stub.asInterface(
+                    data.readStrongBinder())
+                val apps = data.createTypedArray(RemoteAnimationTarget.CREATOR)
+                val wallpapers = data.createTypedArray(RemoteAnimationTarget.CREATOR)
+                val homeContentInsets = data.readTypedObject(Rect.CREATOR)
+                val extras = data.readTypedObject(Bundle.CREATOR)
+                val transitionInfo = data.readTypedObject(TransitionInfo.CREATOR)
+                data.enforceNoDataAvail()
+                onAnimationStart(
+                    controller,
+                    apps,
+                    wallpapers,
+                    homeContentInsets,
+                    null,
+                    extras,
+                    transitionInfo,
+                )
+                return true
+            }
             if (usesNothingOs4BaklavaInitialRecentsTransitionAidl()
                     && code == LC_TRANSACTION_onAnimationStartWithSurfaceTransaction) {
                 // LC-Note: What even the fuck this is (this handles a Nothing OS 4 binder transaction)
@@ -1495,9 +1595,25 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
         private const val LC_TRANSACTION_startRecentsTransition_NothingOS_4_BaklavaInitial =
             IBinder.FIRST_CALL_TRANSACTION + 5
 
+        /** LC-Note: IRecentsAnimationRunner.onAnimationStart binder code (AIDL id = 2, tx 3) */
+        private const val LC_TRANSACTION_onAnimationStart =
+            IBinder.FIRST_CALL_TRANSACTION + 2
+
         /** LC-Note: onAnimationStartWithSurfaceTransac binder code */
         private const val LC_TRANSACTION_onAnimationStartWithSurfaceTransaction =
             IBinder.FIRST_CALL_TRANSACTION + 4
+
+        /** LC-Note: IShellTransitions.registerRemote binder code (AIDL id = 1, tx 2) */
+        private const val LC_TRANSACTION_registerRemote =
+            IBinder.FIRST_CALL_TRANSACTION + 1
+
+        /** LC-Note: ISystemUiProxy.onBackEvent binder code (AIDL id = 44, tx 45) */
+        private const val LC_TRANSACTION_onBackEvent =
+            IBinder.FIRST_CALL_TRANSACTION + 44
+
+        /** LC-Note: Android 17 ISystemUiProxy.onOverviewShown(displayId) binder code (AIDL id = 61, tx 62) */
+        private const val LC_TRANSACTION_onOverviewShown_CinnamonBun =
+            IBinder.FIRST_CALL_TRANSACTION + 61
 
         /** LC-Note: Should use AOSP 16.0 recents transition AIDL? */
         private fun usesAOSPBaklavaInitialRecentsTransitionAidl(): Boolean {
