@@ -239,6 +239,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
 
     protected LinearLayout mFooter;
     private int mFooterHeight;
+    private int mPlacedFooterHeight;
 
     // Cell ranks used for drag and drop
     @Thunk
@@ -1404,6 +1405,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         BaseDragLayer parent = mActivityContext.getDragLayer();
         int width = getFolderWidth();
         int height = getFolderHeight();
+        mPlacedFooterHeight = getFooterHeight();
 
         parent.getDescendantRectRelativeToSelf(mFolderIcon, sTempRect);
         int centerX = sTempRect.centerX();
@@ -1467,6 +1469,11 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
 
     @VisibleForTesting
     int getFooterHeight() {
+        DeviceProfile dp = mActivityContext.getDeviceProfile();
+        // LC-Note: With labels hidden, a single-page folder has nothing in its footer
+        if (dp.folderLabelTextSizePx == 0 && mContent.getPageCount() <= 1) {
+            return dp.folderContentPaddingTop;
+        }
         return mFooterHeight;
     }
 
@@ -1481,11 +1488,21 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         mContent.measure(contentAreaWidthSpec, contentAreaHeightSpec);
 
         mFooter.measure(contentAreaWidthSpec,
-                MeasureSpec.makeMeasureSpec(mFooterHeight, MeasureSpec.EXACTLY));
+                MeasureSpec.makeMeasureSpec(getFooterHeight(), MeasureSpec.EXACTLY));
 
         int folderWidth = getPaddingLeft() + getPaddingRight() + contentWidth;
         int folderHeight = getFolderHeight(contentHeight);
         setMeasuredDimension(folderWidth, folderHeight);
+
+        if (mState == STATE_OPEN && getFooterHeight() != mPlacedFooterHeight) {
+            // LC-Note: The footer height follows the page count, so re-place the open folder
+            // when items are added or removed across a page
+            post(() -> {
+                if (mState != STATE_OPEN) return;
+                centerAboutIcon();
+                requestLayout();
+            });
+        }
     }
 
     /**
