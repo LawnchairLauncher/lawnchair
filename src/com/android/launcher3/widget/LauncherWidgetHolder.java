@@ -63,6 +63,7 @@ import dagger.assisted.AssistedInject;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
@@ -105,6 +106,9 @@ public class LauncherWidgetHolder {
 
     protected AtomicInteger mFlags = new AtomicInteger(FLAG_STATE_IS_NORMAL);
 
+    /** Token of the pending start request, or null; {@link #FLAG_LISTENING} lags behind it. */
+    protected final AtomicReference<Object> mListenRequest = new AtomicReference<>();
+
     @Nullable
     private Consumer<LauncherAppWidgetHostView> mOnViewCreationCallback;
 
@@ -132,6 +136,8 @@ public class LauncherWidgetHolder {
         if (!WIDGETS_ENABLED) {
             return;
         }
+        final Object request = new Object();
+        mListenRequest.set(request);
 
         getWidgetHolderExecutor().execute(() -> {
             try {
@@ -139,6 +145,7 @@ public class LauncherWidgetHolder {
             } catch (Exception e) {
                 if (!Utilities.isBinderSizeError(e)) {
                     Log.e(TAG, "RuntimeException 1");
+                    mListenRequest.compareAndSet(request, null);
                     return;
                 }
                 // We're willing to let this slide. The exception is being caused by the list of
@@ -372,6 +379,7 @@ public class LauncherWidgetHolder {
         if (!WIDGETS_ENABLED) {
             return;
         }
+        mListenRequest.set(null);
         getWidgetHolderExecutor().execute(() -> {
             mWidgetHost.stopListening();
             setListeningFlag(false);
@@ -454,7 +462,15 @@ public class LauncherWidgetHolder {
                 || pw.isDeferredWidget())
                 && view.getAppWidgetInfo() != null;
         if (isRealWidget && mViews.get(view.getAppWidgetId()) != view) {
+            LauncherAppWidgetHostView original = view;
             view = recycleExistingView(view);
+            if (view != original) {
+                // A new view lacks the ItemInfo tag, and the workspace drops untagged views.
+                view.setTag(original.getTag());
+                view.setFocusable(original.isFocusable());
+                view.setOnFocusChangeListener(original.getOnFocusChangeListener());
+                if (mOnViewCreationCallback != null) mOnViewCreationCallback.accept(view);
+            }
             mViews.put(view.getAppWidgetId(), view);
         }
         return view;
@@ -558,7 +574,7 @@ public class LauncherWidgetHolder {
             mFlags.updateAndGet(old -> old & ~flag);
         }
 
-        final boolean listening = isListening();
+        final boolean listening = mListenRequest.get() != null;
         int currentFlag = mFlags.get();
         if (!listening && shouldListen(currentFlag)) {
             // Postpone starting listening until all flags are on.
