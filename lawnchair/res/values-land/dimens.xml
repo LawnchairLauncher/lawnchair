@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="enhanced_smartspace_height">60dp</dimen>
+    <dimen name="enhanced_smartspace_padding_top">2dp</dimen>
+    <dimen name="enhanced_smartspace_subtitle_margin_top">2dp</dimen>
+    <dimen name="page_indicator_padding_top_bottom">3dp</dimen>
+    <dimen name="smartspace_height">64dp</dimen>
+    <dimen name="smartspace_page_space">2dp</dimen>
+</resources>
