@@ -119,6 +119,7 @@ import app.lawnchair.allapps.LawnchairAlphabeticalAppsList;
 import app.lawnchair.font.FontManager;
 import app.lawnchair.preferences.PreferenceManager;
 import app.lawnchair.preferences2.PreferenceManager2;
+import app.lawnchair.qsb.SharedQsbPolicy;
 import app.lawnchair.theme.color.tokens.ColorTokens;
 import app.lawnchair.util.LawnchairUtilsKt;
 import app.lawnchair.ui.StretchRecyclerViewContainer;
@@ -938,7 +939,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             }
             // LC-Note: Match Pixel Launcher behavior by focusing
             // and showing the keyboard on scroll to top
-            if (PreferenceCacheExtensionsKt.firstCached(pref2.getAutoShowKeyboardInDrawer())) {
+            if (PreferenceCacheExtensionsKt.firstCached(pref2.getAutoShowKeyboardInDrawer())
+                    && !SharedQsbPolicy.isExternalSharedQsb(getContext(), pref2)) {
                 boolean isControllerAnimating = mAllAppsTransitionController != null
                         && (mAllAppsTransitionController.getProgress() > 0f
                         || mAllAppsTransitionController.getAllAppScale().isAnimating());

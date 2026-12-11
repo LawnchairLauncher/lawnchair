@@ -636,6 +636,11 @@ class PreferenceManager2 @Inject constructor(
         onSet = { reloadHelper.recreate() },
     )
 
+    val useSameQsb = preference(
+        key = booleanPreferencesKey(name = "use_same_qsb"),
+        defaultValue = context.resources.getBoolean(R.bool.config_default_use_same_qsb),
+    )
+
     val webSuggestionProvider = preference(
         key = stringPreferencesKey(name = "web_suggestion_provider"),
         defaultValue = WebSearchProvider.fromString(

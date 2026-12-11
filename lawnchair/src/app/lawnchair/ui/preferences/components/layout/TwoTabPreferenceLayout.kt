@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -44,65 +45,114 @@ fun TwoTabPreferenceLayout(
     isExpandedScreen: Boolean = LocalIsExpandedScreen.current,
     defaultPage: Int = 0,
 ) {
-    val mMSDLPlayerWrapper = MSDLPlayerWrapper.INSTANCE.get(LocalContext.current)
     PreferenceLayout(
         label = label,
         modifier = modifier,
         backArrowVisible = backArrowVisible,
         isExpandedScreen = isExpandedScreen,
     ) {
-        val pagerState = rememberPagerState(
-            initialPage = defaultPage,
-            pageCount = { 2 },
+        TwoTabPreferenceContent(
+            firstPageLabel = firstPageLabel,
+            firstPageContent = firstPageContent,
+            secondPageLabel = secondPageLabel,
+            secondPageContent = secondPageContent,
+            defaultPage = defaultPage,
+        )
+    }
+}
+
+@Composable
+fun TwoTabPreferenceContent(
+    firstPageLabel: String,
+    firstPageContent: @Composable ColumnScope.() -> Unit,
+    secondPageLabel: String,
+    secondPageContent: @Composable ColumnScope.() -> Unit,
+    modifier: Modifier = Modifier,
+    defaultPage: Int = 0,
+) {
+    val pagerState = rememberPagerState(
+        initialPage = defaultPage,
+        pageCount = { 2 },
+    )
+
+    Column(modifier = modifier) {
+        TwoTabBar(
+            firstPageLabel = firstPageLabel,
+            secondPageLabel = secondPageLabel,
+            pagerState = pagerState,
         )
 
-        val scope = rememberCoroutineScope()
-        val scrollToPage =
-            { page: Int -> scope.launch { pagerState.animateScrollToPage(page) } }
+        TwoTabPager(
+            pagerState = pagerState,
+            firstPageContent = firstPageContent,
+            secondPageContent = secondPageContent,
+        )
+    }
+}
 
-        Row(
-            horizontalArrangement = Arrangement.SpaceAround,
-            modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .clip(CircleShape)
-                .background(preferenceGroupColor()),
-        ) {
-            Tab(
-                label = firstPageLabel,
-                onClick = {
-                    mMSDLPlayerWrapper.playToken(MSDLToken.TAP_MEDIUM_EMPHASIS)
-                    scrollToPage(0)
-                },
-                currentOffset = pagerState.currentPage + pagerState.currentPageOffsetFraction,
-                page = 0,
-            )
-            Tab(
-                label = secondPageLabel,
-                onClick = {
-                    mMSDLPlayerWrapper.playToken(MSDLToken.TAP_MEDIUM_EMPHASIS)
-                    scrollToPage(1)
-                },
-                currentOffset = pagerState.currentPage + pagerState.currentPageOffsetFraction,
-                page = 1,
-            )
-        }
+@Composable
+fun TwoTabBar(
+    firstPageLabel: String,
+    secondPageLabel: String,
+    pagerState: PagerState,
+    modifier: Modifier = Modifier,
+) {
+    val mMSDLPlayerWrapper = MSDLPlayerWrapper.INSTANCE.get(LocalContext.current)
+    val scope = rememberCoroutineScope()
+    val scrollToPage = { page: Int ->
+        scope.launch { pagerState.animateScrollToPage(page) }
+    }
 
-        HorizontalPager(
-            state = pagerState,
-            verticalAlignment = Alignment.Top,
-            modifier = Modifier.animateContentSize(),
-        ) { page ->
-            when (page) {
-                0 -> {
-                    Column {
-                        firstPageContent()
-                    }
+    Row(
+        horizontalArrangement = Arrangement.SpaceAround,
+        modifier = modifier
+            .padding(horizontal = 16.dp)
+            .clip(CircleShape)
+            .background(preferenceGroupColor()),
+    ) {
+        Tab(
+            label = firstPageLabel,
+            onClick = {
+                mMSDLPlayerWrapper.playToken(MSDLToken.TAP_MEDIUM_EMPHASIS)
+                scrollToPage(0)
+            },
+            currentOffset = pagerState.currentPage + pagerState.currentPageOffsetFraction,
+            page = 0,
+        )
+        Tab(
+            label = secondPageLabel,
+            onClick = {
+                mMSDLPlayerWrapper.playToken(MSDLToken.TAP_MEDIUM_EMPHASIS)
+                scrollToPage(1)
+            },
+            currentOffset = pagerState.currentPage + pagerState.currentPageOffsetFraction,
+            page = 1,
+        )
+    }
+}
+
+@Composable
+fun TwoTabPager(
+    pagerState: PagerState,
+    firstPageContent: @Composable ColumnScope.() -> Unit,
+    secondPageContent: @Composable ColumnScope.() -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    HorizontalPager(
+        state = pagerState,
+        verticalAlignment = Alignment.Top,
+        modifier = modifier.animateContentSize(),
+    ) { page ->
+        when (page) {
+            0 -> {
+                Column {
+                    firstPageContent()
                 }
+            }
 
-                1 -> {
-                    Column {
-                        secondPageContent()
-                    }
+            1 -> {
+                Column {
+                    secondPageContent()
                 }
             }
         }
