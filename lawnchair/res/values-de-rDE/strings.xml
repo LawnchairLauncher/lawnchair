@@ -131,6 +131,8 @@
     <string name="folder_list_note">Zum Bearbeiten nach links, zum Löschen nach rechts wischen oder zum Aktualisieren der Elemente tippen</string>
     <string name="apps_in_folder_label">Ordner-Apps ausblenden</string>
     <string name="apps_in_folder_description">Ordnern zugewiesene Apps sind von der App-Liste ausgeschlossen</string>
+    <string name="hide_single_app_folders_label">Einzel-App-Ordner verbergen</string>
+    <string name="hide_single_app_folders_description">Ordner mit nur einer App werden nicht in der App-Übersicht angezeigt</string>
     <string name="folders_filter_duplicates">Nur Apps anzeigen, die keine Duplikate sind</string>
     <string name="folder_manage_apps">Apps verwalten</string>
     <string name="my_folder_label">Mein Ordner</string>
@@ -190,6 +192,8 @@
     <string name="smartspace_calendar_description">Anzeige des Datums in nicht-gregorianischen Kalendersystemen zulassen</string>
     <string name="workspace_increase_max_grid_size_label">Maximale Rastergröße erhöhen</string>
     <string name="workspace_increase_max_grid_size_description">Die maximal zulässige Rastergröße des Startbildschirms von 10 &#xd7; 10 auf 20 &#xd7; 20 erhöhen</string>
+    <string name="always_use_default_home_page_label">Always use default home page</string>
+    <string name="always_use_default_home_page_description">Open the default home page on launch, when swiping up on a home screen page, and when returning from other apps</string>
     <string name="always_reload_icons_label">Symbole immer neu laden</string>
     <string name="always_reload_icons_description">Caching vermeiden, damit Symbole bei Änderungen des Designs oder der Akzentfarbe sofort neu geladen werden</string>
     <string name="always_reload_icons_warning">Dadurch werden die Symbole regelmäßig aktualisiert, was sich auf die Leistung auswirkt. Deaktiviere dies, wenn das Symbolpaket nicht regelmäßig aktualisiert wird.</string>
@@ -723,11 +727,15 @@
     <string name="folder_preview_bg_color_label">Symbol-Hintergrundfarbe</string>
     <string name="max_folder_columns">Maximalzahl Ordnerspalten</string>
     <string name="max_folder_rows">Maximalzahl Ordnerzeilen</string>
+    <string name="folder_animation_speed_label">Geschwindigkeit der Ordneranimation</string>
+    <string name="folder_animation_speed_slow">Langsam</string>
+    <string name="folder_animation_speed_default">Standard</string>
+    <string name="folder_animation_speed_fast">Schnell</string>
     <!-- Quickstep settings -->
     <string name="quickswitch_ignored_warning">Diese Einstellungen werden ignoriert, da Lawnchair nicht als Anbieter für „Zuletzt verwendet“ festgelegt ist</string>
     <string name="quickstep_incompatible">Inkompatible Systemintegration</string>
     <string name="quickstep_incompatible_description">Dein Gerät ist so konfiguriert, dass es Systemgesten namens Quickstep nutzt, die von %1$s bereitgestellt werden. Diese Version von %1$s ist jedoch nicht mit deiner Android-Version kompatibel. Um das Gerät weiterhin nutzen zu können, deinstalliere die Updates für %1$s oder deaktiviere %1$s als Systemgesten-Anbieter.</string>
-    <string name="translucent_background">Durchscheinender Hintergrund</string>
+    <string name="custom_translucent_background_alpha_label">Custom background opacity</string>
     <string name="translucent_background_alpha">Hintergrunddeckkraft</string>
     <string name="recents_actions_label">Schnellaktionen</string>
     <string name="action_share">Teilen</string>

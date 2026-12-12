@@ -239,7 +239,14 @@ public class TaskbarNavButtonController implements TaskbarControllers.LoggableTa
                 }
                 return true;
             case BUTTON_IME_SWITCH:
-                if (Flags.imeSwitcherRevamp()) {
+                // LC-Note: Platform aconfig Flags class is not exposed at runtime on Android 17.
+                boolean imeSwitcherRevamp = false;
+                try {
+                    imeSwitcherRevamp = Flags.imeSwitcherRevamp();
+                } catch (LinkageError ignored) {
+                    // Default to false when platform Flags class is unavailable.
+                }
+                if (imeSwitcherRevamp) {
                     logEvent(LAUNCHER_TASKBAR_IME_SWITCHER_BUTTON_LONGPRESS);
                     onImeSwitcherLongPress();
                     view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS,

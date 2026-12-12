@@ -43,6 +43,10 @@
     <!-- Support non-cellular enabled devices -->
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
+    <!-- Support Circle-to-Search (Omni) for QuickSwitch -->
+    <uses-permission android:name="android.permission.ACCESS_CONTEXTUAL_SEARCH"
+        tools:ignore="ProtectedPermissions" />
+
     <!--override minSdk declared in it-->
     <uses-sdk tools:overrideLibrary="com.kieronquinn.app.smartspacer.sdk" />
 

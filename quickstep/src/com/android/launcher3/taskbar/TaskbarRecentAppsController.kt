@@ -64,8 +64,9 @@ class TaskbarRecentAppsController(
             }
         }
 
+    // LC-Note: ENABLE_TASKBAR_RECENT_TASKS_THROTTLE_BUGFIX was removed in Android 17 (API 37).
     val enableRecentTasksThrottle =
-        if (Utilities.ATLEAST_BAKLAVA_1) {
+        if (Utilities.ATLEAST_BAKLAVA_1 && !Utilities.ATLEAST_CINNAMON_BUN) {
             DesktopExperienceFlags.ENABLE_TASKBAR_RECENT_TASKS_THROTTLE_BUGFIX.isTrue
         } else {
             false
