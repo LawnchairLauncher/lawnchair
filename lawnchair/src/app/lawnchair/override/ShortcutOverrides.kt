@@ -1,6 +1,7 @@
 package app.lawnchair.override
 
 import android.content.Context
+import android.content.ContextWrapper
 import android.os.SystemClock
 import android.os.UserHandle
 import android.util.Log
@@ -8,7 +9,6 @@ import android.view.View
 import app.lawnchair.folder.FolderIconOverride
 import app.lawnchair.icons.iconpack.IconPackProvider
 import app.lawnchair.preferences2.PreferenceManager2
-import com.android.launcher3.BaseActivity
 import com.android.launcher3.BubbleTextView
 import com.android.launcher3.LauncherAppState
 import com.android.launcher3.LauncherSettings.Favorites
@@ -146,8 +146,21 @@ object ShortcutOverrides {
         while (parent != null && parent !is Folder) parent = parent.parent
         // A closed folder may have taken the view out of its pages; it is found by its id then.
         val folderIcon = (parent as? Folder)?.folderIcon
-            ?: ActivityContext.lookupContextNoThrow<BaseActivity>(view.context)?.findFolderIcon(info.container)
+            ?: activityContextOf(view.context)?.findFolderIcon(info.container)
         folderIcon?.updatePreviewItems { it === info }
+    }
+
+    /**
+     * The [ActivityContext] of [context], e.g. the launcher or the taskbar. Looked up without a cast
+     * to a concrete class, as the taskbar's context is not a BaseActivity.
+     */
+    private fun activityContextOf(context: Context?): ActivityContext? {
+        var c = context
+        while (c != null) {
+            if (c is ActivityContext) return c
+            c = (c as? ContextWrapper)?.baseContext
+        }
+        return null
     }
 
     /** The loaded icon, or null while it is loading or after a recent failed load. */
