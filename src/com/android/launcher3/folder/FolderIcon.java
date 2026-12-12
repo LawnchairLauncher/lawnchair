@@ -102,6 +102,7 @@ import java.util.function.Predicate;
 import app.lawnchair.folder.FolderCustomIcon;
 
 import app.lawnchair.folder.FolderCoverMode;
+import app.lawnchair.preferences2.PreferenceManager2;
 import app.lawnchair.folder.FolderLongPress;
 
 /**
@@ -578,10 +579,33 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
      * notifications). Otherwise, the folder's aggregate dot, as before.
      */
     public boolean hasDot() {
-        if (mCoverDrawable != null && mCoverItem != null) {
+        if (showsCoverIcon()) {
             return mActivity.getDotInfoForItem(mCoverItem) != null;
         }
         return mDotInfo != null && mDotInfo.hasDot();
+    }
+
+    /**
+     * LC: whether the cover app's icon is shown. A custom icon wins over cover mode, and then the
+     * folder has the dot of all its items, like a normal folder.
+     */
+    private boolean showsCoverIcon() {
+        return mCoverDrawable != null && mCoverItem != null && !hasCustomIcon();
+    }
+
+    /** LC: whether a custom icon was picked for this folder (it may still be loading). */
+    private boolean hasCustomIcon() {
+        return mInfo != null && mInfo.id != ItemInfo.NO_ID && !isInAppDrawer()
+                && PreferenceManager2.getInstance(getContext()).getFolderIconCached(mInfo.id) != null;
+    }
+
+    /**
+     * LC: draws this folder's custom icon, as {@link #dispatchDraw} does, and returns true, or
+     * returns false when it has none or it is still loading.
+     */
+    public boolean drawCustomIcon(Canvas canvas) {
+        return mInfo != null && !isInAppDrawer()
+                && FolderCustomIcon.draw(this, mInfo.id, canvas, getFolderIconBounds());
     }
 
     private float getLocalCenterForIndex(int index, int curNumItems, int[] center) {
@@ -660,8 +684,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         // LC: a custom icon picked for this folder replaces its preview, and wins over cover
         // mode. Folders in the app drawer have their own ids, which can match a home screen
         // folder's.
-        if (mInfo != null && !isInAppDrawer()
-                && FolderCustomIcon.draw(this, mInfo.id, canvas, getFolderIconBounds())) {
+        if (drawCustomIcon(canvas)) {
             // The custom icon has the size of the folder plate, so its dot is the folder's.
             drawDot(canvas, false);
             return;
@@ -702,7 +725,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     }
 
     public void drawDot(Canvas canvas) {
-        drawDot(canvas, mCoverDrawable != null);
+        drawDot(canvas, showsCoverIcon());
     }
 
     /** LC: {@code asCover} draws the dot of the cover app, at the size of the cover icon. */

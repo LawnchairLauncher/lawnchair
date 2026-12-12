@@ -231,12 +231,13 @@ class LawnchairLauncher : QuickstepLauncher() {
         preferenceManager2.backPressGestureHandler.onEach(launchIn = lifecycleScope) { handler ->
             hasBackGesture = handler !is GestureHandlerConfig.NoOp
         }
-        // LC: a folder's custom icon may have been picked or reset; folders read it when drawn.
+        // LC: a folder's custom icon may have been picked or reset; folders read it when drawn,
+        // and their dot follows all items with a custom icon, only the cover app without one.
         preferenceManager2.preferencesDataStore.data.onEach {
             preferenceManager2.withFreshCache {
                 if (isDestroyed) return@withFreshCache
                 workspace.mapOverItems { _, view ->
-                    if (view is FolderIcon) view.invalidate()
+                    if (view is FolderIcon) view.updateDotInfo()
                     false
                 }
             }
