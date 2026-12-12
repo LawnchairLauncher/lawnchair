@@ -11,6 +11,7 @@ import app.lawnchair.preferences2.PreferenceManager2
 import com.android.launcher3.BubbleTextView
 import com.android.launcher3.LauncherAppState
 import com.android.launcher3.LauncherSettings.Favorites
+import com.android.launcher3.folder.Folder
 import com.android.launcher3.icons.BaseIconFactory
 import com.android.launcher3.icons.BitmapInfo
 import com.android.launcher3.icons.LauncherIcons
@@ -49,12 +50,15 @@ object ShortcutOverrides {
     // An icon for a profile: work profile shortcuts get a badged icon.
     private data class IconKey(val icon: FolderIconOverride, val user: UserHandle)
 
-    // A failed load (e.g. the icon pack is not installed yet) is tried again after this time.
+    // A failed load (e.g. the icon pack is not installed yet) is tried again after this time,
+    // for shortcuts still shown, at most this many times; later binds try again as well.
     private const val RETRY_MS = 30_000L
+    private const val MAX_RETRIES = 3
 
     // Icon pack icons turned into launcher icons.
     private val icons = HashMap<IconKey, BitmapInfo>()
     private val failedAt = HashMap<IconKey, Long>()
+    private val retries = HashMap<IconKey, Int>()
 
     // Shortcuts waiting for an icon that is being loaded; all are bound again when it is ready.
     private val waiting = HashMap<IconKey, MutableList<Pair<WeakReference<View>, WorkspaceItemInfo>>>()
@@ -93,6 +97,13 @@ object ShortcutOverrides {
     @JvmStatic
     fun apply(view: View, info: WorkspaceItemInfo) {
         if (!isCustomizable(info)) return
+        val bitmapBefore = info.bitmap
+        applyTo(view, info)
+        // A folder draws its preview from the items, not from their views.
+        if (info.bitmap !== bitmapBefore) refreshFolderPreview(view, info)
+    }
+
+    private fun applyTo(view: View, info: WorkspaceItemInfo) {
         val context = view.context
         val prefs = PreferenceManager2.getInstance(context)
         val title = prefs.getItemTitleCached(info.id)
@@ -121,6 +132,13 @@ object ShortcutOverrides {
         originals[info] = Original(baseTitle, baseBitmap, baseDescription, info.title, info.bitmap, info.contentDescription)
     }
 
+    private fun refreshFolderPreview(view: View, info: WorkspaceItemInfo) {
+        if (info.container < 0) return
+        var parent = view.parent
+        while (parent != null && parent !is Folder) parent = parent.parent
+        (parent as? Folder)?.folderIcon?.updatePreviewItems { it === info }
+    }
+
     /** The loaded icon, or null while it is loading or after a recent failed load. */
     private fun iconFor(view: View, info: WorkspaceItemInfo, key: IconKey): BitmapInfo? {
         icons[key]?.let { return it }
@@ -145,18 +163,29 @@ object ShortcutOverrides {
                 null
             }
             MAIN_EXECUTOR.execute {
+                val bindings = waiting.remove(key).orEmpty()
                 if (bitmap != null) {
                     icons[key] = bitmap
                     failedAt.remove(key)
+                    retries.remove(key)
                 } else {
-                    // Not retried by the rebind below, only by a later bind after RETRY_MS.
+                    // Not retried by the rebind below, only by a bind after RETRY_MS.
                     failedAt[key] = SystemClock.uptimeMillis()
+                    val retry = (retries[key] ?: 0) + 1
+                    if (retry <= MAX_RETRIES) {
+                        retries[key] = retry
+                        MAIN_EXECUTOR.handler.postDelayed({ rebind(bindings) }, RETRY_MS)
+                    }
                 }
-                waiting.remove(key)?.forEach { (viewRef, item) ->
-                    val target = viewRef.get()
-                    if (target is BubbleTextView && target.tag === item) target.applyFromWorkspaceItem(item)
-                }
+                rebind(bindings)
             }
+        }
+    }
+
+    private fun rebind(bindings: List<Pair<WeakReference<View>, WorkspaceItemInfo>>) {
+        bindings.forEach { (viewRef, item) ->
+            val target = viewRef.get()
+            if (target is BubbleTextView && target.tag === item) target.applyFromWorkspaceItem(item)
         }
     }
 
