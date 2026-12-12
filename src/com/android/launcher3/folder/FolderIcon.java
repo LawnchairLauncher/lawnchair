@@ -662,7 +662,8 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         // folder's.
         if (mInfo != null && !isInAppDrawer()
                 && FolderCustomIcon.draw(this, mInfo.id, canvas, getFolderIconBounds())) {
-            drawDot(canvas);
+            // The custom icon has the size of the folder plate, so its dot is the folder's.
+            drawDot(canvas, false);
             return;
         }
 
@@ -701,6 +702,11 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     }
 
     public void drawDot(Canvas canvas) {
+        drawDot(canvas, mCoverDrawable != null);
+    }
+
+    /** LC: {@code asCover} draws the dot of the cover app, at the size of the cover icon. */
+    private void drawDot(Canvas canvas, boolean asCover) {
         if (!mForceHideDot && (hasDot() || mDotScale > 0)) {
             Rect iconBounds = mDotParams.iconBounds;
             // FolderIcon draws the icon to be top-aligned (with padding) & horizontally-centered
@@ -712,7 +718,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
             // Lawnchair: in cover mode the icon is already drawn at natural size (see
             // drawCoverIcon), so the badge shouldn't be scaled up to match the folder plate.
-            if (mCoverDrawable == null) {
+            if (!asCover) {
                 float iconScale = (float) mBackground.previewSize / iconSize;
                 Utilities.scaleRectAboutCenter(iconBounds, iconScale);
             }
@@ -721,7 +727,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
             mDotParams.scale = Math.max(0, mDotScale - mBackground.getAcceptScaleProgress());
             // Lawnchair: in cover mode, badge with the cover app's own notification count --
             // same as a normal app icon would -- instead of the folder's aggregate plain dot.
-            if (mCoverDrawable != null && mCoverItem != null) {
+            if (asCover && mCoverItem != null) {
                 // The cover icon looks like a normal app icon, so its dot uses the same color
                 // source a normal app icon's dot does (see BubbleTextView#setNonPendingIcon),
                 // not the folder plate's dot color, which doesn't track the same preference.

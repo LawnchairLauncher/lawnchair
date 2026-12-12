@@ -1051,6 +1051,9 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
 
     @Override
     protected void handleClose(boolean animate) {
+        // LC: cleared first; cancelling the open animation below ends it, which would otherwise
+        // start editing the name of a folder that is closing.
+        mEditNameOnOpen = false;
         mContent.setCanAnnouncePageDescriptionForFolder(false);
         if (!animate && mCurrentAnimator != null && mCurrentAnimator.isRunning()) {
             mCurrentAnimator.cancel();
