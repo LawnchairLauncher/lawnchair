@@ -234,6 +234,7 @@ class LawnchairLauncher : QuickstepLauncher() {
             hasBackGesture = handler !is GestureHandlerConfig.NoOp
         }
         // LC: a folder's custom icon, or a pinned shortcut's own name or icon, may have changed.
+        // A folder's dot follows all items with a custom icon, only the cover app without one.
         preferenceManager2.preferencesDataStore.data.onEach {
             preferenceManager2.withFreshCache {
                 if (isDestroyed) return@withFreshCache
@@ -515,7 +516,7 @@ class LawnchairLauncher : QuickstepLauncher() {
         if (view is BubbleTextView && info is WorkspaceItemInfo && ShortcutOverrides.isCustomizable(info)) {
             view.applyFromWorkspaceItem(info)
         }
-        if (view is FolderIcon) view.invalidate()
+        if (view is FolderIcon) view.updateDotInfo()
     }
 
     override fun onStateSetEnd(state: LauncherState) {
