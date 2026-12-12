@@ -192,14 +192,15 @@ class PreferenceManager @Inject constructor(
 
     val drawerList = BoolPref("pref_drawerList", true, recreate)
     val folderApps = BoolPref("pref_hideFolderApps", true, reloadGrid)
+    val hideSingleAppFolders = BoolPref("pref_hideSingleAppFolders", true, reloadGrid)
 
     val recentsActionScreenshot = BoolPref("pref_recentsActionScreenshot", !isOnePlusStock)
     val recentsActionShare = BoolPref("pref_recentsActionShare", isOnePlusStock)
     val recentsActionLens = BoolPref("pref_recentsActionLens", true)
     val recentsActionClearAll = BoolPref("pref_clearAllAsAction", false)
     val recentsActionLocked = BoolPref("pref_lockedAsAction", false)
-    val recentsTranslucentBackground = BoolPref("pref_recentsTranslucentBackground", false, recreate)
-    val recentsTranslucentBackgroundAlpha = FloatPref("pref_recentTranslucentBackgroundAlpha", .8f, recreate)
+    val recentsTranslucentBackground = BoolPref("pref_recentsTranslucentBackground", true, recreate)
+    val recentsTranslucentBackgroundAlpha = FloatPref("pref_recentTranslucentBackgroundAlpha", .5f, recreate)
 
     val hideVersionInfo = BoolPref("pref_hideVersionInfo", false)
     val pseudonymVersion = StringPref("pref_pseudonymVersion", "Bubble Tea")

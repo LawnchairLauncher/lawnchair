@@ -31,6 +31,7 @@ import com.android.launcher3.Launcher;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.LauncherState;
 import com.android.launcher3.Utilities;
+import com.android.launcher3.Workspace;
 import com.android.launcher3.appprediction.AppsDividerView;
 import com.android.launcher3.hybridhotseat.HotseatPredictionController;
 import com.android.launcher3.statemanager.StateManager;
@@ -104,8 +105,14 @@ public class QuickstepOnboardingPrefs {
                     if (toState == NORMAL) {
                         return;
                     }
+                    
+                    // LC-Note: Always use default home page feature touch this place!
+                    int targetPage = launcher.getWorkspace().isDefaultHomePageEverywhereEnabled()
+                            ? launcher.getWorkspace().getDefaultPage()
+                            : Workspace.DEFAULT_PAGE;
+                    
                     mShouldIncreaseCount = toState == HINT_STATE
-                            && launcher.getWorkspace().getNextPage() == launcher.getWorkspace().getDefaultPage()
+                            && launcher.getWorkspace().getNextPage() == targetPage
                             && launcher.isCanShowAllAppsEducationView();
                 }
 

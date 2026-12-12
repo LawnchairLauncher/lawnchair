@@ -46,7 +46,7 @@
     <string name="download_update">Stiahnuť aktualizáciu</string>
     <string name="install_update">Inštalovať aktualizáciu</string>
     <string name="view_changes">Zobraziť zmeny</string>
-    <string name="pro_updated">Všetko je aktuálne</string>
+    <string name="pro_updated">Žiadne nové aktualizácie</string>
     <!-- Changes dialog strings -->
     <string name="changes_dialog_title">Aktualizácie</string>
     <string name="changes_dialog_error">Nepodarilo sa načítať aktualizácie</string>
@@ -94,7 +94,7 @@
     <string name="managed_by_lawnchair">Spravované Lawnchair</string>
     <!-- When mentioning settings UI -->
     <string name="smartspace_preferences">Predvoľby</string>
-    <string name="settings_button_text">Nastavenia domovskej obrazovky</string>
+    <string name="settings_button_text">Nastavenia spúšťača</string>
     <string name="system_settings">Systémové nastavenia</string>
     <string name="title_change_settings">Zmeniť nastavenia</string>
     <!--
@@ -122,18 +122,18 @@
     <string name="style">Štýl</string>
     <string name="background_opacity">Priehľadnosť pozadia</string>
     <!-- Toast text and tips -->
-    <string name="copied_toast">Kopírovať do schránky</string>
+    <string name="copied_toast">Exportovať do schránky</string>
     <string name="calculator_search_result_copied_toast">Výsledok skopírovaný do schránky</string>
     <string name="item_removed">Odstránená položka</string>
     <!-- Miscellaneous -->
-    <string name="what_to_show">Čo ukázať</string>
+    <string name="what_to_show">​Čo zobraziť</string>
     <string name="wallpapers">Tapety</string>
     <string name="caddy_beta">Caddy (beta)</string>
     <string name="caddy">Caddy</string>
     <string name="app_drawer_folder">Zložky zoznamu aplikácií</string>
     <string name="selected_apps">Vybrané aplikácie</string>
     <string name="add_apps">Pridať aplikácie</string>
-    <string name="app_drawer_folder_settings">Zložka v šuplíku aplikácií</string>
+    <string name="app_drawer_folder_settings">Zložka zoznamu aplikácií</string>
     <string name="add_folder">Vytvoriť zložku</string>
     <string name="edit_folder">Editovať zložku</string>
     <string name="add_label">Pridať</string>
@@ -143,6 +143,8 @@
     <string name="folder_list_note">Potiahnite doľava pre úpravu, potiahnite doprava pre odstránenie, alebo kliknite pre aktualizáciu položiek</string>
     <string name="apps_in_folder_label">Skryť aplikácie v zložkách</string>
     <string name="apps_in_folder_description">Aplikácie zaradené do zložiek sú vylúčené zo zoznamu aplikácií</string>
+    <string name="hide_single_app_folders_label">Skryť priečinky s jednou aplikáciou</string>
+    <string name="hide_single_app_folders_description">Priečinky obsahujúce iba jednu aplikáciu sa v zozname aplikácií nezobrazujú</string>
     <string name="folders_filter_duplicates">Zobraziť iba unikátne aplikácie</string>
     <string name="folder_manage_apps">Spravovať aplikácie</string>
     <string name="my_folder_label">Moja zložka</string>
@@ -155,7 +157,7 @@
     <string name="advanced">Pokročilé</string>
     <!-- Draggable -->
     <string name="reorderable_move_up">Posunúť nahor</string>
-    <string name="reorderable_move_down">Posunúť dole</string>
+    <string name="reorderable_move_down">Posunúť nadol</string>
     <string name="reorderable_active_items">Aktívne položky</string>
     <string name="reorderable_disabled_items">Ostatné položky</string>
     <string name="reorderable_disabled_hint">Zakázané položky sa objavia tu</string>
@@ -169,15 +171,15 @@
     <!-- Shown on large screens until a settings page is picked from the menu beside it. -->
     <string name="settings_pick_a_page">Vyberte nastavenie z ponuky</string>
     <string name="general_label">Všeobecné</string>
-    <string name="general_description">Farby, Balíčky Ikon, Bodky Oznámenia</string>
+    <string name="general_description">Farby, balíčky ikon, bodky upozornení</string>
     <string name="home_screen_label">Domovská obrazovka</string>
     <string name="home_screen_description">Feed, mriežka, ikony</string>
     <string name="home_screen_actions">Akcie domovskej obrazovky</string>
     <string name="dock_label">Dok</string>
     <string name="dock_description">Vyhľadávací panel, počet ikon</string>
     <string name="app_drawer_label">Ponuka aplikácií</string>
-    <string name="app_drawer_description">Skryté aplikácie, Počet stĺpcov, Ikony</string>
-    <string name="drawer_search_label">Vyhľadávanie aplikácii</string>
+    <string name="app_drawer_description">Skryté aplikácie, počet stĺpcov, ikony</string>
+    <string name="drawer_search_label">Vyhľadávanie aplikácií</string>
     <string name="drawer_search_description">Návrhy na webe, globálne vyhľadávanie</string>
     <string name="folders_label">Priečinky</string>
     <string name="folders_description">Počet riadkov a stĺpcov</string>
@@ -198,15 +200,17 @@
     <string name="internal_description">Interné môžu byť menej stabilné než ostatné experimentálne skupiny</string>
     <string name="font_picker_label">Prispôsobenie písma</string>
     <string name="font_picker_description">Niektoré texty ostávajú nezmenené</string>
-    <string name="smartspace_calendar_label">Prispôsobenie kalendára Prehľadu udalostí</string>
-    <string name="smartspace_calendar_description">Povoliť zobrazovanie dátumu v iných než gregoriánskych kalendárových systémoch</string>
+    <string name="smartspace_calendar_label">Prispôsobenie kalendára prehľadu udalostí</string>
+    <string name="smartspace_calendar_description">Povoliť zobrazenie dátumu v iných než gregoriánskych kalendárových systémoch</string>
     <string name="workspace_increase_max_grid_size_label">Zvýšenie limitu maximálnej veľkosti mriežky</string>
     <string name="workspace_increase_max_grid_size_description">Zvýšiť maximálnu povolenú veľkosť mriežky na domovskej obrazovke z 10 &#xd7; 10 na 20 &#xd7; 20</string>
+    <string name="always_use_default_home_page_label">Vždy používať predvolenú domovskú stránku</string>
+    <string name="always_use_default_home_page_description">Otvoriť predvolenú domovskú stránku pri spustení, pri potiahnutí prstom nahor na stránke domovskej obrazovky a pri návrate z iných aplikácií</string>
     <string name="always_reload_icons_label">Vždy znova načítať ikony</string>
     <string name="always_reload_icons_description">Vyhnite sa načítavaniu vyrovnávacej pamäte, aby sa ikony okamžite znova načítali pri zmene témy alebo farby zvýraznenia</string>
     <string name="always_reload_icons_warning">Toto spôsobí pravidelné obnovenie ikon, ktoré ovplyvňuje výkon. Vypnite, pokiaľ sa balíček ikon neaktualizuje pravidelne.</string>
-    <string name="show_deck_layout">Rozvrhnutie Decku</string>
-    <string name="show_deck_layout_description">Zobraziť možnosť rozloženia na skrytie zásuvky aplikácií a automatické pridávanie nových aplikácií na domovskú obrazovku</string>
+    <string name="show_deck_layout">Rozloženie plochy</string>
+    <string name="show_deck_layout_description">Zobraziť možnosť rozloženia, ktorá skryje ponuku aplikácií a automaticky pridá nové aplikácie na plochu</string>
     <string name="material_expressive_label">Material 3 Expressive</string>
     <string name="material_expressive_description">Povoliť zmeny Material 3 Expressive vo workspace</string>
     <string name="folder_shape_label">Tvar zložiek</string>
@@ -227,7 +231,7 @@
     <string name="overlay_fade_in">Zosvetlenie</string>
     <string name="overlay_suck_in">Vtiahnutie</string>
     <string name="overlay_label">Prekrytie</string>
-    <string name="overlay_none">Žiadne</string>
+    <string name="overlay_none">Žiadna</string>
     <!--
     App suggestions
     -->
@@ -267,7 +271,7 @@
     <string name="apply_icon_pack_title">Použiť balík ikon</string>
     <string name="icon_shape_label">Tvar ikon</string>
     <string name="icon_sizes">Veľkosť ikon</string>
-    <string name="show_labels">Ukázať štítky</string>
+    <string name="show_labels">Zobraziť štítky</string>
     <string name="label_size">Veľkosť štítkov</string>
     <string name="twoline_label">Použiť viacero riadkov</string>
     <!-- Icon-related settings -->
@@ -282,7 +286,7 @@
     <string name="remove_all_views_from_home_screen_desc">Domovská obrazovka bude vyčistená. Chcete pokračovať?</string>
     <!-- Icon picker -->
     <string name="icon_picker_default_category">Ikony</string>
-    <string name="icon_picker_reset_to_default">Obnoviť predvolenú</string>
+    <string name="icon_picker_reset_to_default">Obnoviť predvolené</string>
     <string name="icon_pack_external_picker">Otvoriť externý výber</string>
     <string name="pick_icon_from_label">Vybrať ikonu z</string>
     <string name="icon_picker_load_failed">Nepodarilo sa načítať viac ikon</string>
@@ -318,7 +322,7 @@
     <string name="icon_shape_stretched">Natiahnuté</string>
     <string name="icon_shape_vessel">Plavidlo</string>
     <!-- Custom icon shapes -->
-    <string name="custom_icon_shape">Vytvoriť vlastný tvar ikon</string>
+    <string name="custom_icon_shape">Vlastný tvar ikon</string>
     <string name="custom_icon_shape_create">Vytvoriť vlastný tvar ikon</string>
     <string name="custom_icon_shape_edit">Upraviť vlastný tvar ikon</string>
     <string name="custom_folder_shape">Vlastný tvar priečinka</string>
@@ -345,7 +349,7 @@
     <string name="enforce_themed_icons_title">Vynútiť tematické ikony</string>
     <string name="enforce_themed_icons_description">Dokonca aj pre nepodporované aplikácie (neodporúča sa)</string>
     <string name="themed_icon_title">Tematické ikony</string>
-    <string name="themed_icons_description">Prispôsobte ikony podporovaných aplikácií tak, aby ladili s témou a farebnou schémou vášho zariadenia. Tieto ikony sa aplikujú nad vaše existujúce balíky ikon.</string>
+    <string name="themed_icons_description">Prispôsobte ikony podporovaných aplikácií tak, aby ladili s témou a farebnou schémou vášho zariadenia. Tieto ikony prekryjú vaše existujúce balíky ikon.</string>
     <string name="themed_icons_off_label">Vypnuté</string>
     <string name="themed_icons_home_label">Domovská obrazovka</string>
     <string name="themed_icons_home_and_drawer_label">Domovská obrazovka a zoznam aplikácií</string>
@@ -358,14 +362,14 @@
     <string name="pref_fonts_add_fonts">Pridať písma</string>
     <string name="pref_fonts_add_fonts_summary">OTF a TTF sú podporované písma</string>
     <string name="pref_fonts_missing_font">Písmo nebolo nájdené</string>
-    <string name="font_label">Písmo (Experimentálne)</string>
+    <string name="font_label">Písmo (experimentálne)</string>
     <string name="fontWorkspace">Všeobecné</string>
     <string name="fontHeading">Nadpisy</string>
-    <string name="fontHeadingMedium">Nadpisy (Stredné)</string>
+    <string name="fontHeadingMedium">Nadpisy (stredné)</string>
     <string name="fontBody">Telo</string>
     <string name="fontBodyMedium">Telo (stredné)</string>
     <string name="font_variant_italic">Kurzíva</string>
-    <string name="font_weight_thin">Tenké</string>
+    <string name="font_weight_thin">Tenký</string>
     <string name="font_weight_extra_light">Veľmi tenké</string>
     <string name="font_weight_light">Tenké</string>
     <string name="font_weight_regular">Bežné</string>
@@ -384,7 +388,7 @@
     <string name="theme_light">Svetlý</string>
     <string name="theme_dark">Tmavý</string>
     <string name="theme_system_default">Systém</string>
-    <string name="theme_follow_wallpaper">Prispôsobiť pozadiu</string>
+    <string name="theme_follow_wallpaper">Prispôsobiť tapete</string>
     <!-- Color style -->
     <string name="color_style_label">Farebný štýl</string>
     <string name="color_style_spritz">Spritz</string>
@@ -462,10 +466,10 @@
     <string name="smartspace_requires_setup">Kliknite pre nastavenie</string>
     <string name="event_provider_missing_notification_dots">Ak chcete používať <xliff:g example="My Provider" id="providerName">%1$s</xliff:g>, zapnite bodky upozornení</string>
     <!-- Toggle button for enabling Smartspace -->
-    <string name="smartspace_widget_toggle_label">Ukázať na domovskej obrazovke</string>
+    <string name="smartspace_widget_toggle_label">Zobraziť na domovskej obrazovke</string>
     <string name="smartspace_widget_toggle_description">Funkciu „Prehľad udalostí“ možno pridať na domovskú obrazovku pomocou widgetu Lawnchair</string>
     <!-- List of available providers -->
-    <string name="smartspace_mode_label">Poskytovateľ Prehľadu udalostí</string>
+    <string name="smartspace_mode_label">Poskytovateľ prehľadu udalostí</string>
     <string name="smartspace_mode_google">Google</string>
     <string name="smartspace_mode_google_search">Vyhľadávanie Google</string>
     <!-- Miscellaneous Smartspace strings -->
@@ -488,7 +492,7 @@
     <string name="support_and_pr">Podpora a PR</string>
     <string name="community">Komunita</string>
     <string name="telegram">Telegram</string>
-    <string name="news">Správy</string>
+    <string name="news">Novinky</string>
     <string name="legal">Právne predpisy</string>
     <string name="acknowledgements">Poďakovania</string>
     <string name="privacy_policy">Zásady ochrany osobných údajov</string>
@@ -533,13 +537,13 @@
     Gesture settings
 
     -->
-    <string name="gesture_double_tap">Dvojité ťuknutie</string>
+    <string name="gesture_double_tap">Dvojité kliknutie</string>
     <string name="gesture_swipe_up">Potiahnutie nahor</string>
     <string name="gesture_swipe_down">Potiahnutie nadol</string>
     <string name="gesture_two_finger_swipe_down">Potiahnutie dvoma prstami nadol</string>
     <string name="gesture_two_finger_swipe_up">Potiahnutie dvoma prstami nahor</string>
-    <string name="gesture_home_tap">Tlačidlo Domov</string>
-    <string name="gesture_back_tap">Tlačidlo Späť</string>
+    <string name="gesture_home_tap">Tlačidlo domov</string>
+    <string name="gesture_back_tap">Tlačidlo späť</string>
     <string name="gesture_swipe_left">Potiahni doľava</string>
     <string name="gesture_swipe_right">Potiahni doprava</string>
     <string name="gesture_handler_no_op">Nič nerobiť</string>
@@ -560,10 +564,10 @@
     <string name="d2ts_recents_a11y_hint_title">Zapnúť službu prístupnosti</string>
     <string name="sleep_a11y_hint">prepnúť zariadenie do režimu spánku</string>
     <string name="notifications_fallback_a11y_hint">otvoriť panel upozornení</string>
-    <string name="quick_settings_a11y_hint">otvorte panel Rýchle nastavenia</string>
+    <string name="quick_settings_a11y_hint">otvoriť panel rýchlych nastavení</string>
     <string name="recents_screen_a11y_hint">otvoriť obrazovku s nedávnymi položkami</string>
     <string name="generic_a11y_hint">Pre %1$s zapnite službu prístupnosti Lawnchair. Kliknite na „Otvoriť nastavenia“, vyberte „Lawnchair“ a zapnite možnosť „Používať Lawnchair“.</string>
-    <string name="generic_a11y_disclaimer">Lawnchair využíva metódu `performGlobalAction` v rámci rozhrania pre sprístupnenie na vykonanie tejto akcie. Ide o citlivé oprávnenie, ktoré umožňuje monitorovať iné aplikácie. Aplikácia Lawnchair však na túto funkcionalitu nie je nakonfigurovaná a žiadne udalosti nezaznamenáva.</string>
+    <string name="generic_a11y_disclaimer">Lawnchair využíva metódu `performGlobalAction` v rámci rozhrania pre sprístupnenie na vykonanie tejto akcie. Ide o citlivé oprávnenie, ktoré umožňuje monitorovať iné aplikácie. Aplikácia Lawnchair však na túto funkcionalitu nie je nakonfigurovaná a nezaznamenáva žiadne udalosti.</string>
     <string name="sleep_mode_label">Režim spánku</string>
     <string name="sleep_mode_auto">Automatický</string>
     <string name="sleep_mode_root">Root</string>
@@ -596,7 +600,7 @@
     <string name="pan_to_move_sensitivity_label">Citlivosť náklonu</string>
     <string name="pan_to_move_sensor_unavailable">Pohyb do strán nie je k dispozícii, pretože sa nepodarilo zaregistrovať žiadny snímač pohybu.</string>
     <string name="auto_updater_label">Automaticky kontrolovať aktualizácie</string>
-    <string name="auto_updater_description">Pri otvorení obrazovky „O aplikácii“ kontroluje dostupné aktualizácie z kanála Nightly</string>
+    <string name="auto_updater_description">Pri otvorení ponuky „O aplikácii“ kontroluje dostupné aktualizácie z kanála Nightly</string>
     <string name="live_information_label">Aktuálne informácie</string>
     <string name="live_information_description">Zobrazí oznámenie a nastaví predvolené príznaky funkcií</string>
     <string name="wallpaper_blur">Rozmazať pozadie (experimentálne)</string>
@@ -651,8 +655,8 @@
     <string name="allow_widget_overlap">Povoliť prekrytie</string>
     <string name="force_widget_resize_label">Vynútiť zmenu veľkosti widgetu</string>
     <string name="force_widget_resize_description">Povoliť zmenu veľkosti widgetov, ktoré sú obmedzené na určitú veľkosť</string>
-    <string name="widget_unlimited_size_label">Vymazať veľkosť kontrastu</string>
-    <string name="widget_unlimited_size_description">Vymazať minimálne a maximálne obmedzenie veľkosť widgetu</string>
+    <string name="widget_unlimited_size_label">Odstrániť obmedzenia veľkosti</string>
+    <string name="widget_unlimited_size_description">Odstrániť obmedzenia minimálnej a maximálnej veľkosti widgetov</string>
     <!-- Dock settings -->
     <string name="show_hotseat_title">Zobraziť dok</string>
     <string name="enable_dock_to_access_qsb_settings">Nastavenia vyhľadávacieho poľa sú k dispozícii, keď je dok viditeľný. Klepnutím zobrazíte dok</string>
@@ -684,8 +688,8 @@
     <string name="paused_apps_drop_target_label">Pozastaviť aplikáciu</string>
     <string name="open_in_store_drop_target_label">Otvoriť v obchode</string>
     <string name="dock_icons">Ikony v doku</string>
-    <string name="dock_rows">Rady dokov</string>
-    <string name="dock_pages">Stránky dokov</string>
+    <string name="dock_rows">Rady doku</string>
+    <string name="dock_pages">Stránky doku</string>
     <string name="state_folded">%1$s (zložený)</string>
     <string name="state_unfolded">%1$s (rozvinutý)</string>
     <string name="folded_label">Zložený</string>
@@ -726,10 +730,10 @@
     <string name="hide_from_drawer">Skryť z ponuky aplikácií</string>
     <string name="hidden_apps_label_with_count">Skryté aplikácie (%1$d)</string>
     <plurals name="apps_count">
-        <item quantity="one">%1$d Aplikácia</item>
-        <item quantity="few">%1$d Aplikácii</item>
-        <item quantity="many">%1$d Aplikácie</item>
-        <item quantity="other">%1$d Aplikácie</item>
+        <item quantity="one">%1$d aplikácia</item>
+        <item quantity="few">%1$d aplikácií</item>
+        <item quantity="many">%1$d aplikácií</item>
+        <item quantity="other">%1$d aplikácie</item>
     </plurals>
     <!-- Folder settings -->
     <string name="folder_preview_bg_opacity_label">Nepriehľadnosť pozadia náhľadu ikon</string>
@@ -737,11 +741,15 @@
     <string name="folder_preview_bg_color_label">Farba pozadia ikon</string>
     <string name="max_folder_columns">Max. počet stĺpcov v priečinku</string>
     <string name="max_folder_rows">Max. počet stĺpcov v priečinku</string>
+    <string name="folder_animation_speed_label">Rýchlosť animácie priečinkov</string>
+    <string name="folder_animation_speed_slow">Pomalá</string>
+    <string name="folder_animation_speed_default">Predvolené</string>
+    <string name="folder_animation_speed_fast">Rýchla</string>
     <!-- Quickstep settings -->
     <string name="quickswitch_ignored_warning">Tieto nastavenia budú ignorované, pretože Lawnchair nie je nastavený ako poskytovateľ obrazovky nedávnych aplikácií</string>
     <string name="quickstep_incompatible">Nekompatibilná integrácia systému</string>
     <string name="quickstep_incompatible_description">Vaše zariadenie je nakonfigurované tak, že systémové gestá (známe ako Quickstep) poskytuje aplikácia %1$s, avšak táto verzia aplikácie %1$s nie je kompatibilná s vašou verziou systému Android. Ak chcete zariadenie naďalej používať, odinštalujte aktualizácie aplikácie %1$s alebo túto aplikáciu zakážte ako poskytovateľa systémových gest.</string>
-    <string name="translucent_background">Priesvitné pozadie</string>
+    <string name="custom_translucent_background_alpha_label">Vlastná nepriehľadnosť pozadia</string>
     <string name="translucent_background_alpha">Sýtosť pozadia</string>
     <string name="recents_actions_label">Rýchle akcie</string>
     <string name="action_share">Zdieľať</string>
@@ -774,20 +782,20 @@
     <string name="search_input_action_clear_results">Vymazať vyhľadávacie pole</string>
     <!-- Search settings -->
     <string name="pref_category_search">Vyhľadávanie</string>
-    <string name="show_app_search_bar">Ukázať vyhľadávacie okno</string>
-    <string name="pref_search_auto_show_keyboard">Automaticky ukázať klávesnicu</string>
+    <string name="show_app_search_bar">Zobraziť vyhľadávacie okno</string>
+    <string name="pref_search_auto_show_keyboard">Automaticky zobraziť klávesnicu</string>
     <string name="fuzzy_search_title">Približné vyhľadávanie</string>
     <string name="fuzzy_search_desc">Približná zhoda pri vyhľadávaní aplikácií</string>
     <string name="show_suggested_apps_at_drawer_top">Zobraziť odporúčané aplikácie v hornej časti zásuvky</string>
     <string name="perform_wide_search_title">Vyhľadávanie zariadení</string>
     <string name="perform_wide_search_description">Vyhľadávanie kontaktov, súborov a nastavení</string>
     <string name="show_hidden_apps_in_search_results">Zobraziť skryté aplikácie vo vyhľadávaní</string>
-    <string name="hidden_apps_show_name_typed">Ak je zadané celé meno</string>
+    <string name="hidden_apps_show_name_typed">Ak je zadaný celý názov aplikácie</string>
     <string name="allapps_web_suggestion_provider_label">Poskytovateľ webových návrhov</string>
     <string name="allapps_use_web_suggestion_icon_label">Zobraziť ikonu poskytovateľa webových návrhov vo vyhľadávacom paneli</string>
     <string name="allapps_match_qsb_style_label">Akcie vyhľadávacieho panela v doku</string>
-    <string name="allapps_match_qsb_style_description">Klepnutím na vyhľadávací riadok v doku otvorí vyhľadávacie zobrazenie v ponuke aplikácií</string>
-    <string name="app_search_algorithm">Spôsob vyhľadávania aplikácii</string>
+    <string name="allapps_match_qsb_style_description">Kliknutím na vyhľadávací riadok v doku otvorí vyhľadávacie zobrazenie v ponuke aplikácií</string>
+    <string name="app_search_algorithm">Vyhľadávací algoritmus</string>
     <string name="search_algorithm_app_search">Vyhľadávanie aplikácií</string>
     <string name="search_algorithm_global_search_on_device">Globálne vyhľadávanie (v zariadení)</string>
     <string name="search_algorithm_global_search_via_asi">Globálne vyhľadávanie (prostredníctvom ASI)</string>
@@ -797,12 +805,12 @@
     <string name="custom_search_input_hint">&#37;s bude nahradené vyhľadávacím dopytom</string>
     <string name="custom_search_suggestions_hint">&#37;s bude nahradené vyhľadávacím dopytom. Výsledky musia byť vo formáte JSON OpenSearch.</string>
     <!-- Labels of each search result types -->
-    <string name="show_search_result_types">Ukázať vo výsledkoch vyhľadávania</string>
+    <string name="show_search_result_types">Zobraziť vo výsledkoch vyhľadávania</string>
     <string name="search_pref_result_apps_and_shortcuts_title">Aplikácie a skratky</string>
     <string name="search_pref_result_shortcuts_title">Skratky aplikácií</string>
     <string name="search_pref_result_people_title">Ľudia</string>
     <string name="search_pref_result_tips_title">Tipy Pixel</string>
-    <string name="search_pref_result_settings_title">Nastavenia Androidu</string>
+    <string name="search_pref_result_settings_title">Nastavenia zariadenia</string>
     <string name="search_pref_result_files_title">Súbory</string>
     <string name="search_pref_result_visual_media_title">Fotografie a videá</string>
     <string name="search_pref_result_audio_media_title">Zvukové súbory</string>
