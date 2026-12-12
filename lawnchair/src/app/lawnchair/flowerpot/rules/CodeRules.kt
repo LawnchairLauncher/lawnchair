@@ -22,10 +22,10 @@ import app.lawnchair.util.hasFlag
 import com.android.launcher3.Utilities
 
 sealed class CodeRules(vararg val args: String) {
-    abstract fun matches(info: ApplicationInfo): Boolean
+    abstract fun matches(flags: Int, category: Int): Boolean
 
     class IsGame(vararg args: String) : CodeRules(*args) {
-        override fun matches(info: ApplicationInfo) = info.flags hasFlag ApplicationInfo.FLAG_IS_GAME
+        override fun matches(flags: Int, category: Int) = flags hasFlag ApplicationInfo.FLAG_IS_GAME
     }
 
     class Category(vararg args: String) : CodeRules(*args) {
@@ -49,7 +49,7 @@ sealed class CodeRules(vararg val args: String) {
             }
         }
 
-        override fun matches(info: ApplicationInfo) = Utilities.ATLEAST_O && info.category == category
+        override fun matches(flags: Int, category: Int) = Utilities.ATLEAST_O && category == this.category
     }
 
     companion object {
