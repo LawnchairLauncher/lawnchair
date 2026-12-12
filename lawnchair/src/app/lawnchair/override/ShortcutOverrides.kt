@@ -8,6 +8,7 @@ import android.view.View
 import app.lawnchair.folder.FolderIconOverride
 import app.lawnchair.icons.iconpack.IconPackProvider
 import app.lawnchair.preferences2.PreferenceManager2
+import com.android.launcher3.BaseActivity
 import com.android.launcher3.BubbleTextView
 import com.android.launcher3.LauncherAppState
 import com.android.launcher3.LauncherSettings.Favorites
@@ -20,8 +21,12 @@ import com.android.launcher3.model.data.WorkspaceItemInfo
 import com.android.launcher3.pm.UserCache
 import com.android.launcher3.util.Executors.MAIN_EXECUTOR
 import com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR
+import com.android.launcher3.views.ActivityContext
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
+
+// A shortcut's view and the item it showed when it asked for an icon.
+private typealias Binding = Pair<WeakReference<View>, WorkspaceItemInfo>
 
 /**
  * LC: own name and icon for pinned shortcuts on the home screen (e.g. a chat or a contact),
@@ -61,7 +66,10 @@ object ShortcutOverrides {
     private val retries = HashMap<IconKey, Int>()
 
     // Shortcuts waiting for an icon that is being loaded; all are bound again when it is ready.
-    private val waiting = HashMap<IconKey, MutableList<Pair<WeakReference<View>, WorkspaceItemInfo>>>()
+    private val waiting = HashMap<IconKey, MutableList<Binding>>()
+
+    // Shortcuts shown while a failed load waits to be retried; all are bound again by the retry.
+    private val retryWaiting = HashMap<IconKey, MutableList<Binding>>()
 
     /** Pinned shortcuts on the home screen, in the dock or in a folder. */
     @JvmStatic
@@ -136,24 +144,36 @@ object ShortcutOverrides {
         if (info.container < 0) return
         var parent = view.parent
         while (parent != null && parent !is Folder) parent = parent.parent
-        (parent as? Folder)?.folderIcon?.updatePreviewItems { it === info }
+        // A closed folder may have taken the view out of its pages; it is found by its id then.
+        val folderIcon = (parent as? Folder)?.folderIcon
+            ?: ActivityContext.lookupContextNoThrow<BaseActivity>(view.context)?.findFolderIcon(info.container)
+        folderIcon?.updatePreviewItems { it === info }
     }
 
     /** The loaded icon, or null while it is loading or after a recent failed load. */
     private fun iconFor(view: View, info: WorkspaceItemInfo, key: IconKey): BitmapInfo? {
         icons[key]?.let { return it }
-        failedAt[key]?.let { if (SystemClock.uptimeMillis() - it < RETRY_MS) return null }
+        failedAt[key]?.let {
+            if (SystemClock.uptimeMillis() - it < RETRY_MS) {
+                retryWaiting[key]?.addBinding(view, info)
+                return null
+            }
+        }
         load(view, info, key)
         return null
     }
 
+    private fun MutableList<Binding>.addBinding(view: View, info: WorkspaceItemInfo) {
+        removeAll { (viewRef, _) -> viewRef.get().let { it == null || it === view } }
+        add(WeakReference(view) to info)
+    }
+
     private fun load(view: View, info: WorkspaceItemInfo, key: IconKey) {
-        val binding = WeakReference(view) to info
         waiting[key]?.let {
-            it += binding
+            it.addBinding(view, info)
             return
         }
-        waiting[key] = mutableListOf(binding)
+        waiting[key] = mutableListOf<Binding>().apply { addBinding(view, info) }
         val context = view.context.applicationContext
         UI_HELPER_EXECUTOR.execute {
             val bitmap = try {
@@ -163,7 +183,7 @@ object ShortcutOverrides {
                 null
             }
             MAIN_EXECUTOR.execute {
-                val bindings = waiting.remove(key).orEmpty()
+                val bindings = waiting.remove(key).orEmpty() + retryWaiting.remove(key).orEmpty()
                 if (bitmap != null) {
                     icons[key] = bitmap
                     failedAt.remove(key)
@@ -174,7 +194,13 @@ object ShortcutOverrides {
                     val retry = (retries[key] ?: 0) + 1
                     if (retry <= MAX_RETRIES) {
                         retries[key] = retry
-                        MAIN_EXECUTOR.handler.postDelayed({ rebind(bindings) }, RETRY_MS)
+                        // Shortcuts shown in the meantime are added to this list.
+                        val retryBindings = bindings.toMutableList()
+                        retryWaiting[key] = retryBindings
+                        MAIN_EXECUTOR.handler.postDelayed({
+                            if (retryWaiting[key] === retryBindings) retryWaiting.remove(key)
+                            rebind(retryBindings)
+                        }, RETRY_MS)
                     }
                 }
                 rebind(bindings)
@@ -182,7 +208,7 @@ object ShortcutOverrides {
         }
     }
 
-    private fun rebind(bindings: List<Pair<WeakReference<View>, WorkspaceItemInfo>>) {
+    private fun rebind(bindings: List<Binding>) {
         bindings.forEach { (viewRef, item) ->
             val target = viewRef.get()
             if (target is BubbleTextView && target.tag === item) target.applyFromWorkspaceItem(item)
