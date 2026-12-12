@@ -1,5 +1,6 @@
 package app.lawnchair.folder
 
+import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
@@ -10,6 +11,7 @@ import android.view.View
 import app.lawnchair.icons.iconpack.IconPackProvider
 import app.lawnchair.preferences2.PreferenceManager2
 import com.android.launcher3.LauncherAppState
+import com.android.launcher3.folder.FolderIcon
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.util.Executors.MAIN_EXECUTOR
 import com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR
@@ -47,6 +49,14 @@ object FolderCustomIcon {
         return true
     }
 
+    /** Whether the folder's custom icon is loaded, so [draw] draws it. */
+    @JvmStatic
+    fun isLoaded(context: Context, itemId: Int): Boolean {
+        if (itemId == ItemInfo.NO_ID) return false
+        val icon = PreferenceManager2.getInstance(context).getFolderIconCached(itemId) ?: return false
+        return cache.containsKey(icon)
+    }
+
     private fun get(view: View, itemId: Int): Drawable? {
         if (itemId == ItemInfo.NO_ID) return null
         val context = view.context
@@ -77,7 +87,8 @@ object FolderCustomIcon {
                 } else {
                     failedAt[icon] = SystemClock.uptimeMillis()
                 }
-                waiting.remove(icon)?.forEach { it.invalidate() }
+                // A folder's dot depends on whether its custom icon is shown (see FolderIcon).
+                waiting.remove(icon)?.forEach { if (it is FolderIcon) it.updateDotInfo() else it.invalidate() }
             }
         }
         return null

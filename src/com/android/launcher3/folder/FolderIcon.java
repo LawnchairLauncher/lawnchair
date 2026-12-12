@@ -102,7 +102,6 @@ import java.util.function.Predicate;
 import app.lawnchair.folder.FolderCustomIcon;
 
 import app.lawnchair.folder.FolderCoverMode;
-import app.lawnchair.preferences2.PreferenceManager2;
 import app.lawnchair.folder.FolderLongPress;
 
 /**
@@ -586,17 +585,18 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     }
 
     /**
-     * LC: whether the cover app's icon is shown. A custom icon wins over cover mode, and then the
-     * folder has the dot of all its items, like a normal folder.
+     * LC: whether the cover app's icon is shown. A custom icon wins over cover mode once it is
+     * loaded, and then the folder has the dot of all its items, like a normal folder. Until then
+     * (or if it cannot be loaded) the cover app is shown with its own dot.
      */
     private boolean showsCoverIcon() {
-        return mCoverDrawable != null && mCoverItem != null && !hasCustomIcon();
+        return mCoverDrawable != null && mCoverItem != null && !customIconLoaded();
     }
 
-    /** LC: whether a custom icon was picked for this folder (it may still be loading). */
-    private boolean hasCustomIcon() {
-        return mInfo != null && mInfo.id != ItemInfo.NO_ID && !isInAppDrawer()
-                && PreferenceManager2.getInstance(getContext()).getFolderIconCached(mInfo.id) != null;
+    /** LC: whether this folder's custom icon is loaded, so it is drawn in place of the preview. */
+    private boolean customIconLoaded() {
+        return mInfo != null && !isInAppDrawer()
+                && FolderCustomIcon.isLoaded(getContext(), mInfo.id);
     }
 
     /**
