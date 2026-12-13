@@ -49,8 +49,10 @@ class FeedBridge(private val context: Context) {
     fun resolveBridge(customPackage: String = prefs.feedProvider.get()): BridgeInfo? {
         val customBridge = customBridgeOrNull(customPackage)
         val feedProvider = customPackage.toBoolean()
+        val revancedGsa = customBridgeOrNull(REVANCED_GSA_PACKAGE)
         return when {
             customBridge != null -> customBridge
+            revancedGsa != null -> revancedGsa
             !shouldUseFeed && !feedProvider -> null
             else -> bridgePackages.firstOrNull { it.isAvailable() }
         }
@@ -65,7 +67,9 @@ class FeedBridge(private val context: Context) {
         }
     }
 
-    private fun customBridgeAvailable() = customBridgeOrNull()?.isAvailable() == true
+    private fun customBridgeAvailable() =
+        customBridgeOrNull()?.isAvailable() == true ||
+            customBridgeOrNull(REVANCED_GSA_PACKAGE)?.isAvailable() == true
 
     fun isInstalled(): Boolean {
         return customBridgeAvailable() || !shouldUseFeed || bridgePackages.any { it.isAvailable() }
@@ -154,10 +158,12 @@ class FeedBridge(private val context: Context) {
     ) {
         private const val TAG = "FeedBridge"
         private const val OVERLAY_ACTION = "com.android.launcher3.WINDOW_OVERLAY"
+        const val REVANCED_GSA_PACKAGE = "app.revanced.android.googlequicksearchbox"
 
         private val whitelist = mutableMapOf<String, Long?>()
 
         fun initializeWhitelist(context: Context) {
+            whitelist[REVANCED_GSA_PACKAGE] = getSignatureHash(context, REVANCED_GSA_PACKAGE)
             whitelist["com.saulhdev.neofeed"] = getSignatureHash(context, "com.saulhdev.neofeed")
             whitelist["com.nyancatlabs.whisper"] = getSignatureHash(context, "com.nyancatlabs.whisper")
             whitelist["ua.itaysonlab.homefeeder"] = 0x887456ed
