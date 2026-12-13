@@ -124,6 +124,9 @@
     <string name="app_drawer_folder_settings">Tətbiq siyirməsi qovluğu</string>
     <string name="add_folder">Qovluq yarat</string>
     <string name="edit_folder">Qovluğu redaktə et</string>
+    <string name="enable_cover_mode">Enable cover mode</string>
+    <string name="disable_cover_mode">Disable cover mode</string>
+    <string name="launch_cover_app">Open cover app</string>
     <string name="add_label">Əlavə et</string>
     <string name="edit_label">Redaktə et</string>
     <string name="apply_label">Tətbiq et</string>

@@ -130,6 +130,9 @@
     <string name="app_drawer_folder_settings">App drawer folder</string>
     <string name="add_folder">Creează director</string>
     <string name="edit_folder">Editează director</string>
+    <string name="enable_cover_mode">Enable cover mode</string>
+    <string name="disable_cover_mode">Disable cover mode</string>
+    <string name="launch_cover_app">Open cover app</string>
     <string name="add_label">Adaugă etichetă</string>
     <string name="edit_label">Editează etichetă</string>
     <string name="apply_label">Aplică</string>

@@ -124,6 +124,9 @@
     <string name="app_drawer_folder_settings">Kansio sovellusvalikossa</string>
     <string name="add_folder">Luo kansio</string>
     <string name="edit_folder">Muokkaa kansiota</string>
+    <string name="enable_cover_mode">Enable cover mode</string>
+    <string name="disable_cover_mode">Disable cover mode</string>
+    <string name="launch_cover_app">Open cover app</string>
     <string name="add_label">Lisää</string>
     <string name="edit_label">Muokkaa</string>
     <string name="apply_label">Käytä</string>

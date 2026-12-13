@@ -118,6 +118,9 @@
     <string name="app_drawer_folder_settings">應用程式抽屜資料夾</string>
     <string name="add_folder">建立資料夾</string>
     <string name="edit_folder">編輯資料夾</string>
+    <string name="enable_cover_mode">Enable cover mode</string>
+    <string name="disable_cover_mode">Disable cover mode</string>
+    <string name="launch_cover_app">Open cover app</string>
     <string name="add_label">新增</string>
     <string name="edit_label">編輯</string>
     <string name="apply_label">套用</string>

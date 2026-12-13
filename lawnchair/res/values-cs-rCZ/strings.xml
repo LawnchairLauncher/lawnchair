@@ -136,6 +136,9 @@
     <string name="app_drawer_folder_settings">Složka v šuplíku aplikací</string>
     <string name="add_folder">Vytvořit složku</string>
     <string name="edit_folder">Editovat složku</string>
+    <string name="enable_cover_mode">Enable cover mode</string>
+    <string name="disable_cover_mode">Disable cover mode</string>
+    <string name="launch_cover_app">Open cover app</string>
     <string name="add_label">Přidat</string>
     <string name="edit_label">Editovat</string>
     <string name="apply_label">Použít</string>

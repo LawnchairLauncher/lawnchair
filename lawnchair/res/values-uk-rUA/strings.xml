@@ -136,6 +136,9 @@
     <string name="app_drawer_folder_settings">Застосунок панелі додатків</string>
     <string name="add_folder">Create folder</string>
     <string name="edit_folder">Редагувати теку</string>
+    <string name="enable_cover_mode">Enable cover mode</string>
+    <string name="disable_cover_mode">Disable cover mode</string>
+    <string name="launch_cover_app">Open cover app</string>
     <string name="add_label">Додати</string>
     <string name="edit_label">Редагувати</string>
     <string name="apply_label">Застосувати</string>

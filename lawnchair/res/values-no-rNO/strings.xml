@@ -124,6 +124,9 @@
     <string name="app_drawer_folder_settings">App drawer folder</string>
     <string name="add_folder">Opprett mappe</string>
     <string name="edit_folder">Rediger mappe</string>
+    <string name="enable_cover_mode">Enable cover mode</string>
+    <string name="disable_cover_mode">Disable cover mode</string>
+    <string name="launch_cover_app">Open cover app</string>
     <string name="add_label">Legg til</string>
     <string name="edit_label">Rediger</string>
     <string name="apply_label">Bruk</string>
