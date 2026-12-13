@@ -33,6 +33,7 @@ import com.android.launcher3.BuildConfig
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
 import com.kieronquinn.app.smartspacer.sdk.SmartspacerConstants
+import java.util.Collections
 
 class FeedBridge(private val context: Context) {
 
@@ -49,10 +50,8 @@ class FeedBridge(private val context: Context) {
     fun resolveBridge(customPackage: String = prefs.feedProvider.get()): BridgeInfo? {
         val customBridge = customBridgeOrNull(customPackage)
         val feedProvider = customPackage.toBoolean()
-        val revancedGsa = customBridgeOrNull(REVANCED_GSA_PACKAGE)
         return when {
             customBridge != null -> customBridge
-            revancedGsa != null -> revancedGsa
             !shouldUseFeed && !feedProvider -> null
             else -> bridgePackages.firstOrNull { it.isAvailable() }
         }
@@ -67,9 +66,7 @@ class FeedBridge(private val context: Context) {
         }
     }
 
-    private fun customBridgeAvailable() =
-        customBridgeOrNull()?.isAvailable() == true ||
-            customBridgeOrNull(REVANCED_GSA_PACKAGE)?.isAvailable() == true
+    private fun customBridgeAvailable() = customBridgeOrNull()?.isAvailable() == true
 
     fun isInstalled(): Boolean {
         return customBridgeAvailable() || !shouldUseFeed || bridgePackages.any { it.isAvailable() }
@@ -130,7 +127,19 @@ class FeedBridge(private val context: Context) {
     }
 
     private inner class CustomBridgeInfo(packageName: String) : BridgeInfo(packageName, 0) {
-        override val signatureHash = whitelist[packageName]?.toInt() ?: -1
+        override val signatureHash: Int
+            get() {
+                val cached = whitelist[packageName]
+                if (cached != null) return cached.toInt()
+                if (packageName in dynamicWhitelistPackages) {
+                    val refreshed = getSignatureHash(context, packageName)
+                    if (refreshed != null) {
+                        whitelist[packageName] = refreshed
+                        return refreshed.toInt()
+                    }
+                }
+                return -1
+            }
         val ignoreWhitelist = prefs.ignoreFeedWhitelist.get()
         override fun isSigned(): Boolean {
             if (signatureHash == -1 && Utilities.ATLEAST_P) {
@@ -160,18 +169,31 @@ class FeedBridge(private val context: Context) {
         private const val OVERLAY_ACTION = "com.android.launcher3.WINDOW_OVERLAY"
         const val REVANCED_GSA_PACKAGE = "app.revanced.android.googlequicksearchbox"
 
-        private val whitelist = mutableMapOf<String, Long?>()
+        private val dynamicWhitelistPackages = setOf(
+            REVANCED_GSA_PACKAGE,
+            "com.saulhdev.neofeed",
+            "com.nyancatlabs.whisper",
+        )
+
+        private val whitelist = Collections.synchronizedMap(mutableMapOf<String, Long?>())
 
         fun initializeWhitelist(context: Context) {
-            whitelist[REVANCED_GSA_PACKAGE] = getSignatureHash(context, REVANCED_GSA_PACKAGE)
-            whitelist["com.saulhdev.neofeed"] = getSignatureHash(context, "com.saulhdev.neofeed")
-            whitelist["com.nyancatlabs.whisper"] = getSignatureHash(context, "com.nyancatlabs.whisper")
+            dynamicWhitelistPackages.forEach { pkg ->
+                whitelist[pkg] = getSignatureHash(context, pkg)
+            }
             whitelist["ua.itaysonlab.homefeeder"] = 0x887456ed
             whitelist["launcher.libre.dev"] = 0x2e9dbab5
             whitelist[SmartspacerConstants.SMARTSPACER_PACKAGE_NAME] = 0x15c6e36f
             whitelist["amirz.aidlbridge"] = 0xb662cc2f
             whitelist["com.google.android.googlequicksearchbox"] = 0xe3ca78d8
             whitelist["com.google.android.apps.nexuslauncher"] = 0xb662cc2f
+        }
+
+        @JvmStatic
+        fun refreshSignature(context: Context, packageName: String?) {
+            if (packageName != null && packageName in dynamicWhitelistPackages) {
+                whitelist[packageName] = getSignatureHash(context, packageName)
+            }
         }
 
         fun getAvailableProviders(context: Context) = context.packageManager

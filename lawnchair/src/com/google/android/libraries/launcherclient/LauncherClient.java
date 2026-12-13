@@ -39,6 +39,10 @@ public class LauncherClient {
     public final BroadcastReceiver googleInstallListener = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
+            if (intent != null && intent.getData() != null) {
+                FeedBridge.refreshSignature(context, intent.getData().getSchemeSpecificPart());
+            }
+            loadApiVersion(context);
             reconnect();
         }
     };
@@ -130,8 +134,10 @@ public class LauncherClient {
         mOverlay = mLauncherService.mOverlay;
 
         IntentFilter intentFilter = new IntentFilter(Intent.ACTION_PACKAGE_ADDED);
+        intentFilter.addAction(Intent.ACTION_PACKAGE_REPLACED);
         intentFilter.addDataScheme("package");
         intentFilter.addDataSchemeSpecificPart("com.google.android.googlequicksearchbox", 0);
+        intentFilter.addDataSchemeSpecificPart(FeedBridge.REVANCED_GSA_PACKAGE, 0);
         mActivity.registerReceiver(googleInstallListener, intentFilter);
 
         if (apiVersion <= 0) {
