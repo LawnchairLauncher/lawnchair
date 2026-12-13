@@ -124,6 +124,9 @@
     <string name="app_drawer_folder_settings">Pasta do menu de aplicações</string>
     <string name="add_folder">Criar Pasta</string>
     <string name="edit_folder">Editar pasta</string>
+    <string name="enable_cover_mode">Enable cover mode</string>
+    <string name="disable_cover_mode">Disable cover mode</string>
+    <string name="launch_cover_app">Open cover app</string>
     <string name="add_label">Adicionar</string>
     <string name="edit_label">Editar</string>
     <string name="apply_label">Aplicar</string>
@@ -555,7 +558,7 @@
     <string name="quick_settings_a11y_hint">abrir o painel de definições rápidas</string>
     <string name="recents_screen_a11y_hint">abrir os itens recentes</string>
     <string name="generic_a11y_hint">Para usar o %1$s, ative o serviço de Acessibilidade do Lawnchair. Toque em \"Abrir Definições,\" depois selecione \"Lawnchair\" e ative \"Utilizar Lawnchair.\"</string>
-    <string name="generic_a11y_disclaimer">Lawnchair usa o método `performGlobalAction` da Accessibilidade para executar esta ação. Esta é uma permissão sensível que permite monitorar outros aplicativos. No entanto, o Lawnchair não está configurado para essa funcionalidade e não recebe eventos.</string>
+    <string name="generic_a11y_disclaimer">Lawnchair usa o método `performGlobalAction` da Accessibilidade para executar esta ação. Esta é uma permissão sensível que permite monitorizar outras aplicações. No entanto, o Lawnchair não está configurado para essa funcionalidade e não recebe eventos.</string>
     <string name="sleep_mode_label">Suspender</string>
     <string name="sleep_mode_auto">Automático</string>
     <string name="sleep_mode_root">Raíz</string>

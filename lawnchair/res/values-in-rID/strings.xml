@@ -118,6 +118,9 @@
     <string name="app_drawer_folder_settings">Folder laci aplikasi</string>
     <string name="add_folder">Buat folder</string>
     <string name="edit_folder">Ubah folder</string>
+    <string name="enable_cover_mode">Enable cover mode</string>
+    <string name="disable_cover_mode">Disable cover mode</string>
+    <string name="launch_cover_app">Open cover app</string>
     <string name="add_label">Tambah</string>
     <string name="edit_label">Ubah</string>
     <string name="apply_label">Terapkan</string>
