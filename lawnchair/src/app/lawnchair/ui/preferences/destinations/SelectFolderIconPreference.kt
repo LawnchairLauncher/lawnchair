@@ -3,16 +3,16 @@ package app.lawnchair.ui.preferences.destinations
 import android.app.Activity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.lawnchair.folder.FolderCustomIcon
 import app.lawnchair.folder.FolderIconOverride
 import app.lawnchair.icons.picker.IconPickerItem
-import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.ui.preferences.LocalNavController
 import app.lawnchair.ui.preferences.LocalPreferenceInteractor
 import app.lawnchair.ui.preferences.components.AppItem
@@ -24,7 +24,6 @@ import app.lawnchair.ui.util.OnResult
 import com.android.launcher3.R
 import com.android.launcher3.util.MSDLPlayerWrapper
 import com.google.android.msdl.data.model.MSDLToken
-import kotlinx.coroutines.launch
 
 /**
  * LC: picks an icon pack icon for a home screen folder (shown instead of its preview) or a
@@ -41,8 +40,6 @@ fun SelectFolderIconPreference(
     val msdlPlayer = MSDLPlayerWrapper.INSTANCE.get(context)
     val iconPacks by LocalPreferenceInteractor.current.iconPacks.collectAsStateWithLifecycle()
     val navController = LocalNavController.current
-    val scope = rememberCoroutineScope()
-    val prefs = PreferenceManager2.getInstance(context)
 
     fun finish() {
         (context as Activity).let {
@@ -52,13 +49,13 @@ fun SelectFolderIconPreference(
     }
 
     OnResult<IconPickerItem> { item ->
-        scope.launch {
-            prefs.setFolderIcon(itemId, FolderIconOverride.from(item))
-            finish()
-        }
+        FolderCustomIcon.setIcon(context, itemId, FolderIconOverride.from(item))
+        finish()
     }
 
-    val current by remember(itemId) { prefs.getFolderIcon(itemId) }.collectAsStateWithLifecycle(initialValue = null)
+    val current by produceState<FolderIconOverride?>(initialValue = null, itemId) {
+        FolderCustomIcon.loadIcon(context, itemId) { value = it }
+    }
     val hasIcon = current != null
 
     PreferenceLayoutLazyColumn(
@@ -70,10 +67,8 @@ fun SelectFolderIconPreference(
                 ClickablePreference(
                     label = stringResource(id = R.string.icon_picker_reset_to_default),
                     onClick = {
-                        scope.launch {
-                            prefs.setFolderIcon(itemId, null)
-                            finish()
-                        }
+                        FolderCustomIcon.setIcon(context, itemId, null)
+                        finish()
                     },
                 )
             }
