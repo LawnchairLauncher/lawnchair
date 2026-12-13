@@ -93,6 +93,14 @@ public class FolderInfo extends CollectionInfo {
     public FolderNameInfos suggestedFolderNames;
 
     /**
+     * LC: the custom icon picked for this folder as JSON (see app.lawnchair.folder.FolderIconOverride),
+     * or null. Folders don't use the appWidgetProvider column, so it is stored there: it then moves
+     * with the folder's row on grid changes, goes away with the folder and is part of backups.
+     */
+    @Nullable
+    public String customIcon;
+
+    /**
      * The apps and shortcuts
      */
     private final ArrayList<ItemInfo> contents = new ArrayList<>();
@@ -141,6 +149,7 @@ public class FolderInfo extends CollectionInfo {
     public void onAddToDatabase(@NonNull ContentWriter writer) {
         super.onAddToDatabase(writer);
         writer.put(LauncherSettings.Favorites.OPTIONS, options);
+        writer.put(LauncherSettings.Favorites.APPWIDGET_PROVIDER, customIcon);
     }
 
     public boolean hasOption(int optionFlag) {
@@ -237,6 +246,7 @@ public class FolderInfo extends CollectionInfo {
         super.copyFrom(info);
         if (info instanceof FolderInfo fi) {
             contents.addAll(fi.getContents());
+            customIcon = fi.customIcon;
         }
     }
 
