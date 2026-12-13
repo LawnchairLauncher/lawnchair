@@ -1,5 +1,6 @@
 package app.lawnchair.override
 
+import android.content.ContentValues
 import android.content.Context
 import android.content.ContextWrapper
 import android.os.SystemClock
@@ -8,7 +9,6 @@ import android.util.Log
 import android.view.View
 import app.lawnchair.folder.FolderIconOverride
 import app.lawnchair.icons.iconpack.IconPackProvider
-import app.lawnchair.preferences2.PreferenceManager2
 import com.android.launcher3.BubbleTextView
 import com.android.launcher3.LauncherAppState
 import com.android.launcher3.LauncherSettings.Favorites
@@ -16,9 +16,13 @@ import com.android.launcher3.folder.Folder
 import com.android.launcher3.icons.BaseIconFactory
 import com.android.launcher3.icons.BitmapInfo
 import com.android.launcher3.icons.LauncherIcons
+import com.android.launcher3.model.BgDataModel
+import com.android.launcher3.model.ModelTaskController
+import com.android.launcher3.model.data.FolderInfo
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.model.data.WorkspaceItemInfo
 import com.android.launcher3.pm.UserCache
+import com.android.launcher3.provider.LauncherDbUtils.itemIdMatch
 import com.android.launcher3.util.Executors.MAIN_EXECUTOR
 import com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR
 import com.android.launcher3.views.ActivityContext
@@ -30,8 +34,9 @@ private typealias Binding = Pair<WeakReference<View>, WorkspaceItemInfo>
 
 /**
  * LC: own name and icon for pinned shortcuts on the home screen (e.g. a chat or a contact),
- * like apps have. Both are stored per item and applied whenever the shortcut is shown, so an
- * update of the shortcut by its app does not undo them.
+ * like apps have. Both are stored in the shortcut's database row
+ * ([WorkspaceItemInfo.customization]) and applied whenever the shortcut is shown, so an update of
+ * the shortcut by its app does not undo them.
  */
 object ShortcutOverrides {
 
@@ -70,6 +75,49 @@ object ShortcutOverrides {
 
     // Shortcuts shown while a failed load waits to be retried; all are bound again by the retry.
     private val retryWaiting = HashMap<IconKey, MutableList<Binding>>()
+
+    // Decoded WorkspaceItemInfo.customization values, so binding doesn't parse JSON every time.
+    private val decoded = HashMap<String, ShortcutCustomization?>()
+
+    /** The user's own name and icon of [info], or null. Called on the main thread. */
+    private fun customizationOf(info: WorkspaceItemInfo): ShortcutCustomization? {
+        val json = info.customization ?: return null
+        return decoded.getOrPut(json) { ShortcutCustomization.decode(json) }
+    }
+
+    /** The user's own name of [info], or null. */
+    fun customTitle(info: WorkspaceItemInfo): String? = customizationOf(info)?.title
+
+    /** Sets the user's own name of the shortcut [itemId], or with null removes it. */
+    fun setTitle(context: Context, itemId: Int, title: String?) {
+        LauncherAppState.getInstance(context).model.enqueueModelUpdateTask { taskController, dataModel, _ ->
+            val info = dataModel.itemsIdMap[itemId] as? WorkspaceItemInfo ?: return@enqueueModelUpdateTask
+            update(taskController, dataModel, info) { it.copy(title = title?.takeIf(String::isNotEmpty)) }
+        }
+    }
+
+    /**
+     * Changes the customization of the shortcut [info] on the model thread, writes it to the
+     * shortcut's row and binds the shortcut again.
+     */
+    fun update(
+        taskController: ModelTaskController,
+        dataModel: BgDataModel,
+        info: WorkspaceItemInfo,
+        change: (ShortcutCustomization) -> ShortcutCustomization,
+    ) {
+        if (!isCustomizable(info)) return
+        val current = ShortcutCustomization.decode(info.customization) ?: ShortcutCustomization()
+        val json = change(current).encode()
+        if (json == info.customization) return
+        info.customization = json
+        // Only this column: the item's title and icon hold the applied values, not the app's.
+        val values = ContentValues().apply { put(Favorites.APPWIDGET_PROVIDER, json) }
+        taskController.model.modelDbController.update(values, itemIdMatch(info.id), null)
+        // A closed folder binds its items again when it is opened next.
+        val folder = dataModel.itemsIdMap[info.container] as? FolderInfo
+        taskController.bindUpdatedWorkspaceItems(listOfNotNull(info, folder))
+    }
 
     /** Pinned shortcuts on the home screen, in the dock or in a folder. */
     @JvmStatic
@@ -113,9 +161,9 @@ object ShortcutOverrides {
 
     private fun applyTo(view: View, info: WorkspaceItemInfo) {
         val context = view.context
-        val prefs = PreferenceManager2.getInstance(context)
-        val title = prefs.getItemTitleCached(info.id)
-        val icon = prefs.getFolderIconCached(info.id)
+        val customization = customizationOf(info)
+        val title = customization?.title
+        val icon = customization?.icon
         val original = currentOriginal(info)
         if (title == null && icon == null) {
             if (original != null) {

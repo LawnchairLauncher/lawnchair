@@ -261,6 +261,7 @@ class LawnchairShortcut {
                 CustomizeShortcutDialog(
                     icon = icon,
                     defaultTitle = ShortcutOverrides.originalTitle(shortcut),
+                    customTitle = ShortcutOverrides.customTitle(shortcut),
                     itemId = shortcut.id,
                 ) { close(true) }
             }

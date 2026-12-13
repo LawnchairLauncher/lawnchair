@@ -94,6 +94,15 @@ public class WorkspaceItemInfo extends ItemInfoWithIcon {
     public int status;
 
     /**
+     * LC: the user's own name and icon of a pinned shortcut as JSON (see
+     * app.lawnchair.override.ShortcutCustomization), or null. Shortcuts don't use the
+     * appWidgetProvider column, so it is stored there: it then moves with the shortcut's row on
+     * grid changes and goes away with the shortcut.
+     */
+    @Nullable
+    public String customization;
+
+    /**
      * A set of person's Id associated with the WorkspaceItemInfo, this is only used if the item
      * represents a deep shortcut.
      */
@@ -114,6 +123,7 @@ public class WorkspaceItemInfo extends ItemInfoWithIcon {
         intent = new Intent(info.intent);
         status = info.status;
         personKeys = info.personKeys.clone();
+        customization = info.customization;
     }
 
     /** TODO: Remove this.  It's only called by ApplicationInfo.makeWorkspaceItem. */
@@ -144,6 +154,9 @@ public class WorkspaceItemInfo extends ItemInfoWithIcon {
                 .put(Favorites.INTENT, getIntent())
                 .put(Favorites.OPTIONS, options)
                 .put(Favorites.RESTORED, status);
+        if (itemType == Favorites.ITEM_TYPE_SHORTCUT || itemType == Favorites.ITEM_TYPE_DEEP_SHORTCUT) {
+            writer.put(Favorites.APPWIDGET_PROVIDER, customization);
+        }
 
         if (itemType == Favorites.ITEM_TYPE_SHORTCUT || !getMatchingLookupFlag().useLowRes()) {
             writer.putIcon(bitmap, user);

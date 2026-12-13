@@ -54,7 +54,6 @@ import com.android.launcher3.LauncherState
 import com.android.launcher3.R
 import com.android.launcher3.util.ComponentKey
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
-import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 
 @Composable
@@ -230,21 +229,18 @@ fun CustomizeAppDialog(
 fun CustomizeShortcutDialog(
     icon: Drawable,
     defaultTitle: String,
+    customTitle: String?,
     itemId: Int,
     modifier: Modifier = Modifier,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
-    val prefs2 = preferenceManager2()
-    var title by remember { mutableStateOf(prefs2.getItemTitleCached(itemId) ?: defaultTitle) }
+    var title by remember { mutableStateOf(customTitle ?: defaultTitle) }
 
     DisposableEffect(Unit) {
         onDispose {
             val newTitle = title.takeIf { it.isNotEmpty() && it != defaultTitle }
-            if (newTitle != prefs2.getItemTitleCached(itemId)) {
-                // The sheet's scope ends with it, so save in a scope of its own.
-                MainScope().launch { prefs2.setItemTitle(itemId, newTitle) }
-            }
+            if (newTitle != customTitle) ShortcutOverrides.setTitle(context, itemId, newTitle)
         }
     }
 

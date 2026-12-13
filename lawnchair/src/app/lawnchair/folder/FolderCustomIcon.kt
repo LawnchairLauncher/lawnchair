@@ -9,10 +9,13 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.View
 import app.lawnchair.icons.iconpack.IconPackProvider
+import app.lawnchair.override.ShortcutCustomization
+import app.lawnchair.override.ShortcutOverrides
 import app.lawnchair.util.kotlinxJson
 import com.android.launcher3.LauncherAppState
 import com.android.launcher3.folder.FolderIcon
 import com.android.launcher3.model.data.FolderInfo
+import com.android.launcher3.model.data.WorkspaceItemInfo
 import com.android.launcher3.util.Executors.MAIN_EXECUTOR
 import com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR
 import java.util.Collections
@@ -49,14 +52,19 @@ object FolderCustomIcon {
     }
 
     /**
-     * Sets the custom icon of the home screen folder [folderId], or with null removes it. The
-     * folder's row is updated in the launcher database and the folder is redrawn.
+     * Sets the custom icon of the home screen folder or pinned shortcut [folderId], or with null
+     * removes it. The item's row is updated in the launcher database and the item is redrawn.
      */
     @JvmStatic
     fun setIcon(context: Context, folderId: Int, icon: FolderIconOverride?) {
         val json = icon?.let { kotlinxJson.encodeToString(it) }
         LauncherAppState.getInstance(context).model.enqueueModelUpdateTask { taskController, dataModel, _ ->
-            val info = dataModel.itemsIdMap[folderId] as? FolderInfo ?: return@enqueueModelUpdateTask
+            val item = dataModel.itemsIdMap[folderId]
+            if (item is WorkspaceItemInfo) {
+                ShortcutOverrides.update(taskController, dataModel, item) { it.copy(icon = icon) }
+                return@enqueueModelUpdateTask
+            }
+            val info = item as? FolderInfo ?: return@enqueueModelUpdateTask
             if (info.customIcon == json) return@enqueueModelUpdateTask
             info.customIcon = json
             taskController.getModelWriter().updateItemInDatabase(info)
@@ -64,12 +72,19 @@ object FolderCustomIcon {
         }
     }
 
-    /** Calls [callback] on the main thread with the custom icon of the folder [folderId], or null. */
+    /**
+     * Calls [callback] on the main thread with the custom icon of the folder or pinned shortcut
+     * [folderId], or null.
+     */
     @JvmStatic
     fun loadIcon(context: Context, folderId: Int, callback: (FolderIconOverride?) -> Unit) {
         LauncherAppState.getInstance(context).model.enqueueModelUpdateTask { _, dataModel, _ ->
-            val json = (dataModel.itemsIdMap[folderId] as? FolderInfo)?.customIcon
-            MAIN_EXECUTOR.execute { callback(json?.let(FolderIconOverride::decode)) }
+            val icon = when (val item = dataModel.itemsIdMap[folderId]) {
+                is FolderInfo -> item.customIcon?.let(FolderIconOverride::decode)
+                is WorkspaceItemInfo -> ShortcutCustomization.decode(item.customization)?.icon
+                else -> null
+            }
+            MAIN_EXECUTOR.execute { callback(icon) }
         }
     }
 
