@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import app.lawnchair.gestures.config.GestureHandlerConfig
+import app.lawnchair.gestures.config.folderGestureHandlerOptions
 import app.lawnchair.ui.theme.EdgeToEdge
 import app.lawnchair.ui.theme.LawnchairTheme
 import app.lawnchair.ui.util.addIf
@@ -74,6 +75,11 @@ class LawnchairShortcutActivity : ComponentActivity() {
                             @Suppress("DEPRECATION")
                             val resultReceiver = intent.getParcelableExtra<ResultReceiver>(EXTRA_RESULT_RECEIVER)
                             CreateActionsScreen(
+                                extraOptions = if (intent.getBooleanExtra(EXTRA_FOLDER_ACTIONS, false)) {
+                                    folderGestureHandlerOptions
+                                } else {
+                                    emptyList()
+                                },
                                 onSelect = {
                                     if (resultReceiver != null) {
                                         val bundle = Bundle().apply {
@@ -122,6 +128,9 @@ class LawnchairShortcutActivity : ComponentActivity() {
         const val START_ACTION = "app.lawnchair.START_ACTION"
         const val EXTRA_HANDLER = "app.lawnchair.EXTRA_HANDLER"
         const val EXTRA_RESULT_RECEIVER = "app.lawnchair.EXTRA_RESULT_RECEIVER"
+
+        /** Also offer the actions only a cover-mode folder can perform (open it, launch its cover app). */
+        const val EXTRA_FOLDER_ACTIONS = "app.lawnchair.EXTRA_FOLDER_ACTIONS"
         const val GESTURE_SHORTCUT_ID_PREFIX = "gesture:"
 
         fun shouldSkipShortcutBadge(context: Context, si: ShortcutInfo): Boolean {

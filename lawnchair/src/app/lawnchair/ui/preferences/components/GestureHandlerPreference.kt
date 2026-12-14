@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -120,14 +121,58 @@ fun AppGesturePreference(
     label: String,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val prefs = preferenceManager2()
-    val mMSDLPlayerWrapper = MSDLPlayerWrapper.INSTANCE.get(context)
-
     val currentConfig by produceState<GestureHandlerConfig>(initialValue = GestureHandlerConfig.NoOp) {
         prefs.getGestureForApp(cmp, gestureType).collect { value = it }
     }
+    GestureActionPreference(
+        label = label,
+        currentConfig = currentConfig,
+        includeFolderActions = false,
+        modifier = modifier,
+    ) { prefs.setGestureForApp(cmp, gestureType, it) }
+}
+
+/** A cover-mode folder's swipe gesture; like [AppGesturePreference], plus the folder-only actions. */
+@Composable
+fun FolderGesturePreference(
+    folderId: Int,
+    gestureType: GestureType,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    val prefs = preferenceManager2()
+    val currentConfig by produceState(
+        initialValue = prefs.getGestureForFolderCached(folderId, gestureType),
+        folderId,
+        gestureType,
+    ) {
+        prefs.getGestureForFolder(folderId, gestureType).collect { value = it }
+    }
+    GestureActionPreference(
+        label = label,
+        currentConfig = currentConfig,
+        includeFolderActions = true,
+        modifier = modifier,
+    ) { prefs.setGestureForFolder(folderId, gestureType, it) }
+}
+
+/**
+ * Shows [currentConfig] and, on click, opens [LawnchairShortcutActivity] to pick a new action,
+ * handing the result to [onChange].
+ */
+@Composable
+private fun GestureActionPreference(
+    label: String,
+    currentConfig: GestureHandlerConfig,
+    includeFolderActions: Boolean,
+    modifier: Modifier = Modifier,
+    onChange: suspend (GestureHandlerConfig) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val mMSDLPlayerWrapper = MSDLPlayerWrapper.INSTANCE.get(context)
+    val currentOnChange by rememberUpdatedState(onChange)
 
     val resultReceiver = remember {
         object : ResultReceiver(Handler(Looper.getMainLooper())) {
@@ -137,7 +182,7 @@ fun AppGesturePreference(
                     if (handlerString != null) {
                         val config = GestureHandlerConfig.fromString(handlerString)
                         scope.launch {
-                            prefs.setGestureForApp(cmp, gestureType, config)
+                            currentOnChange(config)
                         }
                     }
                 }
@@ -153,6 +198,7 @@ fun AppGesturePreference(
             mMSDLPlayerWrapper.playToken(MSDLToken.TAP_MEDIUM_EMPHASIS)
             val intent = Intent(context, LawnchairShortcutActivity::class.java).apply {
                 putExtra(LawnchairShortcutActivity.EXTRA_RESULT_RECEIVER, resultReceiver)
+                putExtra(LawnchairShortcutActivity.EXTRA_FOLDER_ACTIONS, includeFolderActions)
             }
             context.startActivity(intent)
         },

@@ -1,26 +1,85 @@
 package app.lawnchair.folder
 
+import androidx.datastore.preferences.core.Preferences
+import androidx.lifecycle.lifecycleScope
 import app.lawnchair.gestures.DirectionalGestureListener
+import app.lawnchair.gestures.config.GestureHandlerConfig
+import app.lawnchair.gestures.type.GestureType
+import app.lawnchair.launcher
+import app.lawnchair.preferences2.PreferenceManager2
 import com.android.launcher3.folder.FolderIcon
+import com.android.launcher3.util.MSDLPlayerWrapper
+import com.google.android.msdl.data.model.MSDLToken
+import kotlinx.coroutines.launch
 
 /**
- * Recognizes a swipe up on a cover-mode folder icon and opens the folder normally, while leaving
- * taps (which launch the cover app, see [FolderCoverMode]) and every other gesture untouched so
- * reordering and workspace-wide swipes keep working as usual.
+ * Runs a cover-mode folder icon's swipe gestures. Each direction performs the action configured
+ * for this folder (see [PreferenceManager2.getGestureForFolder]); by default swipe up opens the
+ * folder and the other directions do nothing. Taps (which launch the cover app, see
+ * [FolderCoverMode]) and unconfigured directions are left untouched, so reordering and
+ * workspace-wide swipes keep working as usual.
  */
 class FolderCoverModeGestureListener(
     private val folderIcon: FolderIcon,
+    private val prefs: PreferenceManager2,
 ) : DirectionalGestureListener(folderIcon.context) {
 
-    override fun onSwipeTop(velocity: Float): Boolean {
+    private val context get() = folderIcon.context
+    private var cachedPreferences: Preferences? = null
+    private var configuredGestures = emptySet<GestureType>()
+
+    override fun onSwipeTop(velocity: Float) = handleGesture(GestureType.SWIPE_UP)
+    override fun onSwipeDown(velocity: Float) = handleGesture(GestureType.SWIPE_DOWN)
+    override fun onSwipeLeft(velocity: Float) = handleGesture(GestureType.SWIPE_LEFT)
+    override fun onSwipeRight(velocity: Float) = handleGesture(GestureType.SWIPE_RIGHT)
+
+    /** Whether swipe up or swipe down does something on this folder. */
+    fun hasVerticalGestureConfigured(): Boolean = getConfiguredGestures().any { it == GestureType.SWIPE_UP || it == GestureType.SWIPE_DOWN }
+
+    /** Whether swipe left or swipe right does something on this folder. */
+    fun hasHorizontalGestureConfigured(): Boolean = getConfiguredGestures().any { it == GestureType.SWIPE_LEFT || it == GestureType.SWIPE_RIGHT }
+
+    /**
+     * Directions with an action, recomputed only when DataStore publishes a new preferences
+     * snapshot: the workspace and the touch controllers ask on every touch down.
+     */
+    private fun getConfiguredGestures(): Set<GestureType> {
+        val preferences = prefs.getCachedPreferences()
+        if (preferences !== cachedPreferences) {
+            cachedPreferences = preferences
+            configuredGestures = GestureType.entries.filter { resolveGesture(it) != null }.toSet()
+        }
+        return configuredGestures
+    }
+
+    private fun resolveGesture(gestureType: GestureType): GestureHandlerConfig? = prefs.getGestureForFolderCached(folderIcon.mInfo.id, gestureType)
+        .takeUnless { it is GestureHandlerConfig.NoOp }
+
+    private fun handleGesture(gestureType: GestureType): Boolean {
+        val gesture = resolveGesture(gestureType) ?: return false
+        folderIcon.cancelLongPress()
+        val handled = when (gesture) {
+            GestureHandlerConfig.OpenFolder -> openFolder()
+
+            GestureHandlerConfig.LaunchCoverApp -> FolderCoverMode.launchCoverApp(folderIcon, folderIcon)
+
+            else -> {
+                context.launcher.lifecycleScope.launch {
+                    gesture.createHandler(context).onTrigger(context.launcher)
+                }
+                true
+            }
+        }
+        if (handled) {
+            MSDLPlayerWrapper.INSTANCE.get(context).playToken(MSDLToken.SWIPE_THRESHOLD_INDICATOR)
+        }
+        return handled
+    }
+
+    private fun openFolder(): Boolean {
         val folder = folderIcon.folder ?: return false
         if (folder.isOpen || folder.isDestroyed) return false
-        folderIcon.cancelLongPress()
         folder.animateOpen()
         return true
     }
-
-    override fun onSwipeDown(velocity: Float) = false
-    override fun onSwipeLeft(velocity: Float) = false
-    override fun onSwipeRight(velocity: Float) = false
 }

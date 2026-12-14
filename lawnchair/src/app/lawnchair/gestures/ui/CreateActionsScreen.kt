@@ -21,13 +21,14 @@ import kotlinx.coroutines.launch
 @Composable
 fun CreateActionsScreen(
     modifier: Modifier = Modifier,
+    extraOptions: List<GestureHandlerOption> = emptyList(),
     onSelect: (GestureHandlerConfig) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     val prefs2 = preferenceManager2()
-    val newOptions =
+    val newOptions = extraOptions +
         filterGestureHandlerOptions(deckLayoutEnabled = prefs2.deckLayout.getAdapter().state.value)
 
     fun onClick(option: GestureHandlerOption) {

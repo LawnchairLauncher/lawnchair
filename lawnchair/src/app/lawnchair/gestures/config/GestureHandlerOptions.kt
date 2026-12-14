@@ -16,6 +16,15 @@ val gestureHandlerOptions = listOf(
     GestureHandlerOption.OpenAssistant,
 )
 
+/**
+ * Actions only a cover-mode folder can perform, offered ahead of [gestureHandlerOptions] when
+ * picking one of its swipe gestures.
+ */
+val folderGestureHandlerOptions = listOf(
+    GestureHandlerOption.OpenFolder,
+    GestureHandlerOption.LaunchCoverApp,
+)
+
 private val optionsDisabledInDeckLayout = setOf(
     GestureHandlerOption.OpenAppDrawer,
     GestureHandlerOption.OpenAppSearch,

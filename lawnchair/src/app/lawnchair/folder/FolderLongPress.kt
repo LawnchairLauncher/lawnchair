@@ -35,24 +35,38 @@ object FolderLongPress {
         val launcher = Launcher.getLauncher(folderIcon.context)
         val bounds = Rect()
         launcher.dragLayer.getDescendantRectRelativeToSelf(folderIcon, bounds)
-        val popup = OptionsPopupView.show<Launcher>(
-            launcher,
-            RectF(bounds),
-            listOf(
+        val coverMode = FolderCoverMode.isEnabled(folderInfo)
+        val options = buildList {
+            add(
                 OptionsPopupView.OptionItem(
                     launcher,
-                    if (FolderCoverMode.isEnabled(folderInfo)) {
-                        R.string.disable_cover_mode
-                    } else {
-                        R.string.enable_cover_mode
-                    },
+                    if (coverMode) R.string.disable_cover_mode else R.string.enable_cover_mode,
                     R.drawable.ic_apps,
                     StatsLogManager.LauncherEvent.IGNORE,
                 ) {
                     folderIcon.toggleCoverMode()
                     true
                 },
-            ),
+            )
+            // A cover-mode folder's swipe gestures (see FolderCoverModeGestureListener).
+            if (coverMode) {
+                add(
+                    OptionsPopupView.OptionItem(
+                        launcher,
+                        R.string.gestures_label,
+                        R.drawable.ic_gestures,
+                        StatsLogManager.LauncherEvent.IGNORE,
+                    ) {
+                        FolderGesturesSheet.show(folderIcon)
+                        true
+                    },
+                )
+            }
+        }
+        val popup = OptionsPopupView.show<Launcher>(
+            launcher,
+            RectF(bounds),
+            options,
             true,
         ) ?: return null
 

@@ -104,6 +104,8 @@ public class Hotseat extends FrameLayout implements Insettable {
     private Workspace<?> mWorkspace;
     private boolean mSendTouchToWorkspace;
     private boolean mSendTouchToPager;
+    // Lawnchair: the current touch stream started on a dock icon with its own left/right swipe.
+    private boolean mIconSwipeTouch;
     private final MultiValueAlpha mIconsAlphaChannels;
     private final MultiValueAlpha mQsbAlphaChannels;
 
@@ -297,8 +299,10 @@ public class Hotseat extends FrameLayout implements Insettable {
                         ? bubbleTextView.hasConfiguredVerticalIconSwipeGesture()
                         : bubbleTextView.hasConfiguredHorizontalIconSwipeGesture();
             }
-            if (touchedIcon instanceof FolderIcon folderIcon && vertical) {
-                return folderIcon.hasConfiguredVerticalIconSwipeGesture();
+            if (touchedIcon instanceof FolderIcon folderIcon) {
+                return vertical
+                        ? folderIcon.hasConfiguredVerticalIconSwipeGesture()
+                        : folderIcon.hasConfiguredHorizontalIconSwipeGesture();
             }
             return false;
         }
@@ -489,6 +493,24 @@ public class Hotseat extends FrameLayout implements Insettable {
     public boolean onInterceptTouchEvent(MotionEvent ev) {
         int yThreshold = getMeasuredHeight() - getPaddingBottom();
         if (ev.getY() > yThreshold || isTouchOnQsb(ev)) {
+            return false;
+        }
+
+        // Lawnchair: a dock icon with its own swipe left/right gesture (e.g. a cover-mode folder)
+        // keeps the whole touch stream, so neither the dock pager nor the workspace pages away
+        // under it -- the dock's counterpart of Workspace#shouldSkipPagedViewInterceptionForIconSwipe.
+        final int actionMasked = ev.getActionMasked();
+        if (actionMasked == MotionEvent.ACTION_DOWN) {
+            float[] coord = new float[]{ev.getX(), ev.getY()};
+            mActivity.getDragLayer().getDescendantCoordRelativeToSelf(this, coord);
+            mIconSwipeTouch = isTouchOnIconWithSwipeGesture(coord[0], coord[1], false);
+        }
+        if (mIconSwipeTouch) {
+            if (actionMasked == MotionEvent.ACTION_UP || actionMasked == MotionEvent.ACTION_CANCEL) {
+                mIconSwipeTouch = false;
+            }
+            mSendTouchToPager = false;
+            mSendTouchToWorkspace = false;
             return false;
         }
 

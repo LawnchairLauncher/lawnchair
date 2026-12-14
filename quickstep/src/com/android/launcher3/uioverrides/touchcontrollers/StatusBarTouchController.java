@@ -274,6 +274,11 @@ public class StatusBarTouchController implements TouchController {
                     return false;
                 }
             }
+            // Same for an icon docked in the hotseat (e.g. a cover-mode folder with a swipe down).
+            if (launcher.getHotseat() != null
+                    && launcher.getHotseat().isTouchOnIconWithSwipeGesture(ev.getX(), ev.getY(), true)) {
+                return false;
+            }
         }
         if (isTrackpadScroll(ev) || !mIsEnabledCheck.get()
                 || AbstractFloatingView.getTopOpenViewWithType(mLauncher,

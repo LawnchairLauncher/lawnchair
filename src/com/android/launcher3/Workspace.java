@@ -1263,9 +1263,11 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                     ? bubbleTextView.hasConfiguredVerticalIconSwipeGesture()
                     : bubbleTextView.hasConfiguredHorizontalIconSwipeGesture();
         }
-        // Lawnchair: a cover-mode folder opens on a swipe up, same as a configured icon gesture.
-        if (touchedIcon instanceof FolderIcon folderIcon && vertical) {
-            return folderIcon.hasConfiguredVerticalIconSwipeGesture();
+        // Lawnchair: a cover-mode folder's swipes, same as a configured icon gesture.
+        if (touchedIcon instanceof FolderIcon folderIcon) {
+            return vertical
+                    ? folderIcon.hasConfiguredVerticalIconSwipeGesture()
+                    : folderIcon.hasConfiguredHorizontalIconSwipeGesture();
         }
         return false;
     }

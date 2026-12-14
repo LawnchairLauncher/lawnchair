@@ -1,16 +1,21 @@
 package app.lawnchair.folder
 
 import android.view.View
+import androidx.lifecycle.lifecycleScope
+import app.lawnchair.launcher
+import app.lawnchair.preferences2.PreferenceManager2
 import com.android.launcher3.Launcher
 import com.android.launcher3.folder.FolderIcon
 import com.android.launcher3.model.data.FolderInfo
 import com.android.launcher3.model.data.WorkspaceItemInfo
 import com.android.launcher3.touch.ItemClickHandler
+import kotlinx.coroutines.launch
 
 /**
  * "Cover mode" makes a folder display and behave like a single app: its icon shows the folder's
  * first app and a tap launches that app directly, while swiping up still opens the folder to
- * reveal its contents. The toggle and rendering live on [FolderIcon] itself
+ * reveal its contents. Each swipe direction can be given another action per folder (see
+ * [FolderCoverModeGestureListener] and [FolderGesturesSheet]). The toggle and rendering live on [FolderIcon] itself
  * ([FolderIcon.toggleCoverMode], [FolderIcon.updateCoverMode]); this object holds the shared
  * decisions both that class and [ItemClickHandler] need to agree on.
  */
@@ -42,5 +47,16 @@ object FolderCoverMode {
         return true
     }
 
-    fun createGestureListener(folderIcon: FolderIcon): View.OnTouchListener = FolderCoverModeGestureListener(folderIcon)
+    fun createGestureListener(folderIcon: FolderIcon): FolderCoverModeGestureListener = FolderCoverModeGestureListener(folderIcon, PreferenceManager2.getInstance(folderIcon.context))
+
+    /**
+     * Clears the folder's stored swipe gestures. Called when cover mode is turned on, so a folder
+     * always starts from the defaults: launcher item ids can be reused after a folder is deleted,
+     * and a new folder must not inherit an old folder's gestures.
+     */
+    fun resetGestures(folderIcon: FolderIcon) {
+        val folderId = folderIcon.mInfo.id
+        val prefs = PreferenceManager2.getInstance(folderIcon.context)
+        folderIcon.context.launcher.lifecycleScope.launch { prefs.resetGesturesForFolder(folderId) }
+    }
 }

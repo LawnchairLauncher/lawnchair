@@ -985,6 +985,47 @@ class PreferenceManager2 @Inject constructor(
         } ?: GestureHandlerConfig.NoOp
     }
 
+    /**
+     * Swipe gestures of a cover-mode folder, stored per folder (keyed by its launcher item id) the
+     * same way [setGestureForApp] stores them per app. A folder with nothing stored keeps cover
+     * mode's original behavior: swipe up opens the folder, other directions do nothing.
+     */
+    suspend fun setGestureForFolder(
+        folderId: Int,
+        gestureType: GestureType,
+        gesture: GestureHandlerConfig,
+    ) {
+        preferencesDataStore.edit { prefs ->
+            prefs[folderGestureKey(folderId, gestureType)] = kotlinxJson.encodeToString(gesture)
+        }
+    }
+
+    /** Clears every swipe gesture stored for a folder, restoring the defaults. */
+    suspend fun resetGesturesForFolder(folderId: Int) {
+        preferencesDataStore.edit { prefs ->
+            GestureType.entries.forEach { prefs.remove(folderGestureKey(folderId, it)) }
+        }
+    }
+
+    fun getGestureForFolder(folderId: Int, gestureType: GestureType): Flow<GestureHandlerConfig> {
+        val key = folderGestureKey(folderId, gestureType)
+        return preferencesDataStore.data.map { prefs -> decodeFolderGesture(prefs[key], gestureType) }
+    }
+
+    fun getGestureForFolderCached(folderId: Int, gestureType: GestureType): GestureHandlerConfig {
+        val prefs = getCachedPreferences()
+        return decodeFolderGesture(prefs[folderGestureKey(folderId, gestureType)], gestureType)
+    }
+
+    private fun folderGestureKey(folderId: Int, gestureType: GestureType) = stringPreferencesKey("folder:$folderId:${gestureType.name}")
+
+    private fun decodeFolderGesture(value: String?, gestureType: GestureType): GestureHandlerConfig {
+        val default = if (gestureType == GestureType.SWIPE_UP) GestureHandlerConfig.OpenFolder else GestureHandlerConfig.NoOp
+        return value?.let {
+            runCatching { kotlinxJson.decodeFromString<GestureHandlerConfig>(it) }.getOrDefault(default)
+        } ?: default
+    }
+
     private fun initializeIconShape(shape: IconShape) {
         CustomAdaptiveIconDrawable.sInitialized = true
         CustomAdaptiveIconDrawable.sMaskId = shape.getHashString()
