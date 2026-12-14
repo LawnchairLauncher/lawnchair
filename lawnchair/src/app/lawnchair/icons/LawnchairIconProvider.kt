@@ -153,37 +153,43 @@ class LawnchairIconProvider @Inject constructor(
             iconEntry = resolveIconEntry(componentName, user)
         }
 
+        if (themedIconsEnabled && !prefs.forceIconMonochrome.get()) {
+            resolveThemedIcon(packageName, componentName, iconEntry, iconDpi)?.let { return it }
+        }
+
         var iconPackEntry = iconEntry
         if (iconEntry?.type == IconType.Calendar) {
             iconPackEntry = iconEntry.resolveDynamicCalendar(getDay())
         }
 
         val iconPackIcon = iconPackEntry?.let { iconPackProvider.getDrawable(it, iconDpi, user) }
-        val baseIcon = iconPackIcon ?: super.getIcon(info, appInfo, iconDpi)
-
-        if (!themedIconsEnabled || iconEntry == null) {
-            return baseIcon
-        }
-
-        return resolveThemedIcon(packageName, componentName, iconEntry, iconDpi) ?: baseIcon
+        return iconPackIcon ?: super.getIcon(info, appInfo, iconDpi)
     }
 
     private fun resolveThemedIcon(
         packageName: String,
         componentName: ComponentName?,
-        iconEntry: IconEntry,
+        iconEntry: IconEntry?,
         iconDpi: Int,
     ): Drawable? {
         val themedColors = ThemedIconDrawable.getColors(context)
-        val clock = iconPackProvider.getClockMetadata(iconEntry)
+        val clock = iconEntry?.let { iconPackProvider.getClockMetadata(it) }
+
+        val calendarThemeData = if (packageName == mCalendar?.packageName) {
+            getThemeDataForPackage(packageName)
+        } else {
+            null
+        }
 
         return when {
             clock != null -> {
                 // the icon supports dynamic clock, use dynamic themed clock
-                ClockDrawableWrapper.forPackage(mContext, mClock.packageName, iconDpi)?.getMonochrome()
+                mClock?.packageName?.let {
+                    ClockDrawableWrapper.forPackage(mContext, it, iconDpi)?.getMonochrome()
+                }
             }
 
-            packageName == mClock.packageName -> {
+            packageName == mClock?.packageName -> {
                 // is clock app but icon might not be adaptive, fallback to static themed clock
                 val clockThemedData = ThemeData(context.resources, R.drawable.themed_icon_static_clock)
                 clockThemedData.loadPaddedDrawable()?.let { foreground ->
@@ -194,10 +200,9 @@ class LawnchairIconProvider @Inject constructor(
                 }
             }
 
-            packageName == mCalendar.packageName -> {
+            calendarThemeData != null -> {
                 // calendar app, apply the dynamic calendar icon
-                val themeData = getThemeDataForPackage(packageName)
-                loadCalendarDrawable(iconDpi, themeData)
+                loadCalendarDrawable(iconDpi, calendarThemeData)
             }
 
             else -> {
