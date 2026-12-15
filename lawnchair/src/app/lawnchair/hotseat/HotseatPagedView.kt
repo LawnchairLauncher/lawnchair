@@ -114,9 +114,14 @@ class HotseatPagedView @JvmOverloads constructor(
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
         if (!isPagingEnabled) return false
         // A swipe that starts on a dock icon with its own left/right gesture belongs to that icon.
-        if ((parent as? Hotseat)?.isIconSwipeTouch == true) return false
+        if (findHotseat()?.isIconSwipeTouch == true) return false
         return super.onInterceptTouchEvent(ev)
     }
+
+    // The pager sits in the Hotseat's icons container, not directly in the Hotseat.
+    private fun findHotseat(): Hotseat? = generateSequence(parent) { it.parent }
+        .filterIsInstance<Hotseat>()
+        .firstOrNull()
 
     override fun onTouchEvent(ev: MotionEvent): Boolean {
         if (!isPagingEnabled) return false

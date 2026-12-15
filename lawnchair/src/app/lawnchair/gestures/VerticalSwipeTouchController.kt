@@ -6,6 +6,7 @@ import android.view.ViewConfiguration
 import androidx.lifecycle.lifecycleScope
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.gestures.config.GestureHandlerConfig
+import app.lawnchair.gestures.type.GestureType
 import app.lawnchair.preferences2.PreferenceManager2
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.LauncherState
@@ -43,6 +44,10 @@ class VerticalSwipeTouchController(
     // LC: a touch that starts on a paged dock belongs to the pager while it is mostly horizontal.
     private val touchSlop = ViewConfiguration.get(launcher).scaledTouchSlop
     private var downOnPagedDock = false
+
+    // Directions taken by the icon under the finger (e.g. a cover folder's own swipe up), which
+    // this controller leaves to the icon.
+    private var iconDirections = 0
     private var downX = 0f
     private var downY = 0f
 
@@ -106,17 +111,29 @@ class VerticalSwipeTouchController(
         if ((ev.edgeFlags and Utilities.EDGE_NAV_BAR) != 0) {
             return false
         }
-        // LC: Icon Swipe Gestures (For vertical gestures)
-        val isIconSwipe = launcher.workspace?.let {
-            val coord = floatArrayOf(ev.x, ev.y)
-            launcher.dragLayer.mapCoordInSelfToDescendant(it, coord)
-            it.isTouchOnIconWithSwipeGesture(coord[0], coord[1], true)
-        } ?: false
-        if (isIconSwipe || launcher.hotseat?.isTouchOnIconWithSwipeGesture(ev.x, ev.y, true) == true) {
+        // LC: Icon Swipe Gestures (For vertical gestures). App icons take both directions; a cover
+        // folder only the ones it has an action for, so the other one still runs this gesture.
+        iconDirections = 0
+        if (isOnIconWithSwipeGesture(ev, GestureType.SWIPE_UP)) {
+            iconDirections = iconDirections or BothAxesSwipeDetector.DIRECTION_UP
+        }
+        if (isOnIconWithSwipeGesture(ev, GestureType.SWIPE_DOWN)) {
+            iconDirections = iconDirections or BothAxesSwipeDetector.DIRECTION_DOWN
+        }
+        if (iconDirections == BothAxesSwipeDetector.DIRECTION_UP or BothAxesSwipeDetector.DIRECTION_DOWN) {
             return false
         }
         return AbstractFloatingView.getTopOpenView(launcher) == null &&
             launcher.isInState(LauncherState.NORMAL)
+    }
+
+    private fun isOnIconWithSwipeGesture(ev: MotionEvent, direction: GestureType): Boolean {
+        val onWorkspaceIcon = launcher.workspace?.let {
+            val coord = floatArrayOf(ev.x, ev.y)
+            launcher.dragLayer.mapCoordInSelfToDescendant(it, coord)
+            it.isTouchOnIconWithSwipeGesture(coord[0], coord[1], direction)
+        } ?: false
+        return onWorkspaceIcon || launcher.hotseat?.isTouchOnIconWithSwipeGesture(ev.x, ev.y, direction) == true
     }
 
     override fun onDragStart(start: Boolean) {
@@ -172,7 +189,7 @@ class VerticalSwipeTouchController(
                 }
             }
         }
-        return directions
+        return directions and iconDirections.inv()
     }
 
     private fun computeVelocity(delta: Float, millis: Long): Float {
