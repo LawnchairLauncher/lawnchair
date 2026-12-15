@@ -120,6 +120,8 @@ class SideDrawer private constructor(
         // bottom inset (see bottomBarHeight).
         val extraBottom = max(0, bottomBarHeight() - insets.bottom)
         list.setPadding(list.paddingLeft, list.paddingTop, list.paddingRight, dp(8f) + extraBottom)
+        // The letter strip lays out and maps touches within its padding; keep it clear too.
+        strip.setPadding(strip.paddingLeft, strip.paddingTop, strip.paddingRight, extraBottom)
         panel.requestLayout()
     }
 
