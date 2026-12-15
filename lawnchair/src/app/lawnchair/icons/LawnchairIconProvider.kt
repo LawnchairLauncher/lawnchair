@@ -61,6 +61,8 @@ class LawnchairIconProvider @Inject constructor(
     private val iconPackPref = prefs.iconPackPackage
     private val themedIconSourcePref = prefs.themedIconPackPackage
 
+    private val prioritizeThemedIconSource get() = prefs.prioritizeThemedIconSource.get()
+
     private val iconPackProvider = IconPackProvider.INSTANCE.get(context)
     private val overrideRepo = IconOverrideRepository.INSTANCE.get(context)
 
@@ -208,8 +210,14 @@ class LawnchairIconProvider @Inject constructor(
 
             else -> {
                 // regular icon
-                componentName?.let { ThemedIconCompat.getThemedIcon(context, it) }
-                    ?: getThemeDataForPackage(packageName)?.loadPaddedDrawable()
+                val systemThemedIcon = componentName?.let { ThemedIconCompat.getThemedIcon(context, it) }
+                val themedIconSourceThemedIcon = getThemeDataForPackage(packageName)?.loadPaddedDrawable()
+
+                if (prioritizeThemedIconSource) {
+                    themedIconSourceThemedIcon ?: systemThemedIcon
+                } else {
+                    systemThemedIcon ?: themedIconSourceThemedIcon
+                }
             }
         }
     }
@@ -228,6 +236,7 @@ class LawnchairIconProvider @Inject constructor(
             "ti=${prefs.themedIcons.get()}," +
             "dti=${prefs.drawerThemedIcons.get()}," +
             "fm=${prefs.forceIconMonochrome.get()}," +
+            "ptis=$prioritizeThemedIconSource," +
             "ov=$overrideState"
     }
 

@@ -411,6 +411,7 @@
     <!-- Icon pack settings -->
     <string name="icon_pack">Icon pack</string>
     <string name="get_more_icon_packs">Get more icons</string>
+    <string name="themed_icons_source_title">Themed icon source</string>
     <string name="fallback_icon_source_title">Fallback icon source</string>
     <string name="system_icons">System icons</string>
     <string name="force_monochrome_label">Force monochrome</string>
@@ -425,6 +426,9 @@
     <string name="themed_icons_home_and_drawer_label">Home screen and app drawer</string>
     <string name="themed_icons_no_fallback">No fallback</string>
     <string name="lawnicons_not_installed_description">No supported icon packs</string>
+
+    <string name="prioritize_themed_icon_source_title">Prioritize themed icon source</string>
+    <string name="prioritize_themed_icon_source_description">Apply icons from the themed icon source first before using system themed icons</string>
 
     <string name="advanced_icon_settings_title">Advanced icon settings</string>
     <string name="reshape_unthemed_icons_title">Reshape unthemed icons</string>

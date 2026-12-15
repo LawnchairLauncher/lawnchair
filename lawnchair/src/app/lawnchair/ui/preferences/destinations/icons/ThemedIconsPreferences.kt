@@ -81,6 +81,7 @@ fun ThemedIconsPreferences(
     val drawerThemedIconsAdapter = prefs.drawerThemedIcons.getAdapter()
     val themedIconPackAdapter = prefs.themedIconPackPackage.getAdapter()
     val forceMonochromeAdapter = prefs.forceIconMonochrome.getAdapter()
+    val prioritizeThemedIconSourceAdapter = prefs.prioritizeThemedIconSource.getAdapter()
 
     val currentState = ThemedIconsState.getForSettings(
         themedIcons = themedIconsAdapter.state.value,
@@ -145,36 +146,50 @@ fun ThemedIconsPreferences(
         ExpandAndShrink(currentState != ThemedIconsState.Off) {
             PreferenceGroup(heading = stringResource(id = R.string.settings)) {
                 val fallbackEnabled = !forceMonochromeAdapter.state.value
-                ListPreference(
-                    adapter = themedIconPackAdapter,
-                    entries = themedIconPackEntries,
-                    label = stringResource(id = R.string.fallback_icon_source_title),
-                    enabled = fallbackEnabled,
-                    endWidget = {
-                        themedIconPacks.firstOrNull { it.packageName == themedIconPackAdapter.state.value }
-                            .let {
-                                if (it?.icon !== null) {
-                                    Image(
-                                        painter = painterResource(it.icon),
-                                        contentDescription = null,
-                                        modifier = Modifier
-                                            .size(42.dp)
-                                            .addIf(!fallbackEnabled) {
-                                                alpha(0.38f)
-                                            },
-                                    )
+                val themedIconPack = themedIconPackAdapter.state.value
+                if (fallbackEnabled) {
+                    ListPreference(
+                        value = themedIconPack,
+                        onValueChange = { themedIconPackAdapter.onChange(it) },
+                        entries = themedIconPackEntries,
+                        label = stringResource(
+                            id = if (!prioritizeThemedIconSourceAdapter.state.value || themedIconPack == "") R.string.fallback_icon_source_title else R.string.themed_icons_source_title,
+                        ),
+                        endWidget = {
+                            themedIconPacks.firstOrNull { it.packageName == themedIconPackAdapter.state.value }
+                                .let {
+                                    if (it?.icon !== null) {
+                                        Image(
+                                            painter = painterResource(it.icon),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(42.dp),
+                                        )
+                                    }
                                 }
-                            }
-                    },
+                        },
+                    )
+                } else {
+                    PreferenceTemplate(
+                        title = { Text(stringResource(R.string.themed_icons_source_title)) },
+                        description = { Text(stringResource(R.string.system_icons)) },
+                        enabled = false,
+                    )
+                }
+                ExpandAndShrink(fallbackEnabled && themedIconPackAdapter.state.value != "") {
+                    SwitchPreference(
+                        adapter = prioritizeThemedIconSourceAdapter,
+                        label = stringResource(R.string.prioritize_themed_icon_source_title),
+                        description = stringResource(R.string.prioritize_themed_icon_source_description),
+                    )
+                }
+                SwitchPreference(
+                    adapter = prefs.transparentIconBackground.getAdapter(),
+                    label = stringResource(id = R.string.transparent_background_icons_label),
                 )
                 SwitchPreference(
                     adapter = forceMonochromeAdapter,
                     label = stringResource(id = R.string.enforce_themed_icons_title),
                     description = stringResource(id = R.string.enforce_themed_icons_description),
-                )
-                SwitchPreference(
-                    adapter = prefs.transparentIconBackground.getAdapter(),
-                    label = stringResource(id = R.string.transparent_background_icons_label),
                 )
             }
         }
