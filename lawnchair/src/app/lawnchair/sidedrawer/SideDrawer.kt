@@ -334,6 +334,8 @@ class SideDrawer private constructor(
 
         fun setSections(sections: List<Pair<String, Int>>) {
             this.sections = sections
+            // Section rows can move when apps change; let the next touch jump again.
+            selected = -1
             invalidate()
         }
 
