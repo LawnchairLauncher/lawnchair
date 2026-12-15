@@ -1,9 +1,11 @@
 package app.lawnchair.folder
 
+import android.content.Context
 import android.view.View
 import androidx.lifecycle.lifecycleScope
 import app.lawnchair.launcher
 import app.lawnchair.preferences2.PreferenceManager2
+import app.lawnchair.preferences2.firstCached
 import com.android.launcher3.Launcher
 import com.android.launcher3.folder.FolderIcon
 import com.android.launcher3.model.data.FolderInfo
@@ -50,13 +52,23 @@ object FolderCoverMode {
     fun createGestureListener(folderIcon: FolderIcon): FolderCoverModeGestureListener = FolderCoverModeGestureListener(folderIcon, PreferenceManager2.getInstance(folderIcon.context))
 
     /**
-     * Clears the folder's stored swipe gestures. Called when cover mode is turned on, so a folder
-     * always starts from the defaults: launcher item ids can be reused after a folder is deleted,
-     * and a new folder must not inherit an old folder's gestures.
+     * Clears the folder's stored swipe gestures. Called when a folder is created and when cover
+     * mode is turned on, so a folder always starts from the defaults: launcher item ids can be
+     * reused after a folder is deleted, and a new folder must not inherit an old folder's gestures.
      */
-    fun resetGestures(folderIcon: FolderIcon) {
-        val folderId = folderIcon.mInfo.id
-        val prefs = PreferenceManager2.getInstance(folderIcon.context)
-        folderIcon.context.launcher.lifecycleScope.launch { prefs.resetGesturesForFolder(folderId) }
+    fun resetGestures(context: Context, folderId: Int) {
+        val prefs = PreferenceManager2.getInstance(context)
+        context.launcher.lifecycleScope.launch { prefs.resetGesturesForFolder(folderId) }
+    }
+
+    /**
+     * Called once a new folder has been added to the database (so it has its id): starts it from
+     * the default swipe gestures, and in cover mode when "Make new folders covers" is on.
+     */
+    fun onFolderAdded(launcher: Launcher, info: FolderInfo) {
+        resetGestures(launcher, info.id)
+        if (PreferenceManager2.getInstance(launcher).newFoldersUseCoverMode.firstCached()) {
+            info.setOption(FolderInfo.FLAG_COVER_MODE, true, launcher.modelWriter)
+        }
     }
 }

@@ -806,7 +806,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     public void toggleCoverMode() {
         boolean enabled = !mInfo.hasOption(FolderInfo.FLAG_COVER_MODE);
         if (enabled) {
-            FolderCoverMode.INSTANCE.resetGestures(this);
+            FolderCoverMode.INSTANCE.resetGestures(getContext(), mInfo.id);
         }
         mInfo.setOption(FolderInfo.FLAG_COVER_MODE, enabled, mActivity.getModelWriter());
         updateCoverMode();

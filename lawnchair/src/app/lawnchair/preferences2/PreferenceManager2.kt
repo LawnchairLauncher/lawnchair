@@ -533,6 +533,12 @@ class PreferenceManager2 @Inject constructor(
         onSet = { reloadHelper.reloadGrid() },
     )
 
+    /** Start every newly created folder in cover mode (see [app.lawnchair.folder.FolderCoverMode]). */
+    val newFoldersUseCoverMode = preference(
+        key = booleanPreferencesKey(name = "new_folders_use_cover_mode"),
+        defaultValue = false,
+    )
+
     val showIconLabelsOnHomeScreenFolder = preference(
         key = booleanPreferencesKey(name = "show_icon_labels_on_home_screen_folder"),
         defaultValue = context.resources.getBoolean(R.bool.config_default_show_icon_labels_on_home_screen),
