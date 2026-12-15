@@ -33,11 +33,18 @@ class FolderCoverModeGestureListener(
     override fun onSwipeLeft(velocity: Float) = handleGesture(GestureType.SWIPE_LEFT)
     override fun onSwipeRight(velocity: Float) = handleGesture(GestureType.SWIPE_RIGHT)
 
+    /** Whether swiping [direction] does something on this folder. */
+    fun isConfigured(direction: GestureType): Boolean = direction in getConfiguredGestures()
+
     /** Whether swipe up or swipe down does something on this folder. */
-    fun hasVerticalGestureConfigured(): Boolean = getConfiguredGestures().any { it == GestureType.SWIPE_UP || it == GestureType.SWIPE_DOWN }
+    fun hasVerticalGestureConfigured(): Boolean = getConfiguredGestures().any {
+        it == GestureType.SWIPE_UP || it == GestureType.SWIPE_DOWN
+    }
 
     /** Whether swipe left or swipe right does something on this folder. */
-    fun hasHorizontalGestureConfigured(): Boolean = getConfiguredGestures().any { it == GestureType.SWIPE_LEFT || it == GestureType.SWIPE_RIGHT }
+    fun hasHorizontalGestureConfigured(): Boolean = getConfiguredGestures().any {
+        it == GestureType.SWIPE_LEFT || it == GestureType.SWIPE_RIGHT
+    }
 
     /**
      * Directions with an action, recomputed only when DataStore publishes a new preferences
@@ -56,6 +63,8 @@ class FolderCoverModeGestureListener(
         .takeUnless { it is GestureHandlerConfig.NoOp }
 
     private fun handleGesture(gestureType: GestureType): Boolean {
+        // Off in edit mode, like app icon swipe gestures.
+        if (!folderIcon.isCoverSwipeGestureEnabled()) return false
         val gesture = resolveGesture(gestureType) ?: return false
         folderIcon.cancelLongPress()
         val handled = when (gesture) {

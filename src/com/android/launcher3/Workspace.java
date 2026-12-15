@@ -160,6 +160,7 @@ import app.lawnchair.smartspace.model.LawnchairSmartspace;
 import app.lawnchair.smartspace.model.SmartspaceMode;
 import app.lawnchair.theme.drawable.DrawableTokens;
 import app.lawnchair.util.LawnchairUtilsKt;
+import app.lawnchair.gestures.type.GestureType;
 
 /**
  * The workspace is a wide area with a wallpaper and a finite number of pages.
@@ -1230,8 +1231,9 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     private boolean shouldSkipPagedViewInterceptionForIconSwipe(MotionEvent ev) {
         switch (ev.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                // Lawnchair: the hit test works in scrolled coordinates, like the touch controllers'.
                 mDisallowPagedViewInterceptForIconSwipe = isTouchOnIconWithSwipeGesture(
-                        ev.getX(), ev.getY(), false);
+                        ev.getX() + getScrollX(), ev.getY() + getScrollY(), false);
                 if (mDisallowPagedViewInterceptForIconSwipe) {
                     resetTouchState();
                     return true;
@@ -1257,14 +1259,32 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
 
     // Lawnchair: Icon swipe gesture feature
     public boolean isTouchOnIconWithSwipeGesture(float x, float y, boolean vertical) {
-        View touchedIcon = findIconAtPosition(x, y);
-        if (touchedIcon instanceof BubbleTextView bubbleTextView) {
+        return iconHasSwipeGesture(findIconAtPosition(x, y), vertical, null);
+    }
+
+    /**
+     * Lawnchair: like {@link #isTouchOnIconWithSwipeGesture(float, float, boolean)}, but for one
+     * direction, so e.g. a cover-mode folder that only reacts to swipe up doesn't stop a swipe down
+     * from pulling down notifications. App icons keep the per-axis check.
+     */
+    public boolean isTouchOnIconWithSwipeGesture(float x, float y, GestureType direction) {
+        boolean vertical = direction == GestureType.SWIPE_UP || direction == GestureType.SWIPE_DOWN;
+        return iconHasSwipeGesture(findIconAtPosition(x, y), vertical, direction);
+    }
+
+    // Lawnchair: Icon swipe gesture feature, shared with Hotseat. A null direction means either
+    // direction on the given axis.
+    static boolean iconHasSwipeGesture(View icon, boolean vertical, @Nullable GestureType direction) {
+        if (icon instanceof BubbleTextView bubbleTextView) {
             return vertical
                     ? bubbleTextView.hasConfiguredVerticalIconSwipeGesture()
                     : bubbleTextView.hasConfiguredHorizontalIconSwipeGesture();
         }
         // Lawnchair: a cover-mode folder's swipes, same as a configured icon gesture.
-        if (touchedIcon instanceof FolderIcon folderIcon) {
+        if (icon instanceof FolderIcon folderIcon) {
+            if (direction != null) {
+                return folderIcon.hasConfiguredIconSwipeGesture(direction);
+            }
             return vertical
                     ? folderIcon.hasConfiguredVerticalIconSwipeGesture()
                     : folderIcon.hasConfiguredHorizontalIconSwipeGesture();

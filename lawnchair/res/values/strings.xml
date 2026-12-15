@@ -681,7 +681,6 @@
     <string name="gesture_handler_open_search">Open search</string>
     <string name="gesture_handler_open_assistant">Open assistant</string>
     <string name="gesture_handler_open_folder">Open folder</string>
-    <string name="gesture_handler_launch_cover_app">Open cover app</string>
 
     <string name="pick_app_for_gesture">Pick app</string>
 

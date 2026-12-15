@@ -67,6 +67,7 @@ import app.lawnchair.hotseat.LawnchairHotseat;
 import app.lawnchair.preferences.PreferenceManager;
 import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
 import app.lawnchair.preferences2.PreferenceManager2;
+import app.lawnchair.gestures.type.GestureType;
 
 /**
  * View class that represents the bottom dock of the home screen.
@@ -284,6 +285,22 @@ public class Hotseat extends FrameLayout implements Insettable {
      * coordinate space.
      */
     public boolean isTouchOnIconWithSwipeGesture(float dragLayerX, float dragLayerY, boolean vertical) {
+        return Workspace.iconHasSwipeGesture(findIconAt(dragLayerX, dragLayerY), vertical, null);
+    }
+
+    /** Lawnchair: the single-direction version, see {@link Workspace#isTouchOnIconWithSwipeGesture(float, float, GestureType)}. */
+    public boolean isTouchOnIconWithSwipeGesture(float dragLayerX, float dragLayerY, GestureType direction) {
+        boolean vertical = direction == GestureType.SWIPE_UP || direction == GestureType.SWIPE_DOWN;
+        return Workspace.iconHasSwipeGesture(findIconAt(dragLayerX, dragLayerY), vertical, direction);
+    }
+
+    /** Lawnchair: whether the current touch stream started on a dock icon with its own left/right swipe. */
+    public boolean isIconSwipeTouch() {
+        return mIconSwipeTouch;
+    }
+
+    @Nullable
+    private View findIconAt(float dragLayerX, float dragLayerY) {
         for (CellLayout page : getPageLayouts()) {
             if (page == null) {
                 continue;
@@ -293,20 +310,9 @@ public class Hotseat extends FrameLayout implements Insettable {
             if (!Utilities.pointInView(page, coord[0], coord[1], 0)) {
                 continue;
             }
-            View touchedIcon = Workspace.findIconInCellLayout(page, coord[0], coord[1]);
-            if (touchedIcon instanceof BubbleTextView bubbleTextView) {
-                return vertical
-                        ? bubbleTextView.hasConfiguredVerticalIconSwipeGesture()
-                        : bubbleTextView.hasConfiguredHorizontalIconSwipeGesture();
-            }
-            if (touchedIcon instanceof FolderIcon folderIcon) {
-                return vertical
-                        ? folderIcon.hasConfiguredVerticalIconSwipeGesture()
-                        : folderIcon.hasConfiguredHorizontalIconSwipeGesture();
-            }
-            return false;
+            return Workspace.findIconInCellLayout(page, coord[0], coord[1]);
         }
-        return false;
+        return null;
     }
 
     /**

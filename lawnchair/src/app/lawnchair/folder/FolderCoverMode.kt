@@ -1,9 +1,6 @@
 package app.lawnchair.folder
 
-import android.content.Context
 import android.view.View
-import androidx.lifecycle.lifecycleScope
-import app.lawnchair.launcher
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
 import com.android.launcher3.Launcher
@@ -11,7 +8,6 @@ import com.android.launcher3.folder.FolderIcon
 import com.android.launcher3.model.data.FolderInfo
 import com.android.launcher3.model.data.WorkspaceItemInfo
 import com.android.launcher3.touch.ItemClickHandler
-import kotlinx.coroutines.launch
 
 /**
  * "Cover mode" makes a folder display and behave like a single app: its icon shows the folder's
@@ -52,23 +48,28 @@ object FolderCoverMode {
     fun createGestureListener(folderIcon: FolderIcon): FolderCoverModeGestureListener = FolderCoverModeGestureListener(folderIcon, PreferenceManager2.getInstance(folderIcon.context))
 
     /**
-     * Clears the folder's stored swipe gestures. Called when a folder is created and when cover
-     * mode is turned on, so a folder always starts from the defaults: launcher item ids can be
-     * reused after a folder is deleted, and a new folder must not inherit an old folder's gestures.
+     * Called once a new folder has been added to the database (so it has its id): starts it from
+     * the default swipe gestures, since launcher item ids can be reused after a folder is deleted,
+     * and in cover mode when "Make new folders covers" is on.
      */
-    fun resetGestures(context: Context, folderId: Int) {
-        val prefs = PreferenceManager2.getInstance(context)
-        context.launcher.lifecycleScope.launch { prefs.resetGesturesForFolder(folderId) }
+    fun onFolderAdded(launcher: Launcher, info: FolderInfo) {
+        val prefs = PreferenceManager2.getInstance(launcher)
+        prefs.resetGesturesForFolderAsync(info.id)
+        if (prefs.newFoldersUseCoverMode.firstCached()) {
+            info.setOption(FolderInfo.FLAG_COVER_MODE, true, launcher.modelWriter)
+        }
     }
 
     /**
-     * Called once a new folder has been added to the database (so it has its id): starts it from
-     * the default swipe gestures, and in cover mode when "Make new folders covers" is on.
+     * Drops the stored swipe gestures of folders that are no longer on the home screen or dock
+     * (deleted, or re-created with new ids, e.g. by a grid size change). Called after a bind.
      */
-    fun onFolderAdded(launcher: Launcher, info: FolderInfo) {
-        resetGestures(launcher, info.id)
-        if (PreferenceManager2.getInstance(launcher).newFoldersUseCoverMode.firstCached()) {
-            info.setOption(FolderInfo.FLAG_COVER_MODE, true, launcher.modelWriter)
+    fun pruneGestures(launcher: Launcher) {
+        val folderIds = mutableSetOf<Int>()
+        launcher.workspace.mapOverItems { info, _ ->
+            if (info is FolderInfo) folderIds += info.id
+            false
         }
+        PreferenceManager2.getInstance(launcher).pruneFolderGestures(folderIds)
     }
 }

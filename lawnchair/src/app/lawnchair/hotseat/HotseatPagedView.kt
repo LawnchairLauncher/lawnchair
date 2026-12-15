@@ -7,6 +7,7 @@ import android.view.MotionEvent
 import android.view.ViewGroup
 import com.android.launcher3.CellLayout
 import com.android.launcher3.DeviceProfile
+import com.android.launcher3.Hotseat
 import com.android.launcher3.PagedView
 import com.android.launcher3.R
 import com.android.launcher3.Workspace
@@ -112,6 +113,8 @@ class HotseatPagedView @JvmOverloads constructor(
 
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
         if (!isPagingEnabled) return false
+        // A swipe that starts on a dock icon with its own left/right gesture belongs to that icon.
+        if ((parent as? Hotseat)?.isIconSwipeTouch == true) return false
         return super.onInterceptTouchEvent(ev)
     }
 

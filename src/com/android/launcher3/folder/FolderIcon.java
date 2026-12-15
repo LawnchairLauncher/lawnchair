@@ -61,8 +61,8 @@ import com.android.launcher3.CheckLongPressHelper;
 import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.DropTarget.DragObject;
 import com.android.launcher3.Launcher;
-import com.android.launcher3.LauncherState;
 import com.android.launcher3.LauncherAppState;
+import com.android.launcher3.LauncherState;
 import com.android.launcher3.LauncherSettings;
 import com.android.launcher3.OnAlarmListener;
 import com.android.launcher3.R;
@@ -104,6 +104,7 @@ import java.util.function.Predicate;
 import app.lawnchair.folder.FolderCoverMode;
 import app.lawnchair.folder.FolderCoverModeGestureListener;
 import app.lawnchair.folder.FolderLongPress;
+import app.lawnchair.gestures.type.GestureType;
 
 /**
  * An icon that can appear on in the workspace representing an {@link Folder}.
@@ -644,8 +645,13 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
                 && mCoverGestureListener.hasHorizontalGestureConfigured();
     }
 
+    /** Lawnchair: whether swiping {@code direction} on this cover-mode folder runs an action. */
+    public boolean hasConfiguredIconSwipeGesture(GestureType direction) {
+        return isCoverSwipeGestureEnabled() && mCoverGestureListener.isConfigured(direction);
+    }
+
     /** Lawnchair: mirrors {@link BubbleTextView}: icon swipe gestures are off in edit mode. */
-    private boolean isCoverSwipeGestureEnabled() {
+    public boolean isCoverSwipeGestureEnabled() {
         return mCoverDrawable != null && mCoverGestureListener != null
                 && !(mActivity instanceof Launcher launcher
                         && launcher.isInState(LauncherState.EDIT_MODE));
@@ -805,9 +811,6 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
      */
     public void toggleCoverMode() {
         boolean enabled = !mInfo.hasOption(FolderInfo.FLAG_COVER_MODE);
-        if (enabled) {
-            FolderCoverMode.INSTANCE.resetGestures(getContext(), mInfo.id);
-        }
         mInfo.setOption(FolderInfo.FLAG_COVER_MODE, enabled, mActivity.getModelWriter());
         updateCoverMode();
     }
@@ -846,13 +849,17 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
                         }
                     }, mCoverItem, DESKTOP_ICON_FLAG);
         }
-        if (mCoverDrawable != null) {
-            if (mCoverGestureListener == null) {
-                mCoverGestureListener = FolderCoverMode.INSTANCE.createGestureListener(this);
+        // Only on the home screen: elsewhere (e.g. the taskbar) the host sets its own touch listener
+        // and the gesture actions need a Launcher.
+        if (mActivity instanceof Launcher) {
+            if (mCoverDrawable != null) {
+                if (mCoverGestureListener == null) {
+                    mCoverGestureListener = FolderCoverMode.INSTANCE.createGestureListener(this);
+                }
+                setOnTouchListener(mCoverGestureListener);
+            } else {
+                setOnTouchListener(null);
             }
-            setOnTouchListener(mCoverGestureListener);
-        } else {
-            setOnTouchListener(null);
         }
         // Lawnchair: the dot shown in cover mode tracks the cover item, not the folder's
         // aggregate, so it needs recomputing whenever cover mode or the cover item changes.

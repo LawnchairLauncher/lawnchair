@@ -48,6 +48,20 @@ object FolderLongPress {
                     true
                 },
             )
+            // A cover-mode folder opens on a swipe; keep a way to open it whatever its swipes are set to.
+            if (coverMode) {
+                add(
+                    OptionsPopupView.OptionItem(
+                        launcher,
+                        R.string.gesture_handler_open_folder,
+                        R.drawable.ic_folder,
+                        StatsLogManager.LauncherEvent.IGNORE,
+                    ) {
+                        folderIcon.folder?.takeIf { !it.isOpen && !it.isDestroyed }?.animateOpen()
+                        true
+                    },
+                )
+            }
             // A cover-mode folder's swipe gestures (see FolderCoverModeGestureListener).
             if (coverMode) {
                 add(

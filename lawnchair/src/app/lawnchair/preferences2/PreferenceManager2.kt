@@ -1013,6 +1013,25 @@ class PreferenceManager2 @Inject constructor(
         }
     }
 
+    /** [resetGesturesForFolder] on this app-wide scope, so an activity recreate can't cancel it. */
+    fun resetGesturesForFolderAsync(folderId: Int) {
+        scope.launch { resetGesturesForFolder(folderId) }
+    }
+
+    /** Drops the stored swipe gestures of every folder whose id isn't in [folderIds]. */
+    fun pruneFolderGestures(folderIds: Set<Int>) {
+        scope.launch {
+            preferencesDataStore.edit { prefs ->
+                prefs.asMap().keys
+                    .filter { key ->
+                        key.name.startsWith(FOLDER_GESTURE_KEY_PREFIX) &&
+                            key.name.removePrefix(FOLDER_GESTURE_KEY_PREFIX).substringBefore(':').toIntOrNull() !in folderIds
+                    }
+                    .forEach { prefs -= it }
+            }
+        }
+    }
+
     fun getGestureForFolder(folderId: Int, gestureType: GestureType): Flow<GestureHandlerConfig> {
         val key = folderGestureKey(folderId, gestureType)
         return preferencesDataStore.data.map { prefs -> decodeFolderGesture(prefs[key], gestureType) }
@@ -1023,7 +1042,7 @@ class PreferenceManager2 @Inject constructor(
         return decodeFolderGesture(prefs[folderGestureKey(folderId, gestureType)], gestureType)
     }
 
-    private fun folderGestureKey(folderId: Int, gestureType: GestureType) = stringPreferencesKey("folder:$folderId:${gestureType.name}")
+    private fun folderGestureKey(folderId: Int, gestureType: GestureType) = stringPreferencesKey("$FOLDER_GESTURE_KEY_PREFIX$folderId:${gestureType.name}")
 
     private fun decodeFolderGesture(value: String?, gestureType: GestureType): GestureHandlerConfig {
         val default = if (gestureType == GestureType.SWIPE_UP) GestureHandlerConfig.OpenFolder else GestureHandlerConfig.NoOp
@@ -1054,6 +1073,8 @@ class PreferenceManager2 @Inject constructor(
         }
 
     companion object {
+        private const val FOLDER_GESTURE_KEY_PREFIX = "folder:"
+
         private val Context.preferencesDataStore by preferencesDataStore(
             name = "preferences",
             produceMigrations = { listOf(SharedPreferencesMigration(context = it).produceMigration()) },

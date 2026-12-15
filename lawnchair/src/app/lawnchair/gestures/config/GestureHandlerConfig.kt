@@ -146,7 +146,7 @@ sealed class GestureHandlerConfig {
      */
     @Serializable
     @SerialName("launchCoverApp")
-    data object LaunchCoverApp : Simple(R.string.gesture_handler_launch_cover_app, ::NoOpGestureHandler)
+    data object LaunchCoverApp : Simple(R.string.launch_cover_app, ::NoOpGestureHandler)
 
     @Serializable
     @SerialName("openApp")

@@ -63,14 +63,14 @@ public class PortraitStatesTouchController extends AbstractStateChangeTouchContr
             float[] coord = new float[]{ev.getX(), ev.getY()};
             mLauncher.getDragLayer().mapCoordInSelfToDescendant(mLauncher.getWorkspace(), coord);
                 if (mLauncher.getWorkspace()
-                        .isTouchOnIconWithSwipeGesture(coord[0], coord[1], true)) {
+                        .isTouchOnIconWithSwipeGesture(coord[0], coord[1], app.lawnchair.gestures.type.GestureType.SWIPE_UP)) {
                     return false;
                 }
         }
         // Lawnchair: same as above, but for icons docked in the hotseat (e.g. a cover-mode
         // folder), which isn't a Workspace descendant.
         if (mLauncher.getHotseat() != null
-                && mLauncher.getHotseat().isTouchOnIconWithSwipeGesture(ev.getX(), ev.getY(), true)) {
+                && mLauncher.getHotseat().isTouchOnIconWithSwipeGesture(ev.getX(), ev.getY(), app.lawnchair.gestures.type.GestureType.SWIPE_UP)) {
             return false;
         }
         // If we are swiping to all apps instead of overview, allow it from anywhere.
