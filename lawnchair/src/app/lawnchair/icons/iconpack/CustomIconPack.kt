@@ -189,7 +189,9 @@ class CustomIconPack(context: Context, packPackageName: String) : IconPack(conte
 
                     "iconupon" -> fallbackUpon = parseXml["img1"] ?: fallbackUpon
 
-                    "scale" -> parseXml["factor"]?.toFloatOrNull()?.let { fallbackScale = it.coerceIn(0.1f, 1f) }
+                    "scale" -> parseXml["factor"]?.toFloatOrNull()?.takeIf { it.isFinite() }?.let {
+                        fallbackScale = it.coerceIn(0.1f, 1f)
+                    }
 
                     "dynamic-clock" -> {
                         val drawableName = parseXml["drawable"]
