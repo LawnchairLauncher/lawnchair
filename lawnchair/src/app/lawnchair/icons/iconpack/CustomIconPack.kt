@@ -178,11 +178,6 @@ class CustomIconPack(context: Context, packPackageName: String) : IconPack(conte
                                 } else {
                                     val entry = IconEntry(packPackageName, drawableName, IconType.Normal)
                                     componentMap[parsed] = entry
-                                    if (!packageMap.containsKey(parsed.packageName)) {
-                                        packageMap[parsed.packageName] = entry
-                                    } else if (packageMap[parsed.packageName]?.name != entry.name) {
-                                        packageMap[parsed.packageName] = null
-                                    }
                                 }
                             }
                         }
@@ -218,6 +213,14 @@ class CustomIconPack(context: Context, packPackageName: String) : IconPack(conte
                     clockMap[componentName] = iconEntry
                 }
             }
+            // Index the final mappings by app: an app whose listed activities all use one icon gets
+            // it for any activity; one with different icons is ambiguous (null).
+            componentMap.entries
+                .groupBy({ it.key.packageName }, { it.value })
+                .forEach { (packageName, entries) ->
+                    val first = entries.first()
+                    packageMap[packageName] = first.takeIf { entries.all { it.name == first.name } }
+                }
         } catch (e: PackageManager.NameNotFoundException) {
             e.printStackTrace()
         } catch (e: XmlPullParserException) {

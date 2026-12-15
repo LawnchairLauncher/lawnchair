@@ -111,7 +111,7 @@ class LawnchairIconProvider @Inject constructor(
             return calendarEntry
         }
         // finally, look for normal icon
-        return iconPack.getIcon(componentName) ?: if (prefs.iconPackFallback.get()) {
+        return iconPack.getIcon(componentName) ?: if (usePackageFallback(componentName.packageName)) {
             // the pack's icon for another activity of the same app
             iconPack.getIconForPackage(componentName.packageName)
         } else {
@@ -178,6 +178,15 @@ class LawnchairIconProvider @Inject constructor(
 
         return resolveThemedIcon(packageName, componentName, iconEntry, iconDpi) ?: baseIcon
     }
+
+    /**
+     * Whether an app the icon pack doesn't list exactly may use the pack's icon for another of its
+     * activities. Off with themed icons (like the artwork fallback below), and for the live clock,
+     * which would otherwise lose its animated system icon to a static one.
+     */
+    private fun usePackageFallback(packageName: String): Boolean = prefs.iconPackFallback.get() &&
+        !themedIconsEnabled &&
+        packageName != mClock?.packageName
 
     /**
      * [appIcon] (an app the icon pack has no usable icon for) restyled with the pack's fallback
