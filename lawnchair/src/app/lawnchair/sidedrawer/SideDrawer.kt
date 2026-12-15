@@ -34,6 +34,7 @@ import com.android.launcher3.Insettable
 import com.android.launcher3.Launcher
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
+import com.android.launcher3.allapps.AllAppsStore
 import com.android.launcher3.allapps.AppInfoComparator
 import com.android.launcher3.compat.AlphabeticIndexCompat
 import com.android.launcher3.model.data.AppInfo
@@ -67,7 +68,11 @@ class SideDrawer private constructor(
     private val list = RecyclerView(launcher)
     private val strip = LetterStrip(launcher, textColor, accentColor)
     private val scrim = ColorDrawable(SCRIM_COLOR)
+    private val adapter = AppListAdapter()
     private var animator: ValueAnimator? = null
+
+    // Keeps the open drawer current when apps change, e.g. installs or the work profile pausing.
+    private val appsUpdateListener = AllAppsStore.OnUpdateListener { updateRows() }
 
     init {
         layoutParams = BaseDragLayer.LayoutParams(MATCH_PARENT, MATCH_PARENT)
@@ -77,12 +82,11 @@ class SideDrawer private constructor(
         scrim.alpha = 0
         background = scrim
 
-        val rows = loadRows()
         list.layoutManager = LinearLayoutManager(launcher)
-        list.adapter = AppListAdapter(rows)
+        list.adapter = adapter
         list.clipToPadding = false
         list.setPadding(0, dp(8f), 0, dp(8f))
-        strip.setSections(rows.mapIndexedNotNull { index, row -> (row as? Row.Header)?.let { it.letter to index } })
+        updateRows()
         strip.onSectionSelected = { position ->
             (list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(position, 0)
         }
@@ -120,6 +124,22 @@ class SideDrawer private constructor(
         }
         list.setPadding(list.paddingLeft, list.paddingTop, list.paddingRight, dp(8f) + taskbarHeight)
         panel.requestLayout()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        launcher.appsView.appsStore.addUpdateListener(appsUpdateListener)
+    }
+
+    override fun onDetachedFromWindow() {
+        launcher.appsView.appsStore.removeUpdateListener(appsUpdateListener)
+        super.onDetachedFromWindow()
+    }
+
+    private fun updateRows() {
+        val rows = loadRows()
+        adapter.setRows(rows)
+        strip.setSections(rows.mapIndexedNotNull { index, row -> (row as? Row.Header)?.let { it.letter to index } })
     }
 
     private fun loadRows(): List<Row> {
@@ -220,7 +240,14 @@ class SideDrawer private constructor(
         data class App(val info: AppInfo) : Row
     }
 
-    private inner class AppListAdapter(private val rows: List<Row>) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+    private inner class AppListAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+        private var rows: List<Row> = emptyList()
+
+        @SuppressLint("NotifyDataSetChanged")
+        fun setRows(rows: List<Row>) {
+            this.rows = rows
+            notifyDataSetChanged()
+        }
 
         override fun getItemCount() = rows.size
 

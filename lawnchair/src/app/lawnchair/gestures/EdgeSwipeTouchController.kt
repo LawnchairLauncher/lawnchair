@@ -88,7 +88,11 @@ class EdgeSwipeTouchController(
                     edge = null
                     return false
                 }
-                return inward > interceptSlop
+                if (inward <= interceptSlop) return false
+                // Taking the touch here: this event itself isn't delivered again, so a fast swipe
+                // that is already far enough has to trigger now.
+                maybeTrigger(current, ev)
+                return true
             }
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> edge = null
@@ -99,16 +103,21 @@ class EdgeSwipeTouchController(
     override fun onControllerTouchEvent(ev: MotionEvent): Boolean {
         val current = edge ?: return false
         when (ev.actionMasked) {
-            MotionEvent.ACTION_MOVE -> {
-                if (!triggered && inwardDistance(current, ev) >= triggerDistance) {
-                    triggered = true
-                    trigger(current)
-                }
-            }
+            MotionEvent.ACTION_MOVE -> maybeTrigger(current, ev)
+
+            // A second finger after this took the touch: cancel for the rest of the gesture.
+            MotionEvent.ACTION_POINTER_DOWN -> edge = null
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> edge = null
         }
         return true
+    }
+
+    private fun maybeTrigger(current: Edge, ev: MotionEvent) {
+        if (!triggered && inwardDistance(current, ev) >= triggerDistance) {
+            triggered = true
+            trigger(current)
+        }
     }
 
     private fun canTrigger() = launcher.isInState(LauncherState.NORMAL) &&

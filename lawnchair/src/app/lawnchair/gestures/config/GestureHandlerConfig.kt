@@ -136,11 +136,15 @@ sealed class GestureHandlerConfig {
     data object OpenSideDrawer :
         Simple(R.string.gesture_handler_open_side_drawer, ::OpenSideDrawerGestureHandler) {
         override val iconRes = R.drawable.ic_apps
+
+        override fun isExternallyInvokable() = true
     }
 
     @Serializable
     @SerialName("openFeed")
-    data object OpenFeed : Simple(R.string.gesture_handler_open_feed, ::OpenFeedGestureHandler)
+    data object OpenFeed : Simple(R.string.gesture_handler_open_feed, ::OpenFeedGestureHandler) {
+        override fun isExternallyInvokable() = true
+    }
 
     @Serializable
     @SerialName("openApp")
