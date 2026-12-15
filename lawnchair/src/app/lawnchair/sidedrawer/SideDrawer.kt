@@ -20,6 +20,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.WindowInsets
 import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -42,6 +43,7 @@ import com.android.launcher3.pm.UserCache
 import com.android.launcher3.touch.ItemClickHandler
 import com.android.launcher3.util.Themes
 import com.android.launcher3.views.BaseDragLayer
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -114,16 +116,26 @@ class SideDrawer private constructor(
             leftMargin = if (fromLeft) insets.left else 0
             rightMargin = if (fromLeft) 0 else insets.right
         }
-        // On large screens with 3-button navigation the taskbar draws the buttons over the bottom
-        // of the launcher without a bottom inset; keep the last apps clear of them.
+        // Keep the last apps clear of the navigation buttons, which can sit below the launcher's
+        // bottom inset (see bottomBarHeight).
+        val extraBottom = max(0, bottomBarHeight() - insets.bottom)
+        list.setPadding(list.paddingLeft, list.paddingTop, list.paddingRight, dp(8f) + extraBottom)
+        panel.requestLayout()
+    }
+
+    /**
+     * Height of whatever draws over the bottom of the screen: on large screens the launcher drops
+     * the navigation bar inset, expecting its taskbar there, so read the window's own inset too.
+     */
+    private fun bottomBarHeight(): Int {
         val grid = launcher.deviceProfile
-        val taskbarHeight = if (grid.isTaskbarPresent && !grid.deviceProperties.isGestureMode) {
-            grid.taskbarProfile.height
+        val taskbar = if (grid.isTaskbarPresent && !grid.deviceProperties.isGestureMode) grid.taskbarProfile.height else 0
+        val navBar = if (Utilities.ATLEAST_R) {
+            launcher.window?.decorView?.rootWindowInsets?.getInsets(WindowInsets.Type.navigationBars())?.bottom ?: 0
         } else {
             0
         }
-        list.setPadding(list.paddingLeft, list.paddingTop, list.paddingRight, dp(8f) + taskbarHeight)
-        panel.requestLayout()
+        return max(taskbar, navBar)
     }
 
     override fun onAttachedToWindow() {
