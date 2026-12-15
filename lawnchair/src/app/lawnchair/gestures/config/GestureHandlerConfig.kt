@@ -14,9 +14,11 @@ import app.lawnchair.gestures.handlers.OpenAppGestureHandler
 import app.lawnchair.gestures.handlers.OpenAppSearchGestureHandler
 import app.lawnchair.gestures.handlers.OpenAppTarget
 import app.lawnchair.gestures.handlers.OpenAssistantHandler
+import app.lawnchair.gestures.handlers.OpenFeedGestureHandler
 import app.lawnchair.gestures.handlers.OpenNotificationsHandler
 import app.lawnchair.gestures.handlers.OpenQuickSettingsHandler
 import app.lawnchair.gestures.handlers.OpenSearchGestureHandler
+import app.lawnchair.gestures.handlers.OpenSideDrawerGestureHandler
 import app.lawnchair.gestures.handlers.RecentsGestureHandler
 import app.lawnchair.gestures.handlers.SleepGestureHandler
 import app.lawnchair.theme.color.tokens.ColorTokens
@@ -128,6 +130,17 @@ sealed class GestureHandlerConfig {
         Simple(R.string.gesture_handler_open_assistant, ::OpenAssistantHandler) {
         override val iconRes = R.drawable.ic_mic_flat
     }
+
+    @Serializable
+    @SerialName("openSideDrawer")
+    data object OpenSideDrawer :
+        Simple(R.string.gesture_handler_open_side_drawer, ::OpenSideDrawerGestureHandler) {
+        override val iconRes = R.drawable.ic_apps
+    }
+
+    @Serializable
+    @SerialName("openFeed")
+    data object OpenFeed : Simple(R.string.gesture_handler_open_feed, ::OpenFeedGestureHandler)
 
     @Serializable
     @SerialName("openApp")

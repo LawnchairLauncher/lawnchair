@@ -1,0 +1,363 @@
+package app.lawnchair.sidedrawer
+
+import android.animation.ValueAnimator
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.os.UserManager
+import android.text.TextPaint
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.animation.DecelerateInterpolator
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.core.animation.doOnEnd
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import app.lawnchair.preferences2.PreferenceManager2
+import app.lawnchair.preferences2.firstCached
+import com.android.launcher3.AbstractFloatingView
+import com.android.launcher3.Insettable
+import com.android.launcher3.Launcher
+import com.android.launcher3.R
+import com.android.launcher3.Utilities
+import com.android.launcher3.allapps.AppInfoComparator
+import com.android.launcher3.compat.AlphabeticIndexCompat
+import com.android.launcher3.model.data.AppInfo
+import com.android.launcher3.pm.UserCache
+import com.android.launcher3.touch.ItemClickHandler
+import com.android.launcher3.util.Themes
+import com.android.launcher3.views.BaseDragLayer
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/**
+ * The side drawer: every app in alphabetical order, in a panel that slides in from the left or
+ * right screen edge. It's opened by the "Open side drawer" gesture action, from the edge an edge
+ * swipe started at (see [app.lawnchair.gestures.EdgeSwipeTouchController]). Tap an app to open it,
+ * drag along the letter strip to jump between sections, and tap outside the panel or press back to
+ * close it. Apps hidden from the app drawer are left out here too.
+ */
+@SuppressLint("ViewConstructor")
+class SideDrawer private constructor(
+    private val launcher: Launcher,
+    private val fromLeft: Boolean,
+) : AbstractFloatingView(launcher, null),
+    Insettable {
+
+    private val density = resources.displayMetrics.density
+    private val panelWidth = min((resources.displayMetrics.widthPixels * MAX_WIDTH_FRACTION).roundToInt(), dp(MAX_WIDTH_DP))
+    private val textColor = Themes.getAttrColor(launcher, R.attr.popupTextColor)
+    private val accentColor = Themes.getColorAccent(launcher)
+
+    private val panel = LinearLayout(launcher)
+    private val list = RecyclerView(launcher)
+    private val strip = LetterStrip(launcher, textColor, accentColor)
+    private val scrim = ColorDrawable(SCRIM_COLOR)
+    private var animator: ValueAnimator? = null
+
+    init {
+        layoutParams = BaseDragLayer.LayoutParams(MATCH_PARENT, MATCH_PARENT)
+        orientation = HORIZONTAL
+        // The edges are physical left/right, not start/end.
+        gravity = if (fromLeft) Gravity.LEFT else Gravity.RIGHT
+        scrim.alpha = 0
+        background = scrim
+
+        val rows = loadRows()
+        list.layoutManager = LinearLayoutManager(launcher)
+        list.adapter = AppListAdapter(rows)
+        list.clipToPadding = false
+        list.setPadding(0, dp(8f), 0, dp(8f))
+        strip.setSections(rows.mapIndexedNotNull { index, row -> (row as? Row.Header)?.let { it.letter to index } })
+        strip.onSectionSelected = { position ->
+            (list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(position, 0)
+        }
+
+        panel.orientation = HORIZONTAL
+        panel.background = panelBackground()
+        panel.clipToOutline = true
+        // The letter strip sits on the inner side, towards the middle of the screen. A horizontal
+        // LinearLayout lays out its children from the right in RTL, so the order follows that.
+        val listParams = LinearLayout.LayoutParams(0, MATCH_PARENT, 1f)
+        val stripParams = LinearLayout.LayoutParams(dp(STRIP_WIDTH_DP), MATCH_PARENT)
+        if (fromLeft != Utilities.isRtl(resources)) {
+            panel.addView(list, listParams)
+            panel.addView(strip, stripParams)
+        } else {
+            panel.addView(strip, stripParams)
+            panel.addView(list, listParams)
+        }
+        addView(panel, LayoutParams(panelWidth, MATCH_PARENT))
+    }
+
+    override fun setInsets(insets: Rect) {
+        panel.setPadding(0, insets.top, 0, insets.bottom)
+        (panel.layoutParams as MarginLayoutParams).apply {
+            leftMargin = if (fromLeft) insets.left else 0
+            rightMargin = if (fromLeft) 0 else insets.right
+        }
+        // On large screens with 3-button navigation the taskbar draws the buttons over the bottom
+        // of the launcher without a bottom inset; keep the last apps clear of them.
+        val grid = launcher.deviceProfile
+        val taskbarHeight = if (grid.isTaskbarPresent && !grid.deviceProperties.isGestureMode) {
+            grid.taskbarProfile.height
+        } else {
+            0
+        }
+        list.setPadding(list.paddingLeft, list.paddingTop, list.paddingRight, dp(8f) + taskbarHeight)
+        panel.requestLayout()
+    }
+
+    private fun loadRows(): List<Row> {
+        val hiddenApps = PreferenceManager2.getInstance(launcher).hiddenApps.firstCached()
+        val userCache = UserCache.INSTANCE.get(launcher)
+        val userManager = launcher.getSystemService(UserManager::class.java)
+        val index = AlphabeticIndexCompat(launcher)
+        return launcher.appsView.appsStore.apps
+            .filter { app ->
+                // Like the app drawer's main list: no Private Space apps, and no work apps while
+                // the work profile is paused.
+                val user = userCache.getUserInfo(app.user)
+                app.toComponentKey().toString() !in hiddenApps &&
+                    !user.isPrivate &&
+                    !(user.isWork && userManager?.isQuietModeEnabled(app.user) == true)
+            }
+            .sortedWith(AppInfoComparator(launcher))
+            // Grouping keeps each section in one block even where the collation order and the
+            // section index disagree (some locales).
+            .groupBy { app -> app.sectionName.ifEmpty { index.computeSectionName(app.title ?: "") } }
+            .flatMap { (section, apps) -> listOf(Row.Header(section)) + apps.map { Row.App(it) } }
+    }
+
+    private fun panelBackground() = GradientDrawable().apply {
+        setColor(Themes.getAttrColor(launcher, R.attr.popupColorPrimary))
+        // Round only the inner corners; the outer side is flush with the screen edge.
+        val r = Themes.getDialogCornerRadius(launcher)
+        cornerRadii = if (fromLeft) {
+            floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f)
+        } else {
+            floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
+        }
+    }
+
+    private fun open() {
+        // Open before it's added: adding it makes the launcher re-check whether back is handled.
+        mIsOpen = true
+        launcher.dragLayer.addView(this)
+        panel.translationX = offscreenTranslation()
+        animateTo(open = true) {}
+    }
+
+    private fun offscreenTranslation() = (if (fromLeft) -1 else 1) * (panelWidth + dp(OFFSCREEN_EXTRA_DP)).toFloat()
+
+    override fun handleClose(animate: Boolean) {
+        if (!mIsOpen) return
+        mIsOpen = false
+        if (animate) {
+            animateTo(open = false) { removeFromDragLayer() }
+        } else {
+            animator?.cancel()
+            removeFromDragLayer()
+        }
+    }
+
+    private fun animateTo(open: Boolean, onEnd: () -> Unit) {
+        animator?.cancel()
+        val offscreen = offscreenTranslation()
+        val from = if (open) 0f else 1f - panel.translationX / offscreen
+        animator = ValueAnimator.ofFloat(from, if (open) 1f else 0f).apply {
+            duration = ANIMATION_DURATION
+            interpolator = DecelerateInterpolator(1.5f)
+            addUpdateListener {
+                val progress = it.animatedValue as Float
+                panel.translationX = (1f - progress) * offscreen
+                scrim.alpha = (progress * 255).roundToInt()
+            }
+            doOnEnd { onEnd() }
+            start()
+        }
+    }
+
+    private fun removeFromDragLayer() {
+        launcher.dragLayer.removeView(this)
+    }
+
+    override fun isOfType(type: Int) = (type and TYPE_SIDE_DRAWER) != 0
+
+    override fun onControllerInterceptTouchEvent(ev: MotionEvent): Boolean {
+        // A touch outside the panel closes the drawer.
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN && !launcher.dragLayer.isEventOverView(panel, ev)) {
+            close(true)
+            return true
+        }
+        return false
+    }
+
+    private fun launch(iconView: View) {
+        // The launcher's own click handling (promise and archived apps, launch animation from the icon).
+        ItemClickHandler.INSTANCE.onClick(iconView)
+        close(true)
+    }
+
+    private fun dp(value: Float) = (value * density).roundToInt()
+
+    private sealed interface Row {
+        data class Header(val letter: String) : Row
+        data class App(val info: AppInfo) : Row
+    }
+
+    private inner class AppListAdapter(private val rows: List<Row>) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+
+        override fun getItemCount() = rows.size
+
+        override fun getItemViewType(position: Int) = if (rows[position] is Row.Header) VIEW_TYPE_HEADER else VIEW_TYPE_APP
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+            val view = if (viewType == VIEW_TYPE_HEADER) createHeaderView() else createAppView()
+            return object : RecyclerView.ViewHolder(view) {}
+        }
+
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+            when (val row = rows[position]) {
+                is Row.Header -> (holder.itemView as TextView).text = row.letter
+
+                is Row.App -> {
+                    val itemView = holder.itemView as LinearLayout
+                    val iconView = itemView.getChildAt(0) as ImageView
+                    iconView.setImageDrawable(row.info.newIcon(launcher))
+                    iconView.tag = row.info
+                    (itemView.getChildAt(1) as TextView).text = row.info.title
+                    itemView.contentDescription = row.info.contentDescription ?: row.info.title
+                    itemView.setOnClickListener { launch(iconView) }
+                }
+            }
+        }
+
+        private fun createHeaderView() = TextView(launcher).apply {
+            layoutParams = RecyclerView.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
+            setPadding(dp(20f), dp(12f), dp(16f), dp(4f))
+            setTextColor(accentColor)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            paint.isFakeBoldText = true
+        }
+
+        private fun createAppView() = LinearLayout(launcher).apply {
+            layoutParams = RecyclerView.LayoutParams(MATCH_PARENT, dp(ROW_HEIGHT_DP))
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16f), 0, dp(12f), 0)
+            isClickable = true
+            isFocusable = true
+            background = Themes.getAttrDrawable(launcher, android.R.attr.selectableItemBackground)
+            addView(ImageView(launcher), LinearLayout.LayoutParams(dp(ICON_SIZE_DP), dp(ICON_SIZE_DP)))
+            addView(
+                TextView(launcher).apply {
+                    setTextColor(textColor)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                },
+                LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = dp(16f) },
+            )
+        }
+    }
+
+    /** The A-Z strip: touch or drag along it to jump to a section of the app list. */
+    @SuppressLint("ViewConstructor")
+    private class LetterStrip(context: Context, textColor: Int, private val accentColor: Int) : View(context) {
+
+        private val maxLetterHeight = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 22f, resources.displayMetrics)
+        private val letterTextSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 12f, resources.displayMetrics)
+        private val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            textSize = letterTextSize
+            color = textColor
+        }
+        private val baseColor = textColor
+        private var sections: List<Pair<String, Int>> = emptyList()
+        private var selected = -1
+
+        var onSectionSelected: ((Int) -> Unit)? = null
+
+        fun setSections(sections: List<Pair<String, Int>>) {
+            this.sections = sections
+            invalidate()
+        }
+
+        private val letterHeight get() = if (sections.isEmpty()) 0f else min(maxLetterHeight, (height - paddingTop - paddingBottom).toFloat() / sections.size)
+
+        private val firstLetterTop get() = paddingTop + (height - paddingTop - paddingBottom - letterHeight * sections.size) / 2f
+
+        override fun onDraw(canvas: Canvas) {
+            val step = letterHeight
+            val top = firstLetterTop
+            // Shrink the letters when there isn't room for all of them (e.g. in landscape).
+            paint.textSize = min(letterTextSize, step * 0.85f)
+            val baselineOffset = (step - paint.descent() - paint.ascent()) / 2f
+            sections.forEachIndexed { i, (letter, _) ->
+                paint.color = if (i == selected) accentColor else baseColor
+                paint.isFakeBoldText = i == selected
+                canvas.drawText(letter, width / 2f, top + step * i + baselineOffset, paint)
+            }
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            if (sections.isEmpty()) return false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                    parent.requestDisallowInterceptTouchEvent(true)
+                    val index = ((event.y - firstLetterTop) / letterHeight).toInt().coerceIn(0, sections.lastIndex)
+                    if (index != selected) {
+                        selected = index
+                        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        onSectionSelected?.invoke(sections[index].second)
+                        invalidate()
+                    }
+                }
+
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    selected = -1
+                    invalidate()
+                }
+            }
+            return true
+        }
+    }
+
+    companion object {
+        private const val MAX_WIDTH_FRACTION = 0.8f
+        private const val MAX_WIDTH_DP = 360f
+        private const val STRIP_WIDTH_DP = 28f
+        private const val ROW_HEIGHT_DP = 56f
+        private const val ICON_SIZE_DP = 40f
+        private const val OFFSCREEN_EXTRA_DP = 48f
+        private const val ANIMATION_DURATION = 250L
+        private val SCRIM_COLOR = Color.argb(0x66, 0, 0, 0)
+
+        private const val VIEW_TYPE_HEADER = 0
+        private const val VIEW_TYPE_APP = 1
+
+        /** Opens the side drawer, sliding in from the left or right edge, unless it's already open. */
+        @JvmStatic
+        fun show(launcher: Launcher, fromLeft: Boolean) {
+            if (getOpenView<SideDrawer>(launcher, TYPE_SIDE_DRAWER) != null) return
+            closeAllOpenViews(launcher)
+            SideDrawer(launcher, fromLeft).open()
+        }
+    }
+}

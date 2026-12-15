@@ -45,6 +45,14 @@ fun GesturePreferences(
                 label = stringResource(id = R.string.gesture_two_finger_swipe_down),
             )
             GestureHandlerPreference(
+                adapter = prefs.leftEdgeSwipeGestureHandler.getAdapter(),
+                label = stringResource(id = R.string.gesture_left_edge_swipe),
+            )
+            GestureHandlerPreference(
+                adapter = prefs.rightEdgeSwipeGestureHandler.getAdapter(),
+                label = stringResource(id = R.string.gesture_right_edge_swipe),
+            )
+            GestureHandlerPreference(
                 adapter = prefs.homePressGestureHandler.getAdapter(),
                 label = stringResource(id = R.string.gesture_home_tap),
             )
