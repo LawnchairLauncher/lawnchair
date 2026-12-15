@@ -144,6 +144,10 @@ class VerticalSwipeTouchController(
         if (triggered) return true
         val velocity = computeVelocity(displacement.y - currentDisplacement, motionEvent.eventTime)
         if (velocity.absoluteValue > TRIGGER_VELOCITY) {
+            // A direction the icon under the finger has its own action for stays the icon's, also
+            // when the swipe turns around after it started the other way.
+            val direction = if (velocity < 0) BothAxesSwipeDetector.DIRECTION_UP else BothAxesSwipeDetector.DIRECTION_DOWN
+            if ((iconDirections and direction) != 0) return true
             triggered = true
             val effectivePointerCount = if (maxPointerCount >= 2) 2 else pointerCount
             if (velocity < 0) {
