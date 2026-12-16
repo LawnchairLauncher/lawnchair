@@ -46,6 +46,7 @@ import app.lawnchair.smartspace.model.SmartspaceDisplayMode
 import app.lawnchair.smartspace.model.SmartspaceMode
 import app.lawnchair.smartspace.model.SmartspaceTimeFormat
 import app.lawnchair.smartspace.model.Smartspacer
+import app.lawnchair.smartspace.provider.CalendarEventsProvider
 import app.lawnchair.smartspace.provider.SmartspaceProvider
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.components.controls.ClickablePreference
@@ -142,8 +143,36 @@ private fun LawnchairSmartspaceSettings(
                     }
                 }
         }
+        SmartspaceCalendarPreferences()
         SmartspaceLayoutPreferences(smartspaceProvider)
         SmartspaceDateAndTimePreferences()
+    }
+}
+
+@Composable
+private fun SmartspaceCalendarPreferences(
+    modifier: Modifier = Modifier,
+) {
+    val preferenceManager2 = preferenceManager2()
+    val calendarEnabled = preferenceManager2.smartspaceCalendarEvents.getAdapter().state.value
+    val context = LocalContext.current
+    val entries = remember(calendarEnabled) {
+        listOf(ListPreferenceEntry(value = "", label = { stringResource(id = R.string.smartspace_calendar_open_with_ask) })) +
+            CalendarEventsProvider.calendarApps(context).map { (packageName, label) ->
+                ListPreferenceEntry(value = packageName, label = { label.toString() })
+            }
+    }
+    ExpandAndShrink(visible = calendarEnabled, modifier = modifier) {
+        PreferenceGroup(
+            heading = stringResource(id = R.string.smartspace_calendar_events),
+            modifier = Modifier.padding(top = 8.dp),
+        ) {
+            ListPreference(
+                adapter = preferenceManager2.smartspaceCalendarApp.getAdapter(),
+                entries = entries,
+                label = stringResource(id = R.string.smartspace_calendar_open_with),
+            )
+        }
     }
 }
 

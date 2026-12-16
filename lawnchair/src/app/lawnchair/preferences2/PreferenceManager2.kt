@@ -791,6 +791,12 @@ class PreferenceManager2 @Inject constructor(
         defaultValue = false,
     )
 
+    /** Package name of the app calendar events open in; empty to offer every app that can show them. */
+    val smartspaceCalendarApp = preference(
+        key = stringPreferencesKey("smartspace_calendar_app"),
+        defaultValue = "",
+    )
+
     val smartspaceTorch = preference(
         key = booleanPreferencesKey("enable_smartspace_torch"),
         defaultValue = true,

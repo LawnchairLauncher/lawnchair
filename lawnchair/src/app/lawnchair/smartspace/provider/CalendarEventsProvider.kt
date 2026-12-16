@@ -15,6 +15,7 @@ import android.provider.CalendarContract
 import android.text.format.DateUtils
 import android.util.Log
 import app.lawnchair.BlankActivity
+import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.smartspace.model.SmartspaceAction
 import app.lawnchair.smartspace.model.SmartspaceScores
 import app.lawnchair.smartspace.model.SmartspaceTarget
@@ -24,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -33,8 +35,8 @@ import kotlinx.coroutines.flow.merge
 /**
  * Upcoming events from the calendars shown in the device's calendar apps. It reads Android's
  * calendar provider, which Google Calendar, Samsung Calendar and other calendar apps sync into, so
- * it works with whichever of them holds the events. Tapping an event opens it in the default
- * calendar app.
+ * it works with whichever of them holds the events. Tapping an event opens it in the calendar app
+ * chosen in settings, or offers every app that can show it.
  */
 class CalendarEventsProvider(context: Context) :
     SmartspaceDataSource(
@@ -58,7 +60,8 @@ class CalendarEventsProvider(context: Context) :
             },
         ).map { },
     )
-        .map { loadTargets() }
+        .combine(PreferenceManager2.getInstance(context).smartspaceCalendarApp.get()) { _, openWith -> openWith }
+        .map { loadTargets(it) }
         .flowOn(Dispatchers.IO)
         .distinctUntilChanged()
 
@@ -72,7 +75,7 @@ class CalendarEventsProvider(context: Context) :
         awaitClose { context.contentResolver.unregisterContentObserver(observer) }
     }
 
-    private fun loadTargets(): List<SmartspaceTarget> {
+    private fun loadTargets(openWith: String): List<SmartspaceTarget> {
         val now = System.currentTimeMillis()
         val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().also {
             ContentUris.appendId(it, now)
@@ -111,10 +114,10 @@ class CalendarEventsProvider(context: Context) :
             Log.w(TAG, "No calendar access", e)
             emptyList()
         }
-        return events.map { toTarget(it, now) }
+        return events.map { toTarget(it, now, openWith) }
     }
 
-    private fun toTarget(event: Event, now: Long): SmartspaceTarget {
+    private fun toTarget(event: Event, now: Long, openWith: String): SmartspaceTarget {
         val time = when {
             event.begin <= now -> context.getString(
                 R.string.smartspace_calendar_event_now,
@@ -136,13 +139,7 @@ class CalendarEventsProvider(context: Context) :
         val subtitle = event.location?.takeIf { it.isNotBlank() }
             ?.let { context.getString(R.string.smartspace_calendar_event_details, time, it) }
             ?: time
-        val intent = Intent(
-            Intent.ACTION_VIEW,
-            ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, event.id),
-        )
-            .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.begin)
-            .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.end)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val intent = openEventIntent(event, openWith)
         val id = "calendarEvent-${event.id}-${event.begin}"
         return SmartspaceTarget(
             id = id,
@@ -157,6 +154,39 @@ class CalendarEventsProvider(context: Context) :
             score = SmartspaceScores.SCORE_CALENDAR,
             featureType = SmartspaceTarget.FeatureType.FEATURE_CALENDAR,
         )
+    }
+
+    /**
+     * Opens [event] in the app chosen in settings ([openWith], a package name), or, when that's
+     * empty or the app is gone, offers every app that can show it.
+     */
+    private fun openEventIntent(event: Event, openWith: String): Intent {
+        val packageManager = context.packageManager
+        val intents = eventIntents(event.id).map {
+            it.putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.begin)
+                .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.end)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (openWith.isNotEmpty()) {
+            intents.map { Intent(it).setPackage(openWith) }
+                .firstOrNull { packageManager.resolveActivity(it, 0) != null }
+                ?.let { return it }
+        }
+        // One entry per app, in the form that app accepts.
+        val perApp = intents
+            .flatMap { intent -> packageManager.queryIntentActivities(intent, 0).map { it.activityInfo.packageName to intent } }
+            .filter { (packageName, _) -> packageName != context.packageName }
+            .distinctBy { (packageName, _) -> packageName }
+            .map { (packageName, intent) -> Intent(intent).setPackage(packageName) }
+        return when (perApp.size) {
+            0 -> intents.last()
+
+            1 -> perApp.single()
+
+            else -> Intent.createChooser(perApp.first(), null)
+                .putExtra(Intent.EXTRA_INITIAL_INTENTS, perApp.drop(1).toTypedArray())
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
     }
 
     override suspend fun requiresSetup(): Boolean = context.checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED
@@ -179,6 +209,29 @@ class CalendarEventsProvider(context: Context) :
         // Events in progress, and those starting in the next 12 hours, up to three of them.
         private const val LOOKAHEAD_MILLIS = 12 * DateUtils.HOUR_IN_MILLIS
         private const val MAX_EVENTS = 3
+
+        private const val EVENT_MIME_TYPE = "vnd.android.cursor.item/event"
+
+        /** Apps that can show a calendar event, as package name to label, for settings. */
+        fun calendarApps(context: Context): List<Pair<String, CharSequence>> {
+            val packageManager = context.packageManager
+            return eventIntents(1L)
+                .flatMap { packageManager.queryIntentActivities(it, 0) }
+                .map { it.activityInfo.packageName to it.loadLabel(packageManager) }
+                .filter { (packageName, _) -> packageName != context.packageName }
+                .distinctBy { (packageName, _) -> packageName }
+                .sortedBy { (_, label) -> label.toString().lowercase() }
+        }
+
+        // Calendar apps answer different forms of the same request: some (like Google Calendar)
+        // want the event's type, others (like Samsung Calendar) only the bare event link.
+        private fun eventIntents(eventId: Long): List<Intent> {
+            val uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId)
+            return listOf(
+                Intent(Intent.ACTION_VIEW).setDataAndType(uri, EVENT_MIME_TYPE),
+                Intent(Intent.ACTION_VIEW, uri),
+            )
+        }
 
         private val PROJECTION = arrayOf(
             CalendarContract.Instances.EVENT_ID,
