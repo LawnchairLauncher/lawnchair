@@ -169,6 +169,11 @@ public class LauncherClient {
         intentFilter.addDataSchemeSpecificPart("com.google.android.googlequicksearchbox", 0);
         intentFilter.addDataSchemeSpecificPart(FeedBridge.REVANCED_GSA_PACKAGE, 0);
         mActivity.registerReceiver(googleInstallListener, intentFilter);
+        // The install receiver above is unregistered with the activity, but the signature cache
+        // outlives it for as long as this process does. A provider reinstalled with a different
+        // signing key in between stays trusted under its old certificate for this client, so
+        // re-read the cached hashes before anything consults them.
+        FeedBridge.refreshSignatures(activity);
 
         if (apiVersion <= 0) {
             loadApiVersion(activity);

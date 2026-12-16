@@ -178,9 +178,7 @@ class FeedBridge(private val context: Context) {
         private val whitelist = Collections.synchronizedMap(mutableMapOf<String, Long?>())
 
         fun initializeWhitelist(context: Context) {
-            dynamicWhitelistPackages.forEach { pkg ->
-                whitelist[pkg] = getSignatureHash(context, pkg)
-            }
+            refreshSignatures(context)
             whitelist["ua.itaysonlab.homefeeder"] = 0x887456ed
             whitelist["launcher.libre.dev"] = 0x2e9dbab5
             whitelist[SmartspacerConstants.SMARTSPACER_PACKAGE_NAME] = 0x15c6e36f
@@ -193,6 +191,18 @@ class FeedBridge(private val context: Context) {
         fun refreshSignature(context: Context, packageName: String?) {
             if (packageName != null && packageName in dynamicWhitelistPackages) {
                 whitelist[packageName] = getSignatureHash(context, packageName)
+            }
+        }
+
+        /**
+         * Re-reads every dynamically trusted certificate. Called when a launcher client starts,
+         * because the install receiver that normally keeps these fresh is not registered while
+         * the launcher activity is gone, even though the process may survive across a reinstall.
+         */
+        @JvmStatic
+        fun refreshSignatures(context: Context) {
+            dynamicWhitelistPackages.forEach { pkg ->
+                whitelist[pkg] = getSignatureHash(context, pkg)
             }
         }
 
