@@ -524,6 +524,10 @@
     <string name="battery_charging_percentage_charging_time">"%1$d%% — Full in %2$s"</string>
 
     <string name="smartspace_widget">At a Glance</string>
+    <string name="smartspace_calendar_events">Calendar events</string>
+    <string name="smartspace_calendar_event_now">Now · until %1$s</string>
+    <string name="smartspace_calendar_event_details">%1$s · %2$s</string>
+    <string name="smartspace_calendar_event_untitled">(No title)</string>
     <string name="smartspace_display_mode_label">Layout</string>
     <string name="smartspace_display_mode_swipe">Swipe between cards</string>
     <string name="smartspace_display_mode_stacked">Show all, one per row</string>

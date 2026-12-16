@@ -786,6 +786,11 @@ class PreferenceManager2 @Inject constructor(
         defaultValue = true,
     )
 
+    val smartspaceCalendarEvents = preference(
+        key = booleanPreferencesKey("enable_smartspace_calendar_events"),
+        defaultValue = false,
+    )
+
     val smartspaceTorch = preference(
         key = booleanPreferencesKey("enable_smartspace_torch"),
         defaultValue = true,
