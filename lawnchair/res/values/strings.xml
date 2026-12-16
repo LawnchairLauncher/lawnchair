@@ -529,7 +529,7 @@
     <string name="smartspace_calendar_event_details">%1$s · %2$s</string>
     <string name="smartspace_calendar_event_untitled">(No title)</string>
     <string name="smartspace_calendar_open_with">Open events in</string>
-    <string name="smartspace_calendar_open_with_ask">Ask every time</string>
+    <string name="smartspace_calendar_open_with_default">System default</string>
     <string name="smartspace_display_mode_label">Layout</string>
     <string name="smartspace_display_mode_swipe">Swipe between cards</string>
     <string name="smartspace_display_mode_stacked">Show all, one per row</string>

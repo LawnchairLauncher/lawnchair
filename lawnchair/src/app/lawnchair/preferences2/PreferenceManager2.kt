@@ -791,7 +791,7 @@ class PreferenceManager2 @Inject constructor(
         defaultValue = false,
     )
 
-    /** Package name of the app calendar events open in; empty to offer every app that can show them. */
+    /** Package name of the app calendar events open in; empty for the app Android picks. */
     val smartspaceCalendarApp = preference(
         key = stringPreferencesKey("smartspace_calendar_app"),
         defaultValue = "",

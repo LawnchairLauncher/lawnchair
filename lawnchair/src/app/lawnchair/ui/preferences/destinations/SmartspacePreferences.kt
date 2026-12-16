@@ -157,7 +157,7 @@ private fun SmartspaceCalendarPreferences(
     val calendarEnabled = preferenceManager2.smartspaceCalendarEvents.getAdapter().state.value
     val context = LocalContext.current
     val entries = remember(calendarEnabled) {
-        listOf(ListPreferenceEntry(value = "", label = { stringResource(id = R.string.smartspace_calendar_open_with_ask) })) +
+        listOf(ListPreferenceEntry(value = "", label = { stringResource(id = R.string.smartspace_calendar_open_with_default) })) +
             CalendarEventsProvider.calendarApps(context).map { (packageName, label) ->
                 ListPreferenceEntry(value = packageName, label = { label.toString() })
             }

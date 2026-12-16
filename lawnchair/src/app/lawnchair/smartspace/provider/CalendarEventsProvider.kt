@@ -36,7 +36,7 @@ import kotlinx.coroutines.flow.merge
  * Upcoming events from the calendars shown in the device's calendar apps. It reads Android's
  * calendar provider, which Google Calendar, Samsung Calendar and other calendar apps sync into, so
  * it works with whichever of them holds the events. Tapping an event opens it in the calendar app
- * chosen in settings, or offers every app that can show it.
+ * chosen in settings, or in the one Android picks.
  */
 class CalendarEventsProvider(context: Context) :
     SmartspaceDataSource(
@@ -157,36 +157,17 @@ class CalendarEventsProvider(context: Context) :
     }
 
     /**
-     * Opens [event] in the app chosen in settings ([openWith], a package name), or, when that's
-     * empty or the app is gone, offers every app that can show it.
+     * Opens [event] in the app chosen in settings ([openWith], a package name). When that's empty,
+     * or the app can't open it, Android picks the app as usual.
      */
     private fun openEventIntent(event: Event, openWith: String): Intent {
-        val packageManager = context.packageManager
-        val intents = eventIntents(event.id).map {
-            it.putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.begin)
-                .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.end)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        if (openWith.isNotEmpty()) {
-            intents.map { Intent(it).setPackage(openWith) }
-                .firstOrNull { packageManager.resolveActivity(it, 0) != null }
-                ?.let { return it }
-        }
-        // One entry per app, in the form that app accepts.
-        val perApp = intents
-            .flatMap { intent -> packageManager.queryIntentActivities(intent, 0).map { it.activityInfo.packageName to intent } }
-            .filter { (packageName, _) -> packageName != context.packageName }
-            .distinctBy { (packageName, _) -> packageName }
-            .map { (packageName, intent) -> Intent(intent).setPackage(packageName) }
-        return when (perApp.size) {
-            0 -> intents.last()
-
-            1 -> perApp.single()
-
-            else -> Intent.createChooser(perApp.first(), null)
-                .putExtra(Intent.EXTRA_INITIAL_INTENTS, perApp.drop(1).toTypedArray())
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
+        val intent = eventIntent(event.id)
+            .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.begin)
+            .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.end)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (openWith.isEmpty()) return intent
+        val chosen = Intent(intent).setPackage(openWith)
+        return if (context.packageManager.resolveActivity(chosen, 0) != null) chosen else intent
     }
 
     override suspend fun requiresSetup(): Boolean = context.checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED
@@ -215,23 +196,19 @@ class CalendarEventsProvider(context: Context) :
         /** Apps that can show a calendar event, as package name to label, for settings. */
         fun calendarApps(context: Context): List<Pair<String, CharSequence>> {
             val packageManager = context.packageManager
-            return eventIntents(1L)
-                .flatMap { packageManager.queryIntentActivities(it, 0) }
+            return packageManager.queryIntentActivities(eventIntent(1L), 0)
                 .map { it.activityInfo.packageName to it.loadLabel(packageManager) }
                 .filter { (packageName, _) -> packageName != context.packageName }
                 .distinctBy { (packageName, _) -> packageName }
                 .sortedBy { (_, label) -> label.toString().lowercase() }
         }
 
-        // Calendar apps answer different forms of the same request: some (like Google Calendar)
-        // want the event's type, others (like Samsung Calendar) only the bare event link.
-        private fun eventIntents(eventId: Long): List<Intent> {
-            val uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId)
-            return listOf(
-                Intent(Intent.ACTION_VIEW).setDataAndType(uri, EVENT_MIME_TYPE),
-                Intent(Intent.ACTION_VIEW, uri),
-            )
-        }
+        // The standard "view event" request, which Google Calendar, Samsung Calendar and other
+        // calendar apps answer.
+        private fun eventIntent(eventId: Long): Intent = Intent(Intent.ACTION_VIEW).setDataAndType(
+            ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId),
+            EVENT_MIME_TYPE,
+        )
 
         private val PROJECTION = arrayOf(
             CalendarContract.Instances.EVENT_ID,
