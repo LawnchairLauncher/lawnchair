@@ -6,6 +6,8 @@ data class SmartspaceTarget(
     val baseAction: SmartspaceAction? = null,
     val score: Float = 0f,
     val featureType: FeatureType,
+    /** The key of the [app.lawnchair.smartspace.provider.SmartspaceDataSource] that made this target. */
+    val sourceKey: String? = null,
 ) {
 
     enum class FeatureType {

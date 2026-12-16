@@ -6,17 +6,23 @@ import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
 import android.content.Context
 import android.util.AttributeSet
+import android.view.Gravity
 import android.view.View
 import android.view.View.MeasureSpec.EXACTLY
 import android.view.View.MeasureSpec.makeMeasureSpec
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import androidx.core.view.isVisible
 import androidx.viewpager.widget.ViewPager
+import app.lawnchair.preferences2.PreferenceManager2
+import app.lawnchair.smartspace.model.SmartspaceDisplayMode
 import app.lawnchair.smartspace.model.SmartspaceTarget
 import app.lawnchair.smartspace.provider.SmartspaceProvider
 import app.lawnchair.util.repeatOnAttached
 import com.android.launcher3.R
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 
@@ -27,13 +33,24 @@ class BcSmartspaceView @JvmOverloads constructor(
 ) : FrameLayout(context, attrs) {
 
     private val provider = SmartspaceProvider.INSTANCE.get(context)
+    private val prefs = PreferenceManager2.getInstance(context)
 
     private lateinit var viewPager: ViewPager
     private lateinit var indicator: PageIndicator
+
+    // Holds every card, one per row, in SmartspaceDisplayMode.STACKED.
+    private lateinit var cardStack: LinearLayout
     private val adapter = CardPagerAdapter(context)
     private var scrollState = ViewPager.SCROLL_STATE_IDLE
-    private var pendingTargets: List<SmartspaceTarget>? = null
+    private var pendingUpdate: Update? = null
+    private var currentUpdate: Update? = null
     private var runningAnimation: Animator? = null
+    private val cardHeight = resources.getDimensionPixelSize(R.dimen.enhanced_smartspace_height)
+    private val minSideBySideCardWidth =
+        resources.getDimensionPixelSize(R.dimen.smartspace_side_by_side_min_card_width)
+    private var sideBySideSlots = 1
+
+    private val displayMode get() = currentUpdate?.mode ?: SmartspaceDisplayMode.SWIPE
 
     override fun onFinishInflate() {
         super.onFinishInflate()
@@ -56,18 +73,28 @@ class BcSmartspaceView @JvmOverloads constructor(
             override fun onPageScrollStateChanged(state: Int) {
                 scrollState = state
                 if (state == 0) {
-                    pendingTargets?.let {
-                        pendingTargets = null
+                    pendingUpdate?.let {
+                        pendingUpdate = null
                         onSmartspaceTargetsUpdate(it)
                     }
                 }
             }
         })
 
+        cardStack = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            isVisible = false
+        }
+        addView(cardStack, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
+
         val targets = if (previewMode) provider.previewTargets else provider.targets
         repeatOnAttached {
             viewPager.adapter = adapter
-            targets
+            combine(
+                targets,
+                prefs.smartspaceDisplayMode.get(),
+                prefs.smartspaceSideBySideExcludedSources.get(),
+            ) { targets, mode, excludedSources -> Update(targets, mode, excludedSources) }
                 .onEach(::onSmartspaceTargetsUpdate)
                 .launchIn(this)
         }
@@ -75,8 +102,12 @@ class BcSmartspaceView @JvmOverloads constructor(
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val height = MeasureSpec.getSize(heightMeasureSpec)
-        val smartspaceHeight =
-            context.resources.getDimensionPixelSize(R.dimen.enhanced_smartspace_height)
+        // The height the cards need at full size; shorter widgets scale them down to fit.
+        val smartspaceHeight = if (displayMode == SmartspaceDisplayMode.STACKED) {
+            cardHeight * cardStack.childCount.coerceAtLeast(1)
+        } else {
+            cardHeight
+        }
         if (height <= 0 || height >= smartspaceHeight) {
             super.onMeasure(widthMeasureSpec, heightMeasureSpec)
             scaleX = 1f
@@ -96,36 +127,88 @@ class BcSmartspaceView @JvmOverloads constructor(
         pivotY = smartspaceHeight.toFloat() / 2f
     }
 
-    override fun setOnLongClickListener(l: OnLongClickListener?) {
-        viewPager.setOnLongClickListener(l)
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        val slots = ((w - paddingLeft - paddingRight) / minSideBySideCardWidth).coerceIn(1, MAX_SIDE_BY_SIDE_CARDS)
+        if (slots == sideBySideSlots) return
+        sideBySideSlots = slots
+        if (displayMode != SmartspaceDisplayMode.SIDE_BY_SIDE) return
+        post { currentUpdate?.let(::onSmartspaceTargetsUpdate) }
     }
 
-    private fun onSmartspaceTargetsUpdate(targets: List<SmartspaceTarget>) {
+    override fun setOnLongClickListener(l: OnLongClickListener?) {
+        viewPager.setOnLongClickListener(l)
+        cardStack.setOnLongClickListener(l)
+    }
+
+    private fun onSmartspaceTargetsUpdate(update: Update) {
         if (adapter.count > 1 && scrollState != ViewPager.SCROLL_STATE_IDLE) {
-            pendingTargets = targets
+            pendingUpdate = update
             return
         }
+        val modeChanged = update.mode != currentUpdate?.mode
+        currentUpdate = update
 
-        val sortedTargets = targets.sortedByDescending { it.score }.toMutableList()
+        val sortedTargets = update.targets.sortedByDescending { it.score }
+        val stacked = update.mode == SmartspaceDisplayMode.STACKED
+        viewPager.isVisible = !stacked
+        cardStack.isVisible = stacked
+        cardStack.removeAllViews()
+        if (stacked) {
+            adapter.setPages(emptyList())
+            indicator.setNumPages(0)
+            sortedTargets.forEach {
+                cardStack.addView(adapter.createCard(cardStack, it), LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, cardHeight))
+            }
+            requestLayout()
+            return
+        }
+        if (modeChanged) requestLayout()
+
+        val pages = when (update.mode) {
+            SmartspaceDisplayMode.SIDE_BY_SIDE -> sideBySidePages(sortedTargets, update.excludedSources)
+            else -> sortedTargets.map { listOf(it) }
+        }.toMutableList()
         val isRtl = layoutDirection == LAYOUT_DIRECTION_RTL
         val currentItem = viewPager.currentItem
         val index = if (isRtl) adapter.count - currentItem else currentItem
         if (isRtl) {
-            sortedTargets.reverse()
+            pages.reverse()
         }
 
-        val oldCard = adapter.getCardAtPosition(currentItem)
-        adapter.setTargets(sortedTargets)
+        val oldPage = adapter.getPageViewAtPosition(currentItem)
+        adapter.setPages(pages)
         val count = adapter.count
-        if (isRtl) {
+        if (isRtl && count > 0) {
             viewPager.setCurrentItem((count - index).coerceIn(0 until count), false)
         }
-        indicator.setNumPages(targets.size)
-        oldCard?.let { animateSmartspaceUpdate(it) }
+        indicator.setNumPages(pages.size)
+        oldPage?.let { animateSmartspaceUpdate(it) }
         adapter.notifyDataSetChanged()
     }
 
-    private fun animateSmartspaceUpdate(oldCard: BcSmartspaceCard) {
+    /**
+     * Puts the cards from sources that share the bar on one page, as many as fit, where the first
+     * of them would be; every other card keeps a page of its own.
+     */
+    private fun sideBySidePages(
+        sortedTargets: List<SmartspaceTarget>,
+        excludedSources: Set<String>,
+    ): List<List<SmartspaceTarget>> {
+        val shared = sortedTargets
+            .filter { it.sourceKey != null && it.sourceKey !in excludedSources }
+            .take(sideBySideSlots)
+        if (shared.size < 2) return sortedTargets.map { listOf(it) }
+        return sortedTargets.mapNotNull { target ->
+            when {
+                target === shared.first() -> shared
+                shared.any { it === target } -> null
+                else -> listOf(target)
+            }
+        }
+    }
+
+    private fun animateSmartspaceUpdate(oldCard: View) {
         if (runningAnimation != null || oldCard.parent != null) return
 
         val animParent = viewPager.parent as ViewGroup
@@ -162,5 +245,15 @@ class BcSmartspaceView @JvmOverloads constructor(
         })
         runningAnimation = animator
         animator.start()
+    }
+
+    private data class Update(
+        val targets: List<SmartspaceTarget>,
+        val mode: SmartspaceDisplayMode,
+        val excludedSources: Set<String>,
+    )
+
+    companion object {
+        private const val MAX_SIDE_BY_SIDE_CARDS = 4
     }
 }

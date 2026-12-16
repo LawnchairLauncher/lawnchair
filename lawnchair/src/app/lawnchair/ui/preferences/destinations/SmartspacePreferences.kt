@@ -42,6 +42,7 @@ import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.smartspace.SmartspaceViewContainer
 import app.lawnchair.smartspace.model.LawnchairSmartspace
 import app.lawnchair.smartspace.model.SmartspaceCalendar
+import app.lawnchair.smartspace.model.SmartspaceDisplayMode
 import app.lawnchair.smartspace.model.SmartspaceMode
 import app.lawnchair.smartspace.model.SmartspaceTimeFormat
 import app.lawnchair.smartspace.model.Smartspacer
@@ -141,7 +142,63 @@ private fun LawnchairSmartspaceSettings(
                     }
                 }
         }
+        SmartspaceLayoutPreferences(smartspaceProvider)
         SmartspaceDateAndTimePreferences()
+    }
+}
+
+@Composable
+private fun SmartspaceLayoutPreferences(
+    smartspaceProvider: SmartspaceProvider,
+    modifier: Modifier = Modifier,
+) {
+    val preferenceManager2 = preferenceManager2()
+    val displayModeAdapter = preferenceManager2.smartspaceDisplayMode.getAdapter()
+    val excludedSourcesAdapter = preferenceManager2.smartspaceSideBySideExcludedSources.getAdapter()
+    val displayMode = displayModeAdapter.state.value
+    val entries = remember {
+        SmartspaceDisplayMode.entries.map { mode ->
+            ListPreferenceEntry(value = mode, label = { stringResource(id = mode.labelResourceId) })
+        }
+    }
+
+    Column(modifier = modifier) {
+        PreferenceGroup(
+            heading = stringResource(id = R.string.smartspace_display_mode_label),
+            description = stringResource(id = R.string.smartspace_display_mode_stacked_description)
+                .takeIf { displayMode == SmartspaceDisplayMode.STACKED },
+            modifier = Modifier.padding(top = 8.dp),
+        ) {
+            ListPreference(
+                adapter = displayModeAdapter,
+                entries = entries,
+                label = stringResource(id = R.string.smartspace_display_mode_label),
+            )
+        }
+        ExpandAndShrink(visible = displayMode == SmartspaceDisplayMode.SIDE_BY_SIDE) {
+            PreferenceGroup(
+                heading = stringResource(id = R.string.smartspace_side_by_side_heading),
+                modifier = Modifier.padding(top = 8.dp),
+            ) {
+                val excludedSources = excludedSourcesAdapter.state.value
+                smartspaceProvider.dataSources
+                    .asSequence()
+                    .filter { it.isAvailable }
+                    .forEach { source ->
+                        key(source.sourceKey) {
+                            SwitchPreference(
+                                checked = source.sourceKey !in excludedSources,
+                                onCheckedChange = { checked ->
+                                    excludedSourcesAdapter.onChange(
+                                        if (checked) excludedSources - source.sourceKey else excludedSources + source.sourceKey,
+                                    )
+                                },
+                                label = stringResource(id = source.providerName),
+                            )
+                        }
+                    }
+            }
+        }
     }
 }
 

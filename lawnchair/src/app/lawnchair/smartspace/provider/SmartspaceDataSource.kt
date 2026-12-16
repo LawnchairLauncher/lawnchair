@@ -3,6 +3,7 @@ package app.lawnchair.smartspace.provider
 import android.app.Activity
 import android.content.Context
 import android.util.Log
+import androidx.datastore.preferences.core.Preferences
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.smartspace.model.SmartspaceTarget
 import com.patrykmichalik.opto.domain.Preference
@@ -22,6 +23,9 @@ sealed class SmartspaceDataSource(
     getEnabledPref: PreferenceManager2.() -> Preference<Boolean, Boolean, *>,
 ) {
     val enabledPref = getEnabledPref(PreferenceManager2.getInstance(context))
+
+    /** Identifies this source in settings; the key of its enabled preference, which never changes. */
+    val sourceKey: String get() = (enabledPref.key as Preferences.Key<*>).name
     open val isAvailable: Boolean = true
 
     protected abstract val internalTargets: Flow<List<SmartspaceTarget>>
@@ -32,7 +36,7 @@ sealed class SmartspaceDataSource(
         .onStart {
             if (requiresSetup()) throw RequiresSetupException()
         }
-        .map { State(targets = it) }
+        .map { targets -> State(targets = targets.map { it.copy(sourceKey = sourceKey) }) }
         .catch {
             if (it is RequiresSetupException) {
                 emit(

@@ -44,6 +44,7 @@ import app.lawnchair.qsb.providers.QsbSearchProvider
 import app.lawnchair.search.algorithms.LawnchairSearchAlgorithm
 import app.lawnchair.search.algorithms.engine.provider.web.WebSearchProvider
 import app.lawnchair.smartspace.model.SmartspaceCalendar
+import app.lawnchair.smartspace.model.SmartspaceDisplayMode
 import app.lawnchair.smartspace.model.SmartspaceMode
 import app.lawnchair.smartspace.model.SmartspaceTimeFormat
 import app.lawnchair.theme.color.ColorMode
@@ -760,6 +761,19 @@ class PreferenceManager2 @Inject constructor(
         parse = { SmartspaceMode.fromString(it) },
         save = { it.toString() },
         onSet = { reloadHelper.recreate() },
+    )
+
+    val smartspaceDisplayMode = preference(
+        key = stringPreferencesKey("smartspace_display_mode"),
+        defaultValue = SmartspaceDisplayMode.SWIPE,
+        parse = { SmartspaceDisplayMode.fromString(it) },
+        save = { it.key },
+    )
+
+    /** Sources whose cards don't share the bar in [SmartspaceDisplayMode.SIDE_BY_SIDE]; new sources do. */
+    val smartspaceSideBySideExcludedSources = preference(
+        key = stringSetPreferencesKey("smartspace_side_by_side_excluded_sources"),
+        defaultValue = setOf(),
     )
 
     val smartspaceAagWidget = preference(

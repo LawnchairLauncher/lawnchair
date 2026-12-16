@@ -524,6 +524,12 @@
     <string name="battery_charging_percentage_charging_time">"%1$d%% — Full in %2$s"</string>
 
     <string name="smartspace_widget">At a Glance</string>
+    <string name="smartspace_display_mode_label">Layout</string>
+    <string name="smartspace_display_mode_swipe">Swipe between cards</string>
+    <string name="smartspace_display_mode_stacked">Show all, one per row</string>
+    <string name="smartspace_display_mode_side_by_side">Side by side</string>
+    <string name="smartspace_display_mode_stacked_description">Make the widget taller to give each card more room</string>
+    <string name="smartspace_side_by_side_heading">Show side by side</string>
     <string name="smartspace_widget_description">What to show</string>
 
     <!-- Data and time format settings -->
