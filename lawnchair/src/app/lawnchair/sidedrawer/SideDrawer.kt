@@ -69,6 +69,8 @@ class SideDrawer private constructor(
     private val customWidthDp = prefs.sideDrawerCustomWidth.firstCached()
     private val lettersAtEdge = prefs.sideDrawerLettersAtEdge.firstCached()
     private var panelWidth = standardWidth()
+    private var horizontalInsets = 0
+    private var currentRows: List<Row> = emptyList()
     private val textColor = Themes.getAttrColor(launcher, R.attr.popupTextColor)
     private val accentColor = Themes.getColorAccent(launcher)
 
@@ -118,6 +120,8 @@ class SideDrawer private constructor(
     }
 
     override fun setInsets(insets: Rect) {
+        horizontalInsets = insets.left + insets.right
+        setPanelWidth(widthFor(currentRows))
         panel.setPadding(0, insets.top, 0, insets.bottom)
         (panel.layoutParams as MarginLayoutParams).apply {
             leftMargin = if (fromLeft) insets.left else 0
@@ -159,6 +163,7 @@ class SideDrawer private constructor(
 
     private fun updateRows() {
         val rows = loadRows()
+        currentRows = rows
         adapter.setRows(rows)
         strip.setSections(rows.mapIndexedNotNull { index, row -> (row as? Row.Header)?.let { it.letter to index } })
         setPanelWidth(widthFor(rows))
@@ -176,8 +181,8 @@ class SideDrawer private constructor(
     private fun standardWidth() = min((screenWidth() * MAX_WIDTH_FRACTION).roundToInt(), dp(MAX_WIDTH_DP))
 
     private fun widthFor(rows: List<Row>): Int {
-        // Leave room beside the panel to tap and close it.
-        val maxWidth = (screenWidth() * MAX_SET_WIDTH_FRACTION).roundToInt()
+        // Leave room beside the panel to tap and close it, within the system bars.
+        val maxWidth = ((screenWidth() - horizontalInsets) * MAX_SET_WIDTH_FRACTION).roundToInt()
         return when (widthMode) {
             SideDrawerWidth.STANDARD -> standardWidth()
 
