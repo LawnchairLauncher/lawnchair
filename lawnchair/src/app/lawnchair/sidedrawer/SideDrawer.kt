@@ -43,6 +43,7 @@ import com.android.launcher3.pm.UserCache
 import com.android.launcher3.touch.ItemClickHandler
 import com.android.launcher3.util.Themes
 import com.android.launcher3.views.BaseDragLayer
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -52,7 +53,8 @@ import kotlin.math.roundToInt
  * right screen edge. It's opened by the "Open side drawer" gesture action, from the edge an edge
  * swipe started at (see [app.lawnchair.gestures.EdgeSwipeTouchController]). Tap an app to open it,
  * drag along the letter strip to jump between sections, and tap outside the panel or press back to
- * close it. Apps hidden from the app drawer are left out here too.
+ * close it. Apps hidden from the app drawer are left out here too. Its width and the letter strip's
+ * layout are set under Settings > Gestures > Side drawer.
  */
 @SuppressLint("ViewConstructor")
 class SideDrawer private constructor(
@@ -62,13 +64,17 @@ class SideDrawer private constructor(
     Insettable {
 
     private val density = resources.displayMetrics.density
-    private val panelWidth = min((resources.displayMetrics.widthPixels * MAX_WIDTH_FRACTION).roundToInt(), dp(MAX_WIDTH_DP))
+    private val prefs = PreferenceManager2.getInstance(launcher)
+    private val widthMode = prefs.sideDrawerWidth.firstCached()
+    private val customWidthDp = prefs.sideDrawerCustomWidth.firstCached()
+    private val lettersAtEdge = prefs.sideDrawerLettersAtEdge.firstCached()
+    private var panelWidth = standardWidth()
     private val textColor = Themes.getAttrColor(launcher, R.attr.popupTextColor)
     private val accentColor = Themes.getColorAccent(launcher)
 
     private val panel = LinearLayout(launcher)
     private val list = RecyclerView(launcher)
-    private val strip = LetterStrip(launcher, textColor, accentColor)
+    private val strip = LetterStrip(launcher, textColor, accentColor, prefs.sideDrawerLettersFullHeight.firstCached())
     private val scrim = ColorDrawable(SCRIM_COLOR)
     private val adapter = AppListAdapter()
     private var animator: ValueAnimator? = null
@@ -96,11 +102,12 @@ class SideDrawer private constructor(
         panel.orientation = HORIZONTAL
         panel.background = panelBackground()
         panel.clipToOutline = true
-        // The letter strip sits on the inner side, towards the middle of the screen. A horizontal
-        // LinearLayout lays out its children from the right in RTL, so the order follows that.
+        // The letter strip sits on the inner side, towards the middle of the screen, or next to the
+        // screen edge if set. A horizontal LinearLayout lays out its children from the right in
+        // RTL, so the order follows that.
         val listParams = LinearLayout.LayoutParams(0, MATCH_PARENT, 1f)
         val stripParams = LinearLayout.LayoutParams(dp(STRIP_WIDTH_DP), MATCH_PARENT)
-        if (fromLeft != Utilities.isRtl(resources)) {
+        if ((fromLeft != Utilities.isRtl(resources)) != lettersAtEdge) {
             panel.addView(list, listParams)
             panel.addView(strip, stripParams)
         } else {
@@ -154,7 +161,41 @@ class SideDrawer private constructor(
         val rows = loadRows()
         adapter.setRows(rows)
         strip.setSections(rows.mapIndexedNotNull { index, row -> (row as? Row.Header)?.let { it.letter to index } })
+        setPanelWidth(widthFor(rows))
     }
+
+    private fun setPanelWidth(width: Int) {
+        if (width == panelWidth) return
+        panelWidth = width
+        panel.layoutParams?.let {
+            it.width = width
+            panel.requestLayout()
+        }
+    }
+
+    private fun standardWidth() = min((screenWidth() * MAX_WIDTH_FRACTION).roundToInt(), dp(MAX_WIDTH_DP))
+
+    private fun widthFor(rows: List<Row>): Int {
+        // Leave room beside the panel to tap and close it.
+        val maxWidth = (screenWidth() * MAX_SET_WIDTH_FRACTION).roundToInt()
+        return when (widthMode) {
+            SideDrawerWidth.STANDARD -> standardWidth()
+
+            SideDrawerWidth.CUSTOM -> min(dp(customWidthDp.toFloat()), maxWidth)
+
+            SideDrawerWidth.FIT -> {
+                // Measure with a label like the rows' own, so the theme's font is used.
+                val labelPaint = createLabelView().paint
+                val longestLabel = rows.maxOfOrNull { row ->
+                    (row as? Row.App)?.info?.title?.let { labelPaint.measureText(it, 0, it.length) } ?: 0f
+                } ?: 0f
+                val rest = ROW_PADDING_START_DP + ICON_SIZE_DP + LABEL_MARGIN_DP + ROW_PADDING_END_DP + STRIP_WIDTH_DP
+                (dp(rest) + ceil(longestLabel).toInt()).coerceIn(min(dp(MIN_WIDTH_DP), maxWidth), maxWidth)
+            }
+        }
+    }
+
+    private fun screenWidth() = resources.displayMetrics.widthPixels
 
     private fun loadRows(): List<Row> {
         val hiddenApps = PreferenceManager2.getInstance(launcher).hiddenApps.firstCached()
@@ -300,26 +341,36 @@ class SideDrawer private constructor(
             layoutParams = RecyclerView.LayoutParams(MATCH_PARENT, dp(ROW_HEIGHT_DP))
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16f), 0, dp(12f), 0)
+            setPaddingRelative(dp(ROW_PADDING_START_DP), 0, dp(ROW_PADDING_END_DP), 0)
             isClickable = true
             isFocusable = true
             background = Themes.getAttrDrawable(launcher, android.R.attr.selectableItemBackground)
             addView(ImageView(launcher), LinearLayout.LayoutParams(dp(ICON_SIZE_DP), dp(ICON_SIZE_DP)))
             addView(
-                TextView(launcher).apply {
-                    setTextColor(textColor)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-                    maxLines = 1
-                    ellipsize = TextUtils.TruncateAt.END
-                },
-                LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = dp(16f) },
+                createLabelView(),
+                LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = dp(LABEL_MARGIN_DP) },
             )
         }
     }
 
-    /** The A-Z strip: touch or drag along it to jump to a section of the app list. */
+    private fun createLabelView() = TextView(launcher).apply {
+        setTextColor(textColor)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, LABEL_TEXT_SIZE_SP)
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+    }
+
+    /**
+     * The A-Z strip: touch or drag along it to jump to a section of the app list. The letters are
+     * grouped in the middle, or spread over the full height with [spreadFullHeight].
+     */
     @SuppressLint("ViewConstructor")
-    private class LetterStrip(context: Context, textColor: Int, private val accentColor: Int) : View(context) {
+    private class LetterStrip(
+        context: Context,
+        textColor: Int,
+        private val accentColor: Int,
+        private val spreadFullHeight: Boolean,
+    ) : View(context) {
 
         private val maxLetterHeight = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 22f, resources.displayMetrics)
         private val letterTextSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 12f, resources.displayMetrics)
@@ -341,7 +392,11 @@ class SideDrawer private constructor(
             invalidate()
         }
 
-        private val letterHeight get() = if (sections.isEmpty()) 0f else min(maxLetterHeight, (height - paddingTop - paddingBottom).toFloat() / sections.size)
+        private val letterHeight: Float get() {
+            if (sections.isEmpty()) return 0f
+            val evenShare = (height - paddingTop - paddingBottom).toFloat() / sections.size
+            return if (spreadFullHeight) evenShare else min(maxLetterHeight, evenShare)
+        }
 
         private val firstLetterTop get() = paddingTop + (height - paddingTop - paddingBottom - letterHeight * sections.size) / 2f
 
@@ -385,9 +440,15 @@ class SideDrawer private constructor(
     companion object {
         private const val MAX_WIDTH_FRACTION = 0.8f
         private const val MAX_WIDTH_DP = 360f
+        private const val MAX_SET_WIDTH_FRACTION = 0.9f
+        private const val MIN_WIDTH_DP = 160f
         private const val STRIP_WIDTH_DP = 28f
         private const val ROW_HEIGHT_DP = 56f
+        private const val ROW_PADDING_START_DP = 16f
+        private const val ROW_PADDING_END_DP = 12f
         private const val ICON_SIZE_DP = 40f
+        private const val LABEL_MARGIN_DP = 16f
+        private const val LABEL_TEXT_SIZE_SP = 16f
         private const val OFFSCREEN_EXTRA_DP = 48f
         private const val ANIMATION_DURATION = 250L
         private val SCRIM_COLOR = Color.argb(0x66, 0, 0, 0)
