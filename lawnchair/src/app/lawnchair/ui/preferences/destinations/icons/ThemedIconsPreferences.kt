@@ -21,7 +21,6 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -34,7 +33,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -276,9 +274,6 @@ private fun ReorderableListItemScope.SystemThemedIconsSwitch(
         },
         endWidget = {
             Switch(
-                modifier = Modifier
-                    .padding(start = 12.dp, top = 12.dp, bottom = 12.dp)
-                    .height(24.dp),
                 checked = true,
                 onCheckedChange = {},
                 enabled = false,
@@ -291,9 +286,6 @@ private fun ReorderableListItemScope.SystemThemedIconsSwitch(
                 },
             )
         },
-        colors = ListItemDefaults.colors(
-            containerColor = Color.Transparent,
-        ),
     )
 }
 
