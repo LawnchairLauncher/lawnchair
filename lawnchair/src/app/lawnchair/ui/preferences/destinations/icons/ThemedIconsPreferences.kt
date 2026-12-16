@@ -261,15 +261,6 @@ fun ThemedIconsPreferences(
             }
         }
     }
-
-    LaunchedEffect(themedIconPacks, themedIconPackAdapter.state.value) {
-        if (themedIconPacks.isNotEmpty() &&
-            themedIconPackAdapter.state.value.isNotEmpty() &&
-            themedIconPacks.none { it.packageName == themedIconPackAdapter.state.value }
-        ) {
-            themedIconPackAdapter.onChange("")
-        }
-    }
 }
 
 @Composable
