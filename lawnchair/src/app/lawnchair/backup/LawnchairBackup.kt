@@ -142,6 +142,7 @@ class LawnchairBackup(
         private const val SWAP_DIR_NAME = "restore_swap"
         private const val SWAP_MOVED_FILE_NAME = "moved"
         private const val SWAP_COMMITTED_FILE_NAME = "committed"
+        private const val SWAP_REPLACED_FILE_NAME = "replaced"
 
         const val INCLUDE_LAYOUT_AND_SETTINGS = 1 shl 0
         const val INCLUDE_WALLPAPER = 1 shl 1
@@ -181,7 +182,8 @@ class LawnchairBackup(
          * files again.
          */
         fun applyPendingRestore(context: Context) {
-            rollBackSwap(context)
+            // Leave a staged restore for later while files from an earlier swap aren't all back.
+            if (!rollBackSwap(context)) return
             val stagingDir = pendingRestoreDir(context)
             if (!stagingDir.exists()) return
             val replacements = mutableListOf<Pair<File, File>>()
@@ -214,6 +216,8 @@ class LawnchairBackup(
                         .filter { it.exists() }
                 val swapDir = swapDir(context)
                 swapDir.mkdirs()
+                // Record what's being replaced first, so a rollback removes exactly those files.
+                File(swapDir, SWAP_REPLACED_FILE_NAME).writeText(replacements.joinToString("\n") { it.second.path })
                 current.forEach { file ->
                     val aside = File(swapDir, "${file.parentFile!!.name}/${file.name}")
                     aside.parentFile!!.mkdirs()
@@ -241,15 +245,17 @@ class LawnchairBackup(
 
         /**
          * Settles a swap that [applyPendingRestore] didn't get to the end of. Once it was committed,
-         * only the moved-aside files are left to delete. Otherwise the restored files are removed
-         * and the moved files go back where they were. Safe to run again if it's cut short itself.
+         * only the moved-aside files are left to delete. Otherwise the files the swap put in place
+         * are removed and the moved files go back where they were. Returns false, keeping what
+         * isn't back yet for the next start, if a file can't be moved back. Safe to run again if
+         * it's cut short itself.
          */
-        private fun rollBackSwap(context: Context) {
+        private fun rollBackSwap(context: Context): Boolean {
             val swapDir = swapDir(context)
-            if (!swapDir.exists()) return
+            if (!swapDir.exists()) return true
             if (File(swapDir, SWAP_COMMITTED_FILE_NAME).exists()) {
                 deleteWithMarkerLast(swapDir, SWAP_COMMITTED_FILE_NAME)
-                return
+                return true
             }
             Log.w(TAG, "Rolling back a restore that didn't complete")
             val destinations = getFiles(context, forRestore = true).values
@@ -257,16 +263,26 @@ class LawnchairBackup(
             pendingFinishFile(context).delete()
             val moved = File(swapDir, SWAP_MOVED_FILE_NAME)
             if (moved.exists()) {
-                // Every current file had been moved aside, so these can only be restored ones.
-                destinations.forEach { it.delete() }
+                // Every file being replaced had been moved aside, so these can only be restored ones.
+                File(swapDir, SWAP_REPLACED_FILE_NAME).takeIf { it.exists() }?.readLines().orEmpty()
+                    .filter { it.isNotBlank() }
+                    .forEach { File(it).delete() }
                 moved.delete()
             }
             val originalDirs = (destinations.mapNotNull { it.parentFile } + databasesDir(context)).associateBy { it.name }
+            var allBack = true
             swapDir.listFiles { file -> file.isDirectory }.orEmpty().forEach { movedDir ->
                 val originalDir = originalDirs[movedDir.name] ?: return@forEach
-                movedDir.listFiles().orEmpty().forEach { it.renameTo(File(originalDir, it.name)) }
+                movedDir.listFiles().orEmpty().forEach {
+                    if (!it.renameTo(File(originalDir, it.name))) allBack = false
+                }
+            }
+            if (!allBack) {
+                Log.e(TAG, "Couldn't move every file back; trying again on the next start")
+                return false
             }
             swapDir.deleteRecursively()
+            return true
         }
 
         // Deletes a directory with its marker file last, so a deletion cut short still has it.
