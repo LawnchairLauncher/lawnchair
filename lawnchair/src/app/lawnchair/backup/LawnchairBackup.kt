@@ -232,7 +232,10 @@ class LawnchairBackup(
             try {
                 val info = started.inputStream().use { BackupInfo.parseFrom(it) }
                 DeviceGridState(info.gridState).writeToPrefs(context, true)
-                RestoreDbTask.performRestore(context, ModelDbController(context))
+                // performRestore reports most failures by returning false rather than throwing.
+                check(RestoreDbTask.performRestore(context, ModelDbController(context))) {
+                    "The restored launcher database failed verification"
+                }
             } catch (t: Throwable) {
                 Log.e(TAG, "Failed to finish restoring the backup; dropping the restored layout", t)
                 discardRestoredLayout(context)
