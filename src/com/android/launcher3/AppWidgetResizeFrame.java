@@ -1,5 +1,6 @@
 package com.android.launcher3;
 
+import app.lawnchair.smartspace.SmartspaceWidgetSizer;
 import static com.android.launcher3.CellLayout.SPRING_LOADED_PROGRESS;
 import static com.android.launcher3.LauncherAnimUtils.LAYOUT_HEIGHT;
 import static com.android.launcher3.LauncherAnimUtils.LAYOUT_WIDTH;
@@ -612,6 +613,8 @@ public class AppWidgetResizeFrame extends AbstractFloatingView implements View.O
 
         // We are done with resizing the widget. Save the widget size & position to LauncherModel
         resizeWidgetIfNeeded(true);
+        // LC-Note: At a Glance keeps the size the user picks as its smallest size.
+        SmartspaceWidgetSizer.onResizedByUser(mWidgetView);
         mLauncher.getStatsLogManager()
                 .logger()
                 .withInstanceId(logInstanceId)

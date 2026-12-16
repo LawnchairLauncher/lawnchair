@@ -161,6 +161,7 @@ class BcSmartspaceView @JvmOverloads constructor(
                 cardStack.addView(adapter.createCard(cardStack, it), LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, cardHeight))
             }
             requestLayout()
+            refitWidget()
             return
         }
         if (modeChanged) requestLayout()
@@ -185,6 +186,17 @@ class BcSmartspaceView @JvmOverloads constructor(
         indicator.setNumPages(pages.size)
         oldPage?.let { animateSmartspaceUpdate(it) }
         adapter.notifyDataSetChanged()
+        refitWidget()
+    }
+
+    /**
+     * Sizes the home screen widget this view is in, if any: one row per card when every card is
+     * shown, otherwise the size the user set (see [SmartspaceWidgetSizer]).
+     */
+    fun refitWidget() {
+        if (previewMode) return
+        val rows = if (displayMode == SmartspaceDisplayMode.STACKED) cardStack.childCount else 0
+        post { SmartspaceWidgetSizer.fitRows(this, rows) }
     }
 
     /**
