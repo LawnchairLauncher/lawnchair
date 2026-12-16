@@ -475,10 +475,25 @@ public class LauncherClient {
     }
 
     private static void loadApiVersion(Context context) {
-        ResolveInfo resolveService = context.getPackageManager().resolveService(
-                getIntent(context, FeedBridge.useBridge(context)), PackageManager.GET_META_DATA);
-        apiVersion = resolveService == null || resolveService.serviceInfo.metaData == null ?
-                1 :
-                resolveService.serviceInfo.metaData.getInt("service.api.version", 1);
+        boolean useBridge = FeedBridge.useBridge(context);
+        int version = readApiVersion(context, getIntent(context, useBridge), 0);
+        if (useBridge && version == 0) {
+            // Transparent bridges forward overlay transactions to the stock Google overlay but
+            // declare no service.api.version of their own, so keep reading the backend's
+            // advertised version; otherwise API-gated calls (redraw after a device profile
+            // change, surface attachment) silently fall back to the legacy path. Providers that
+            // serve the feed themselves, such as ReVanced GSA, declare their own metadata.
+            version = readApiVersion(context, getIntent(context, false), 1);
+        }
+        apiVersion = version == 0 ? 1 : version;
+    }
+
+    private static int readApiVersion(Context context, Intent intent, int defaultValue) {
+        ResolveInfo resolveService = context.getPackageManager()
+                .resolveService(intent, PackageManager.GET_META_DATA);
+        if (resolveService == null || resolveService.serviceInfo.metaData == null) {
+            return defaultValue;
+        }
+        return resolveService.serviceInfo.metaData.getInt("service.api.version", defaultValue);
     }
 }
