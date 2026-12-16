@@ -73,7 +73,8 @@ class LawnchairApp : LauncherApplication() {
     override fun onCreate() {
         // A restored backup is moved into place before super.onCreate() starts loading the
         // launcher's settings and databases (see LawnchairBackup.restore).
-        val restoredBackup = if (isMainProcess()) LawnchairBackup.applyPendingRestore(this) else null
+        val isMainProcess = isMainProcess()
+        if (isMainProcess) LawnchairBackup.applyPendingRestore(this)
         super.onCreate()
         instance = this
         QuickStepContract.sRecentsDisabled = !recentsEnabled
@@ -82,7 +83,7 @@ class LawnchairApp : LauncherApplication() {
         // Framework crash workaround on Android 15 and below, see DecorReattachGuard.
         DecorReattachGuard.install(this)
         scheduleBaselineProfileInstall()
-        restoredBackup?.let { LawnchairBackup.finishPendingRestore(this, it) }
+        if (isMainProcess) LawnchairBackup.finishPendingRestore(this)
     }
 
     private fun isMainProcess(): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {

@@ -3,6 +3,7 @@ package app.lawnchair.backup
 import android.annotation.SuppressLint
 import android.app.WallpaperManager
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -18,6 +19,7 @@ import app.lawnchair.wallpaper.WallpaperManagerCompat
 import com.android.launcher3.BuildConfig
 import com.android.launcher3.LauncherAppState
 import com.android.launcher3.LauncherFiles
+import com.android.launcher3.LauncherSettings
 import com.android.launcher3.R
 import com.android.launcher3.model.DeviceGridState
 import com.android.launcher3.model.ModelDbController
@@ -26,6 +28,7 @@ import com.google.protobuf.Timestamp
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -132,6 +135,9 @@ class LawnchairBackup(
         private const val TAG = "LawnchairBackup"
         private const val PENDING_RESTORE_DIR_NAME = "pending_restore"
         private const val PENDING_RESTORE_READY_FILE_NAME = "ready"
+        private const val PENDING_RESTORE_FINISH_FILE_NAME = "pending_restore_finish.pb"
+        private const val RESTORING_SUFFIX = ".restoring"
+        private const val STARTED_SUFFIX = ".started"
 
         const val INCLUDE_LAYOUT_AND_SETTINGS = 1 shl 0
         const val INCLUDE_WALLPAPER = 1 shl 1
@@ -160,35 +166,47 @@ class LawnchairBackup(
 
         /**
          * Moves a restore staged by [restore] into place. Call it when the app starts, before
-         * anything reads the launcher's settings or databases. Returns the restored backup's info
-         * when it applied one; pass that to [finishPendingRestore] once the app is set up.
+         * anything reads the launcher's settings or databases, then call [finishPendingRestore]
+         * once the app is set up. Nothing is replaced unless the staged files are complete, the
+         * staged layout database opens, and every file was copied next to its destination.
          */
-        fun applyPendingRestore(context: Context): BackupInfo? {
+        fun applyPendingRestore(context: Context) {
             val stagingDir = pendingRestoreDir(context)
-            if (!stagingDir.exists()) return null
-            if (!File(stagingDir, PENDING_RESTORE_READY_FILE_NAME).exists()) {
-                // Left by a restore that was interrupted while staging.
-                stagingDir.deleteRecursively()
-                return null
-            }
-            return try {
-                val info = File(stagingDir, INFO_FILE_NAME).inputStream().use { BackupInfo.parseFrom(it) }
-                // Start from clean databases, as the restore always has (this also drops stale
-                // -wal/-shm/-journal files that SQLite would otherwise apply to the restored ones).
-                context.getDatabasePath(LAUNCHER_DB_FILE_NAME).parentFile?.deleteRecursively()
+            if (!stagingDir.exists()) return
+            val replacements = mutableListOf<Pair<File, File>>()
+            try {
+                // Without the marker, the restore was interrupted while staging.
+                if (!File(stagingDir, PENDING_RESTORE_READY_FILE_NAME).exists()) return
+                val stagedLauncherDb = File(stagingDir, LAUNCHER_DB_FILE_NAME)
+                if (stagedLauncherDb.exists() && !opensAsLauncherDb(stagedLauncherDb)) {
+                    Log.e(TAG, "Not restoring the backup: its launcher database can't be read")
+                    return
+                }
                 getFiles(context, forRestore = true).forEach { (name, destination) ->
                     val staged = File(stagingDir, name)
                     if (!staged.exists()) return@forEach
                     destination.parentFile?.mkdirs()
+                    val copy = File(destination.path + RESTORING_SUFFIX)
+                    replacements += copy to destination
+                    staged.copyTo(copy, overwrite = true)
+                }
+                // Every file is in place next to its destination; swap them in. Start from clean
+                // databases, as the restore always has (this also drops stale -wal/-shm/-journal
+                // files that SQLite would otherwise apply to the restored ones).
+                context.getDatabasePath(LAUNCHER_DB_FILE_NAME).parentFile
+                    ?.listFiles { file -> !file.name.endsWith(RESTORING_SUFFIX) }
+                    ?.forEach { it.deleteRecursively() }
+                replacements.forEach { (copy, destination) ->
                     // SharedPreferences would restore a leftover backup file over the new one.
                     File(destination.path + ".bak").delete()
-                    staged.copyTo(destination, overwrite = true)
+                    if (!copy.renameTo(destination)) throw IOException("Can't move $copy into place")
                 }
-                info
+                replacements.clear()
+                File(stagingDir, INFO_FILE_NAME).copyTo(pendingFinishFile(context), overwrite = true)
             } catch (t: Throwable) {
                 Log.e(TAG, "Failed to apply the restored backup", t)
-                null
             } finally {
+                replacements.forEach { (copy, _) -> copy.delete() }
                 stagingDir.deleteRecursively()
             }
         }
@@ -196,11 +214,49 @@ class LawnchairBackup(
         /**
          * Completes a restore applied by [applyPendingRestore], once the app is set up: records
          * the backup's grid so it isn't migrated, and prepares the restored launcher database.
+         * Runs again on the next start if the process ended before it was done. If it fails, or
+         * the previous attempt never finished, the restored layout is dropped, so the launcher
+         * starts from its default layout instead of failing on every start.
          */
-        fun finishPendingRestore(context: Context, info: BackupInfo) {
-            DeviceGridState(info.gridState).writeToPrefs(context, true)
-            RestoreDbTask.performRestore(context, ModelDbController(context))
+        fun finishPendingRestore(context: Context) {
+            val pending = pendingFinishFile(context)
+            val started = File(pending.path + STARTED_SUFFIX)
+            if (started.exists()) {
+                Log.e(TAG, "The last attempt to finish the restore didn't complete; dropping the restored layout")
+                discardRestoredLayout(context)
+                started.delete()
+                pending.delete()
+                return
+            }
+            if (!pending.exists() || !pending.renameTo(started)) return
+            try {
+                val info = started.inputStream().use { BackupInfo.parseFrom(it) }
+                DeviceGridState(info.gridState).writeToPrefs(context, true)
+                RestoreDbTask.performRestore(context, ModelDbController(context))
+            } catch (t: Throwable) {
+                Log.e(TAG, "Failed to finish restoring the backup; dropping the restored layout", t)
+                discardRestoredLayout(context)
+            } finally {
+                started.delete()
+            }
         }
+
+        private fun opensAsLauncherDb(file: File): Boolean = try {
+            SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+                db.rawQuery("SELECT COUNT(*) FROM ${LauncherSettings.Favorites.TABLE_NAME}", null).use { it.moveToFirst() }
+            }
+        } catch (e: Exception) {
+            false
+        }
+
+        // Without a launcher database, the launcher creates one with its default layout.
+        private fun discardRestoredLayout(context: Context) {
+            context.getDatabasePath(LAUNCHER_DB_FILE_NAME).parentFile
+                ?.listFiles { file -> file.name.startsWith("launcher") || file.name.startsWith(RESTORED_DB_FILE_NAME) }
+                ?.forEach { it.delete() }
+        }
+
+        private fun pendingFinishFile(context: Context) = File(context.filesDir, PENDING_RESTORE_FINISH_FILE_NAME)
 
         private fun pendingRestoreDir(context: Context) = File(context.filesDir, PENDING_RESTORE_DIR_NAME)
 
