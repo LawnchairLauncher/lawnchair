@@ -6,8 +6,10 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.util.Log
 import androidx.core.graphics.drawable.toBitmap
 import app.lawnchair.LawnchairProto.BackupInfo
+import app.lawnchair.data.AppDatabase
 import app.lawnchair.util.hasFlag
 import app.lawnchair.util.scaleDownTo
 import app.lawnchair.util.scaleDownToDisplaySize
@@ -57,19 +59,29 @@ class LawnchairBackup(
         wallpaper = tmpWallpaper?.scaleDownToDisplaySize(context)
     }
 
+    /**
+     * Restores the selected contents; the caller then restarts the app.
+     *
+     * The layout and settings are only staged here. [applyPendingRestore] moves them into place
+     * when the app next starts, before anything has read them, like Launcher3's own restore: this
+     * process holds them in memory (SharedPreferences, DataStore, open databases) and would write
+     * that state back over files restored underneath it, losing e.g. the backup's grid size.
+     */
     suspend fun restore(selectedContents: Int) {
         val handlers = mutableMapOf<String, suspend (InputStream) -> Unit>()
         val contents = selectedContents and info.contents
-        if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
-            handlers.putAll(
-                getFiles(context, forRestore = true).mapValues { entry ->
-                    {
-                        val file = entry.value
-                        file.parentFile?.mkdirs()
-                        file.outputStream().use { out -> it.copyTo(out) }
-                    }
-                },
-            )
+        val stageLayout = contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)
+        val stagingDir = pendingRestoreDir(context)
+        if (stageLayout) {
+            withContext(Dispatchers.IO) {
+                stagingDir.deleteRecursively()
+                stagingDir.mkdirs()
+            }
+            getFiles(context, forRestore = true).keys.forEach { name ->
+                handlers[name] = { input ->
+                    File(stagingDir, name).outputStream().use { out -> input.copyTo(out) }
+                }
+            }
         }
         if (contents.hasFlag(INCLUDE_WALLPAPER)) {
             handlers[WALLPAPER_FILE_NAME] = {
@@ -77,14 +89,14 @@ class LawnchairBackup(
                 wallpaperManager.setBitmap(BitmapFactory.decodeStream(it))
             }
         }
-        context.getDatabasePath(LAUNCHER_DB_FILE_NAME).parentFile?.deleteRecursively()
         readZip(handlers)
-        // Written after the zip has been extracted: the backed up preferences file is one of
-        // the restored entries, so writing the grid state first would let it be overwritten.
-        DeviceGridState(info.gridState).writeToPrefs(context, true)
-
-        val dbController = ModelDbController(context)
-        RestoreDbTask.performRestore(context, dbController)
+        if (stageLayout) {
+            withContext(Dispatchers.IO) {
+                File(stagingDir, INFO_FILE_NAME).outputStream().use { info.writeTo(it) }
+                // Written last, so only a completely staged restore is ever applied.
+                File(stagingDir, PENDING_RESTORE_READY_FILE_NAME).createNewFile()
+            }
+        }
     }
 
     private suspend fun readZip(handlers: Map<String, suspend (InputStream) -> Unit>) {
@@ -117,6 +129,10 @@ class LawnchairBackup(
         const val LAUNCHER_DB_FILE_NAME = "launcher.db"
         const val RESTORED_DB_FILE_NAME = "restored.db"
 
+        private const val TAG = "LawnchairBackup"
+        private const val PENDING_RESTORE_DIR_NAME = "pending_restore"
+        private const val PENDING_RESTORE_READY_FILE_NAME = "ready"
+
         const val INCLUDE_LAYOUT_AND_SETTINGS = 1 shl 0
         const val INCLUDE_WALLPAPER = 1 shl 1
 
@@ -142,8 +158,57 @@ class LawnchairBackup(
             )
         }
 
+        /**
+         * Moves a restore staged by [restore] into place. Call it when the app starts, before
+         * anything reads the launcher's settings or databases. Returns the restored backup's info
+         * when it applied one; pass that to [finishPendingRestore] once the app is set up.
+         */
+        fun applyPendingRestore(context: Context): BackupInfo? {
+            val stagingDir = pendingRestoreDir(context)
+            if (!stagingDir.exists()) return null
+            if (!File(stagingDir, PENDING_RESTORE_READY_FILE_NAME).exists()) {
+                // Left by a restore that was interrupted while staging.
+                stagingDir.deleteRecursively()
+                return null
+            }
+            return try {
+                val info = File(stagingDir, INFO_FILE_NAME).inputStream().use { BackupInfo.parseFrom(it) }
+                // Start from clean databases, as the restore always has (this also drops stale
+                // -wal/-shm/-journal files that SQLite would otherwise apply to the restored ones).
+                context.getDatabasePath(LAUNCHER_DB_FILE_NAME).parentFile?.deleteRecursively()
+                getFiles(context, forRestore = true).forEach { (name, destination) ->
+                    val staged = File(stagingDir, name)
+                    if (!staged.exists()) return@forEach
+                    destination.parentFile?.mkdirs()
+                    // SharedPreferences would restore a leftover backup file over the new one.
+                    File(destination.path + ".bak").delete()
+                    staged.copyTo(destination, overwrite = true)
+                }
+                info
+            } catch (t: Throwable) {
+                Log.e(TAG, "Failed to apply the restored backup", t)
+                null
+            } finally {
+                stagingDir.deleteRecursively()
+            }
+        }
+
+        /**
+         * Completes a restore applied by [applyPendingRestore], once the app is set up: records
+         * the backup's grid so it isn't migrated, and prepares the restored launcher database.
+         */
+        fun finishPendingRestore(context: Context, info: BackupInfo) {
+            DeviceGridState(info.gridState).writeToPrefs(context, true)
+            RestoreDbTask.performRestore(context, ModelDbController(context))
+        }
+
+        private fun pendingRestoreDir(context: Context) = File(context.filesDir, PENDING_RESTORE_DIR_NAME)
+
         @SuppressLint("MissingPermission")
         suspend fun create(context: Context, contents: Int, screenshotBitmap: Bitmap, fileUri: Uri) {
+            // Room keeps recent changes (e.g. app drawer folders, icon overrides) in its
+            // write-ahead log until a checkpoint; write them into the database file it backs up.
+            AppDatabase.INSTANCE.get(context).checkpoint()
             val idp = LauncherAppState.getIDP(context)
             val createdAt = Timestamp.newBuilder()
                 .setSeconds(System.currentTimeMillis() / 1000)
