@@ -100,11 +100,6 @@ class LawnchairIconProvider @Inject constructor(
             return overrideItem.toIconEntry()
         }
 
-        // if forced monochrome is enabled, fallback to launcher3 behavior
-        if (prefs.forceIconMonochrome.get()) {
-            return null
-        }
-
         val iconPack = iconPack ?: return null
         // then look for dynamic calendar
         val calendarEntry = iconPack.getCalendar(componentName)
@@ -161,18 +156,31 @@ class LawnchairIconProvider @Inject constructor(
         }
 
         val iconPackIcon = iconPackEntry?.let { iconPackProvider.getDrawable(it, iconDpi, user) }
-        var baseIcon = iconPackIcon ?: super.getIcon(info, appInfo, iconDpi)
+        val systemIcon = super.getIcon(info, appInfo, iconDpi)
+        val baseIcon = iconPackIcon ?: systemIcon
 
-        val monochromeDrawable = resolveMonochromeDrawable(packageName, componentName, iconEntry, iconDpi)
-        if (monochromeDrawable != null && baseIcon is AdaptiveIconDrawable) {
-            baseIcon = CustomAdaptiveIconDrawable(
-                baseIcon.background,
-                baseIcon.foreground,
-                monochromeDrawable,
-            )
+        if (prefs.forceIconMonochrome.get()) {
+            return iconPackIcon?.let {
+                ExtendedBitmapDrawable.withMonochromeSource(
+                    baseIcon,
+                    systemIcon,
+                    isFromIconPack = true,
+                )
+            } ?: baseIcon
         }
 
-        return baseIcon
+        val monochromeDrawable = resolveMonochromeDrawable(
+            packageName,
+            componentName,
+            iconEntry,
+            iconDpi,
+        ) ?: return baseIcon
+
+        return ExtendedBitmapDrawable.withMonochrome(
+            baseIcon,
+            monochromeDrawable,
+            isFromIconPack = (baseIcon as? IconPackDrawable)?.isFromIconPack == true,
+        )
     }
 
     private fun resolveMonochromeDrawable(
