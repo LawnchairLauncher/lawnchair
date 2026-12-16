@@ -33,6 +33,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -98,7 +99,8 @@ class LawnchairBackup(
             withContext(Dispatchers.IO) {
                 File(stagingDir, INFO_FILE_NAME).outputStream().use { info.writeTo(it) }
                 // Written last, so only a completely staged restore is ever applied.
-                File(stagingDir, PENDING_RESTORE_READY_FILE_NAME).createNewFile()
+                // The marker holds an ID for this restore, see rollBackSwap.
+                File(stagingDir, PENDING_RESTORE_READY_FILE_NAME).writeText(UUID.randomUUID().toString())
             }
         }
     }
@@ -143,6 +145,7 @@ class LawnchairBackup(
         private const val SWAP_MOVED_FILE_NAME = "moved"
         private const val SWAP_COMMITTED_FILE_NAME = "committed"
         private const val SWAP_REPLACED_FILE_NAME = "replaced"
+        private const val SWAP_STAGING_ID_FILE_NAME = "staging_id"
 
         const val INCLUDE_LAYOUT_AND_SETTINGS = 1 shl 0
         const val INCLUDE_WALLPAPER = 1 shl 1
@@ -229,6 +232,8 @@ class LawnchairBackup(
                 }
                 replacements.clear()
                 File(stagingDir, INFO_FILE_NAME).copyTo(pendingFinishFile(context), overwrite = true)
+                // Which restore this swap installed, so it's never applied again (see rollBackSwap).
+                File(stagingDir, PENDING_RESTORE_READY_FILE_NAME).copyTo(File(swapDir, SWAP_STAGING_ID_FILE_NAME), overwrite = true)
                 File(swapDir, SWAP_COMMITTED_FILE_NAME).createNewFile()
                 deleteWithMarkerLast(swapDir, SWAP_COMMITTED_FILE_NAME)
             } catch (t: Throwable) {
@@ -254,6 +259,16 @@ class LawnchairBackup(
             val swapDir = swapDir(context)
             if (!swapDir.exists()) return true
             if (File(swapDir, SWAP_COMMITTED_FILE_NAME).exists()) {
+                // The restore this swap installed is done: retire it if it's still staged (the
+                // process ended before its staging was deleted), even if the old files can't be
+                // deleted yet, so it can't be applied a second time.
+                val installedId = File(swapDir, SWAP_STAGING_ID_FILE_NAME).takeIf { it.exists() }?.readText()
+                val stagingDir = pendingRestoreDir(context)
+                val stagedReady = File(stagingDir, PENDING_RESTORE_READY_FILE_NAME)
+                if (installedId != null && stagedReady.exists() && stagedReady.readText() == installedId) {
+                    stagedReady.delete()
+                    stagingDir.deleteRecursively()
+                }
                 // Until it's gone, a new swap can't use the directory; try again on the next start.
                 return deleteWithMarkerLast(swapDir, SWAP_COMMITTED_FILE_NAME)
             }
