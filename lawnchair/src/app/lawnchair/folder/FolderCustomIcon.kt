@@ -19,9 +19,12 @@ import com.android.launcher3.icons.LauncherIcons
 import com.android.launcher3.icons.mono.ThemedIconDrawable
 import com.android.launcher3.model.data.FolderInfo
 import com.android.launcher3.util.Executors.MAIN_EXECUTOR
+import com.android.launcher3.util.Executors.MODEL_EXECUTOR
 import com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR
 import java.util.Collections
 import java.util.WeakHashMap
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.withContext
 
 /**
  * LC: draws the custom icon of a home screen folder in place of its preview, with the same shape
@@ -96,6 +99,31 @@ object FolderCustomIcon {
             val json = (dataModel.itemsIdMap[folderId] as? FolderInfo)?.customIcon
             MAIN_EXECUTOR.execute { callback(json?.let(FolderIconOverride::decode)) }
         }
+    }
+
+    /** Calls [callback] on the main thread with the number of home screen folders with a custom icon. */
+    fun countIcons(context: Context, callback: (Int) -> Unit) {
+        LauncherAppState.getInstance(context).model.enqueueModelUpdateTask { _, dataModel, _ ->
+            val count = dataModel.itemsIdMap.count { it is FolderInfo && it.customIcon != null }
+            MAIN_EXECUTOR.execute { callback(count) }
+        }
+    }
+
+    /**
+     * Removes the custom icons of all home screen folders. Returns once the model thread is done
+     * with it, so the model can safely be reloaded afterwards.
+     */
+    suspend fun resetAll(context: Context) {
+        LauncherAppState.getInstance(context).model.enqueueModelUpdateTask { taskController, dataModel, _ ->
+            val folders = dataModel.itemsIdMap.filterIsInstance<FolderInfo>().filter { it.customIcon != null }
+            val writer = taskController.getModelWriter()
+            folders.forEach {
+                it.customIcon = null
+                writer.updateItemInDatabase(it)
+            }
+            taskController.bindUpdatedWorkspaceItems(folders)
+        }
+        withContext(MODEL_EXECUTOR.asCoroutineDispatcher()) {}
     }
 
     /**

@@ -21,14 +21,18 @@ import android.hardware.Sensor
 import android.hardware.SensorManager
 import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import app.lawnchair.LawnchairApp
 import app.lawnchair.data.iconoverride.IconOverrideRepository
+import app.lawnchair.folder.FolderCustomIcon
 import app.lawnchair.nexuslauncher.OverlayCallbackImpl
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
@@ -257,12 +261,22 @@ fun HomeScreenPreferences(
         }
         val overrideRepo = IconOverrideRepository.INSTANCE.get(LocalContext.current)
         val customIconsCount by remember { overrideRepo.observeCount() }.collectAsStateBlocking()
-        if (customIconsCount > 0) {
+        var customFolderIconsCount by remember { mutableIntStateOf(0) }
+        LaunchedEffect(Unit) {
+            FolderCustomIcon.countIcons(context) { customFolderIconsCount = it }
+        }
+        if (customIconsCount + customFolderIconsCount > 0) {
             PreferenceGroup {
                 ClickablePreference(
                     label = stringResource(id = R.string.reset_custom_icons),
                     confirmationText = stringResource(id = R.string.reset_custom_icons_confirmation),
-                    onClick = { scope.launch { overrideRepo.deleteAll() } },
+                    onClick = {
+                        scope.launch {
+                            FolderCustomIcon.resetAll(context)
+                            customFolderIconsCount = 0
+                            overrideRepo.deleteAll()
+                        }
+                    },
                 )
             }
         }
