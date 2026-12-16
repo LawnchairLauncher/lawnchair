@@ -11,7 +11,12 @@ import android.view.View
 import app.lawnchair.icons.iconpack.IconPackProvider
 import app.lawnchair.util.kotlinxJson
 import com.android.launcher3.LauncherAppState
+import com.android.launcher3.Utilities
 import com.android.launcher3.folder.FolderIcon
+import com.android.launcher3.graphics.ThemeManager
+import com.android.launcher3.icons.BitmapInfo.Companion.FLAG_THEMED
+import com.android.launcher3.icons.LauncherIcons
+import com.android.launcher3.icons.mono.ThemedIconDrawable
 import com.android.launcher3.model.data.FolderInfo
 import com.android.launcher3.util.Executors.MAIN_EXECUTOR
 import com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR
@@ -19,9 +24,10 @@ import java.util.Collections
 import java.util.WeakHashMap
 
 /**
- * LC: draws the custom icon of a home screen folder in place of its preview. Icon pack icons are
- * loaded in the background; until one is ready the folder keeps its normal preview. A failed load
- * is retried after a while, e.g. for an icon pack that is installed after a restore.
+ * LC: draws the custom icon of a home screen folder in place of its preview, with the same shape
+ * and theme as app icons. Icon pack icons are loaded in the background; until one is ready the
+ * folder keeps its normal preview. A failed load is retried after a while, e.g. for an icon pack
+ * that is installed after a restore.
  *
  * The icon is stored in the folder's own database row ([FolderInfo.customIcon]), so it stays
  * with the folder on grid changes and is removed together with it.
@@ -33,11 +39,19 @@ object FolderCustomIcon {
     // A failed load (e.g. the icon pack is not installed yet) is tried again after this time.
     private const val RETRY_MS = 30_000L
 
-    private val cache = HashMap<FolderIconOverride, Drawable>()
-    private val failedAt = HashMap<FolderIconOverride, Long>()
+    /** An icon together with everything its rendering depends on. */
+    private data class Key(
+        val icon: FolderIconOverride,
+        val iconState: ThemeManager.IconState,
+        val bitmapSize: Int,
+        val themeColors: List<Int>?,
+    )
+
+    private val cache = HashMap<Key, Drawable>()
+    private val failedAt = HashMap<Key, Long>()
 
     // Views waiting for an icon that is being loaded; all are redrawn when it is ready.
-    private val waiting = HashMap<FolderIconOverride, MutableSet<View>>()
+    private val waiting = HashMap<Key, MutableSet<View>>()
 
     // Decoded FolderInfo.customIcon values, so drawing doesn't parse JSON every frame.
     private val decoded = HashMap<String, FolderIconOverride?>()
@@ -46,6 +60,17 @@ object FolderCustomIcon {
     private fun iconOf(info: FolderInfo): FolderIconOverride? {
         val json = info.customIcon ?: return null
         return decoded.getOrPut(json) { FolderIconOverride.decode(json) }
+    }
+
+    private fun keyOf(context: Context, info: FolderInfo): Key? {
+        val icon = iconOf(info) ?: return null
+        val themeManager = ThemeManager.INSTANCE.get(context)
+        return Key(
+            icon = icon,
+            iconState = themeManager.iconState,
+            bitmapSize = LauncherAppState.getIDP(context).iconBitmapSize,
+            themeColors = if (themeManager.isIconThemeEnabled) ThemedIconDrawable.getColors(context).toList() else null,
+        )
     }
 
     /**
@@ -88,42 +113,46 @@ object FolderCustomIcon {
 
     /** Whether the folder's custom icon is loaded, so [draw] draws it. */
     @JvmStatic
-    fun isLoaded(info: FolderInfo): Boolean {
-        val icon = iconOf(info) ?: return false
-        return cache.containsKey(icon)
+    fun isLoaded(context: Context, info: FolderInfo): Boolean {
+        val key = keyOf(context, info) ?: return false
+        return cache.containsKey(key)
     }
 
     private fun get(view: View, info: FolderInfo): Drawable? {
         val context = view.context
-        val icon = iconOf(info) ?: return null
-        cache[icon]?.let { return it }
-        failedAt[icon]?.let { if (SystemClock.uptimeMillis() - it < RETRY_MS) return null }
+        val key = keyOf(context, info) ?: return null
+        cache[key]?.let { return it }
+        failedAt[key]?.let { if (SystemClock.uptimeMillis() - it < RETRY_MS) return null }
 
-        val views = waiting[icon]
+        val views = waiting[key]
         if (views != null) {
             views += view
             return null
         }
-        waiting[icon] = Collections.newSetFromMap(WeakHashMap<View, Boolean>()).apply { add(view) }
+        waiting[key] = Collections.newSetFromMap(WeakHashMap<View, Boolean>()).apply { add(view) }
         val appContext = context.applicationContext
         UI_HELPER_EXECUTOR.execute {
-            val drawable = try {
+            val bitmap = try {
                 val dpi = LauncherAppState.getIDP(appContext).fillResIconDpi
                 IconPackProvider.INSTANCE.get(appContext)
-                    .getDrawable(icon.toIconPickerItem().toIconEntry(), dpi, Process.myUserHandle())
+                    .getDrawable(key.icon.toIconPickerItem().toIconEntry(), dpi, Process.myUserHandle())
+                    ?.let { icon -> LauncherIcons.obtain(appContext).use { it.createBadgedIconBitmap(icon) } }
             } catch (e: Exception) {
-                Log.w(TAG, "Could not load folder icon $icon", e)
+                Log.w(TAG, "Could not load folder icon ${key.icon}", e)
                 null
             }
             MAIN_EXECUTOR.execute {
-                if (drawable != null) {
-                    cache[icon] = drawable
-                    failedAt.remove(icon)
+                if (bitmap != null) {
+                    // Icons rendered for a previous shape, size or theme are not used anymore.
+                    cache.keys.removeAll { it.copy(icon = key.icon) != key }
+                    val flags = if (key.themeColors != null) FLAG_THEMED else 0
+                    cache[key] = bitmap.newIcon(context, flags, Utilities.getIconShapeOrNull(context))
+                    failedAt.remove(key)
                 } else {
-                    failedAt[icon] = SystemClock.uptimeMillis()
+                    failedAt[key] = SystemClock.uptimeMillis()
                 }
                 // A folder's dot depends on whether its custom icon is shown (see FolderIcon).
-                waiting.remove(icon)?.forEach { if (it is FolderIcon) it.updateDotInfo() else it.invalidate() }
+                waiting.remove(key)?.forEach { if (it is FolderIcon) it.updateDotInfo() else it.invalidate() }
             }
         }
         return null

@@ -596,7 +596,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     /** LC: whether this folder's custom icon is loaded, so it is drawn in place of the preview. */
     private boolean customIconLoaded() {
         return mInfo != null && !isInAppDrawer()
-                && FolderCustomIcon.isLoaded(mInfo);
+                && FolderCustomIcon.isLoaded(getContext(), mInfo);
     }
 
     /**
@@ -685,7 +685,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         // mode. Folders in the app drawer have their own ids, which can match a home screen
         // folder's.
         if (drawCustomIcon(canvas)) {
-            // The custom icon has the size of the folder plate, so its dot is the folder's.
+            // A custom icon stands for the whole folder, so it has the folder's dot.
             drawDot(canvas, false);
             return;
         }
@@ -713,14 +713,12 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
     private final Rect mFolderIconBounds = new Rect();
 
-    /** LC: the icon area of this folder, top-aligned and centered like its preview. */
+    /** LC: the area of an app icon at the position of this folder, top-aligned and centered. */
     private Rect getFolderIconBounds() {
         int iconSize = mActivity.getDeviceProfile().iconSizePx;
         int left = (getWidth() - iconSize) / 2;
         int top = getPaddingTop();
         mFolderIconBounds.set(left, top, left + iconSize, top + iconSize);
-        float iconScale = (float) mBackground.previewSize / iconSize;
-        Utilities.scaleRectAboutCenter(mFolderIconBounds, iconScale);
         return mFolderIconBounds;
     }
 
@@ -728,7 +726,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         drawDot(canvas, showsCoverIcon());
     }
 
-    /** LC: {@code asCover} draws the dot of the cover app, at the size of the cover icon. */
+    /** LC: {@code asCover} draws the dot of the cover app instead of the folder's. */
     private void drawDot(Canvas canvas, boolean asCover) {
         if (!mForceHideDot && (hasDot() || mDotScale > 0)) {
             Rect iconBounds = mDotParams.iconBounds;
@@ -739,9 +737,9 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
             iconBounds.top = getPaddingTop();
             iconBounds.bottom = iconBounds.top + iconSize;
 
-            // Lawnchair: in cover mode the icon is already drawn at natural size (see
-            // drawCoverIcon), so the badge shouldn't be scaled up to match the folder plate.
-            if (!asCover) {
+            // Lawnchair: cover and custom icons are drawn at natural size (see drawCoverIcon and
+            // getFolderIconBounds), so the badge shouldn't be scaled to match the folder plate.
+            if (!asCover && !customIconLoaded()) {
                 float iconScale = (float) mBackground.previewSize / iconSize;
                 Utilities.scaleRectAboutCenter(iconBounds, iconScale);
             }
