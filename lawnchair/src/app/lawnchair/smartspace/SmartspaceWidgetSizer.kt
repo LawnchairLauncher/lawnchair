@@ -8,16 +8,18 @@ import com.android.launcher3.CellLayout
 import com.android.launcher3.Launcher
 import com.android.launcher3.LauncherState
 import com.android.launcher3.R
+import com.android.launcher3.ShortcutAndWidgetContainer
 import com.android.launcher3.celllayout.CellLayoutLayoutParams
 import com.android.launcher3.model.data.LauncherAppWidgetInfo
 import com.android.launcher3.widget.LauncherAppWidgetHostView
 
 /**
- * Sizes the At a Glance home screen widget to its cards in
- * [app.lawnchair.smartspace.model.SmartspaceDisplayMode.STACKED]: one grid row per card, never
- * fewer rows than the size the user last resized it to. It only grows into empty cells below it,
- * so nothing on the home screen moves; when something is in the way it stops there and the cards
- * share the rows it has.
+ * Sizes At a Glance on the home screen to its cards in
+ * [app.lawnchair.smartspace.model.SmartspaceDisplayMode.STACKED]: one grid row per card. That's
+ * the bar pinned to the top of the first page (one row otherwise) and the At a Glance widget
+ * (never fewer rows than the size the user last resized it to). It only grows into empty cells
+ * below, so nothing on the home screen moves; when something is in the way it stops there and the
+ * cards share the rows it has.
  */
 object SmartspaceWidgetSizer {
 
@@ -28,8 +30,8 @@ object SmartspaceWidgetSizer {
      * [cardRows] is 0. Does nothing outside a home screen At a Glance widget.
      */
     fun fitRows(view: View, cardRows: Int) {
-        val hostView = findHostView(view) ?: return
-        val info = hostView.tag as? LauncherAppWidgetInfo ?: return
+        val hostView: View = findHostView(view) ?: findPinnedBar(view) ?: return
+        val info = hostView.tag as? LauncherAppWidgetInfo
         val cellLayout = hostView.parent?.parent as? CellLayout ?: return
         val lp = hostView.layoutParams as? CellLayoutLayoutParams ?: return
         val launcher = runCatching { Launcher.getLauncher(view.context) }.getOrNull() ?: return
@@ -40,7 +42,7 @@ object SmartspaceWidgetSizer {
             return
         }
 
-        val baseRows = baseRows(view.context, info)
+        val baseRows = if (info != null) baseRows(view.context, info) else 1
         var rows = maxOf(baseRows, cardRows).coerceAtMost(cellLayout.countY - lp.cellY).coerceAtLeast(1)
         if (rows > lp.cellVSpan) {
             var free = lp.cellVSpan
@@ -51,7 +53,10 @@ object SmartspaceWidgetSizer {
 
         cellLayout.markCellsAsUnoccupiedForView(hostView)
         lp.cellVSpan = rows
-        launcher.modelWriter.modifyItemInDatabase(info, info.container, info.screenId, info.cellX, info.cellY, info.spanX, rows)
+        // The pinned bar isn't part of the saved layout; the widget is.
+        if (info != null) {
+            launcher.modelWriter.modifyItemInDatabase(info, info.container, info.screenId, info.cellX, info.cellY, info.spanX, rows)
+        }
         cellLayout.markCellsAsOccupiedForView(hostView)
         hostView.requestLayout()
     }
@@ -82,6 +87,16 @@ object SmartspaceWidgetSizer {
                 val info = current.tag as? LauncherAppWidgetInfo
                 return current.takeIf { info?.providerName == SmartspaceAppWidgetProvider.componentName }
             }
+            current = current.parent as? View
+        }
+        return null
+    }
+
+    // The At a Glance bar pinned to the top of the first page.
+    private fun findPinnedBar(view: View): View? {
+        var current: View? = view
+        while (current != null) {
+            if (current.id == R.id.search_container_workspace && current.parent is ShortcutAndWidgetContainer) return current
             current = current.parent as? View
         }
         return null
