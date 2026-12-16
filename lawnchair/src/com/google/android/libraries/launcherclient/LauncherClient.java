@@ -23,6 +23,7 @@ import android.view.WindowManager;
 import android.view.WindowManager.LayoutParams;
 
 import androidx.annotation.NonNull;
+import androidx.core.os.BundleCompat;
 
 import app.lawnchair.FeedBridge;
 import app.lawnchair.FeedBridge.BridgeInfo;
@@ -86,6 +87,33 @@ public class LauncherClient {
         @Override
         public final void overlayStatusChanged(int i) {
             Message.obtain(mUIHandler, 4, i, 0).sendToTarget();
+        }
+
+        /**
+         * Handles the {@link FeedRelay} launch-relay extension asked by patched feed providers
+         * (Android 17 QPR2). Parsing only: policy lives in the scroll callback's
+         * {@link ILaunchIntentRelayCallback} implementation (see OverlayCallbackImpl).
+         */
+        @Override
+        public boolean onTransact(int code, android.os.Parcel data, android.os.Parcel reply, int flags)
+                throws android.os.RemoteException {
+            if (code == FeedRelay.TRANSACTION_LAUNCH_INTENT_RELAY) {
+                data.enforceInterface(ILauncherOverlayCallback.DESCRIPTOR);
+                Bundle payload = data.readBundle(getClass().getClassLoader());
+                Intent intent = payload != null
+                        ? BundleCompat.getParcelable(payload, FeedRelay.KEY_INTENT, Intent.class)
+                        : null;
+                LauncherClient client = mClient;
+                boolean launched = intent != null && client != null
+                        && client.mScrollCallback instanceof ILaunchIntentRelayCallback
+                        && ((ILaunchIntentRelayCallback) client.mScrollCallback).onLaunchIntentRelay(intent);
+                if (reply != null) {
+                    reply.writeNoException();
+                    reply.writeInt(launched ? 1 : 0);
+                }
+                return true;
+            }
+            return super.onTransact(code, data, reply, flags);
         }
 
         @Override
