@@ -90,9 +90,8 @@ public class LauncherClient {
         }
 
         /**
-         * Handles the {@link FeedRelay} launch-relay extension asked by patched feed providers
-         * (Android 17 QPR2). Parsing only: policy lives in the scroll callback's
-         * {@link ILaunchIntentRelayCallback} implementation (see OverlayCallbackImpl).
+         * {@link FeedRelay} handling for patched providers (Android 17 QPR2). Parsing only; policy
+         * lives in the scroll callback's {@link ILaunchIntentRelayCallback} implementation.
          */
         @Override
         public boolean onTransact(int code, android.os.Parcel data, android.os.Parcel reply, int flags)
@@ -169,10 +168,8 @@ public class LauncherClient {
         intentFilter.addDataSchemeSpecificPart("com.google.android.googlequicksearchbox", 0);
         intentFilter.addDataSchemeSpecificPart(FeedBridge.REVANCED_GSA_PACKAGE, 0);
         mActivity.registerReceiver(googleInstallListener, intentFilter);
-        // The install receiver above is unregistered with the activity, but the signature cache
-        // outlives it for as long as this process does. A provider reinstalled with a different
-        // signing key in between stays trusted under its old certificate for this client, so
-        // re-read the cached hashes before anything consults them.
+        // The signature cache outlives this activity's install receiver, so a provider reinstalled
+        // with a new key would stay trusted under its old certificate for this client.
         FeedBridge.refreshSignatures(activity);
 
         if (apiVersion <= 0) {
@@ -476,11 +473,9 @@ public class LauncherClient {
         boolean useBridge = FeedBridge.useBridge(context);
         int version = readApiVersion(context, getIntent(context, useBridge), 0);
         if (useBridge && version == 0) {
-            // Transparent bridges forward overlay transactions to the stock Google overlay but
-            // declare no service.api.version of their own, so keep reading the backend's
-            // advertised version; otherwise API-gated calls (redraw after a device profile
-            // change, surface attachment) silently fall back to the legacy path. Providers that
-            // serve the feed themselves, such as ReVanced GSA, declare their own metadata.
+            // Transparent bridges declare no service.api.version and forward to the stock overlay;
+            // keep reading the backend's, or API-gated calls silently take the legacy path. Direct
+            // providers such as ReVanced GSA declare their own metadata.
             version = readApiVersion(context, getIntent(context, false), 1);
         }
         apiVersion = version == 0 ? 1 : version;

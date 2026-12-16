@@ -140,19 +140,15 @@ class OverlayCallbackImpl(private val mLauncher: LawnchairLauncher) :
     }
 
     /**
-     * Starts [intent] with the launcher's uid, which Android 17 QPR2's DifferentDisplayLaunchCheck
-     * exempts as the home app (the provider's own uid is never focused on the display).
-     * Honored only for the currently selected feed provider. Called on a binder thread, so
-     * [Binder.getCallingUid] is the caller's. Provider launch options are ignored on purpose;
-     * see [com.google.android.libraries.launcherclient.FeedRelay.KEY_OPTIONS].
+     * Starts [intent] with our uid, which Android 17 QPR2's DifferentDisplayLaunchCheck exempts as
+     * the home app; a provider rendering in our window never holds focus. Honored only for the
+     * selected provider, and [Binder.getCallingUid] is the caller's on a binder thread.
      */
     override fun onLaunchIntentRelay(intent: Intent): Boolean {
-        // Only links need our uid. A provider's own activity is usually unexported, so we could
-        // never start it for them; declining lets the provider launch it itself, which keeps its
+        // Only links: a provider's own activity is usually unexported, so declining keeps its
         // same-uid launch available instead of trading it for a permission denial.
         if (!isRelayableLink(intent)) return false
-        // Never let a provider use us to reach our own internals: a relayed intent runs with our
-        // uid, so unexported activities would otherwise be reachable by whoever holds the feed.
+        // A relayed intent runs with our uid: never expose our own unexported activities.
         if (intent.component?.packageName == mLauncher.packageName || intent.`package` == mLauncher.packageName) {
             Log.w(TAG, "Rejected launch relay targeting the launcher itself")
             return false
@@ -192,9 +188,8 @@ class OverlayCallbackImpl(private val mLauncher: LawnchairLauncher) :
         private const val PREF_PERSIST_FLAGS = "pref_persistent_flags"
 
         /**
-         * Whether launching [intent] ourselves is both useful and possible: a browsable web link
-         * resolves to another app, which is the case where the provider's own launch is the one
-         * that gets restricted.
+         * Whether launching [intent] ourselves is useful: a browsable link resolves to another app,
+         * which is where the provider's own launch is the one that gets restricted.
          */
         private fun isRelayableLink(intent: Intent): Boolean {
             val scheme = intent.data?.scheme?.lowercase() ?: return false

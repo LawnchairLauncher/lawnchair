@@ -23,9 +23,8 @@ public class LauncherClientService extends BaseClientService {
     }
 
     private LauncherClientService(Context context) {
-        // BIND_ALLOW_ACTIVITY_STARTS (Android 14+) registers this launcher's uid as a
-        // BAL-opt-in client of the feed service, letting the feed provider launch link
-        // intents while rendering into our window (BAL_ALLOW_BOUND_BY_FOREGROUND).
+        // Android 14+: registers our uid as a BAL-opt-in client of the feed service, so a provider
+        // rendering in our window may start link intents (BAL_ALLOW_BOUND_BY_FOREGROUND).
         super(context, Context.BIND_AUTO_CREATE | Context.BIND_WAIVE_PRIORITY
                 | (Build.VERSION.SDK_INT >= 34 ? Context.BIND_ALLOW_ACTIVITY_STARTS : 0));
     }

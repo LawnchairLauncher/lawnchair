@@ -194,11 +194,7 @@ class FeedBridge(private val context: Context) {
             }
         }
 
-        /**
-         * Re-reads every dynamically trusted certificate. Called when a launcher client starts,
-         * because the install receiver that normally keeps these fresh is not registered while
-         * the launcher activity is gone, even though the process may survive across a reinstall.
-         */
+        /** Re-reads dynamic certificates; the install receiver is unregistered while the activity is gone. */
         @JvmStatic
         fun refreshSignatures(context: Context) {
             dynamicWhitelistPackages.forEach { pkg ->
