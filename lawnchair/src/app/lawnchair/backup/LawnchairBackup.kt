@@ -146,6 +146,11 @@ class LawnchairBackup(
         private const val SWAP_COMMITTED_FILE_NAME = "committed"
         private const val SWAP_REPLACED_FILE_NAME = "replaced"
         private const val SWAP_STAGING_ID_FILE_NAME = "staging_id"
+        private const val SWAP_RETRY_FILE_NAME = "retry"
+        private val SQLITE_SIDE_FILE_SUFFIXES = listOf("-journal", "-wal", "-shm")
+
+        // ModelDbController's record that it created an empty launcher database.
+        private const val EMPTY_DATABASE_FLAG = "EMPTY_DATABASE_CREATED"
 
         const val INCLUDE_LAYOUT_AND_SETTINGS = 1 shl 0
         const val INCLUDE_WALLPAPER = 1 shl 1
@@ -186,7 +191,13 @@ class LawnchairBackup(
          */
         fun applyPendingRestore(context: Context) {
             // Leave a staged restore for later while files from an earlier swap aren't all back.
-            if (!rollBackSwap(context)) return
+            val swapSettled = try {
+                rollBackSwap(context)
+            } catch (t: Throwable) {
+                Log.e(TAG, "Couldn't settle an earlier restore; trying again on the next start", t)
+                false
+            }
+            if (!swapSettled) return
             val stagingDir = pendingRestoreDir(context)
             if (!stagingDir.exists()) return
             val replacements = mutableListOf<Pair<File, File>>()
@@ -235,10 +246,12 @@ class LawnchairBackup(
                 // Which restore this swap installed, so it's never applied again (see rollBackSwap).
                 File(stagingDir, PENDING_RESTORE_READY_FILE_NAME).copyTo(File(swapDir, SWAP_STAGING_ID_FILE_NAME), overwrite = true)
                 File(swapDir, SWAP_COMMITTED_FILE_NAME).createNewFile()
-                deleteWithMarkerLast(swapDir, SWAP_COMMITTED_FILE_NAME)
+                // Retire this restore before cleaning up, so it can't be applied a second time;
+                // if that fails, the next start finishes both (see rollBackSwap).
+                if (retireStaging(stagingDir)) deleteWithMarkerLast(swapDir, SWAP_COMMITTED_FILE_NAME)
             } catch (t: Throwable) {
                 Log.e(TAG, "Failed to apply the restored backup", t)
-                rollBackSwap(context)
+                runCatching { rollBackSwap(context) }.onFailure { Log.e(TAG, "Couldn't roll back the restore", it) }
                 showRestoreFailed(context)
             } finally {
                 replacements.forEach { (copy, _) -> copy.delete() }
@@ -262,12 +275,13 @@ class LawnchairBackup(
                 // The restore this swap installed is done: retire it if it's still staged (the
                 // process ended before its staging was deleted), even if the old files can't be
                 // deleted yet, so it can't be applied a second time.
+                // Its ID is only deleted once that's done, so a staged restore without a match is a
+                // different one, which waits for the cleanup.
                 val installedId = File(swapDir, SWAP_STAGING_ID_FILE_NAME).takeIf { it.exists() }?.readText()
                 val stagingDir = pendingRestoreDir(context)
                 val stagedReady = File(stagingDir, PENDING_RESTORE_READY_FILE_NAME)
-                if (installedId != null && stagedReady.exists() && stagedReady.readText() == installedId) {
-                    stagedReady.delete()
-                    stagingDir.deleteRecursively()
+                if (installedId != null && stagedReady.isFile && stagedReady.readText() == installedId) {
+                    if (!retireStaging(stagingDir)) return false
                 }
                 // Until it's gone, a new swap can't use the directory; try again on the next start.
                 return deleteWithMarkerLast(swapDir, SWAP_COMMITTED_FILE_NAME)
@@ -289,19 +303,53 @@ class LawnchairBackup(
                     return false
                 }
             }
+            val retry = File(swapDir, SWAP_RETRY_FILE_NAME)
+            val isRetry = retry.exists()
+            // When the swap began; anything SQLite wrote after that isn't the original's.
+            val swapStarted = File(swapDir, SWAP_REPLACED_FILE_NAME).takeIf { it.exists() }?.lastModified() ?: swapDir.lastModified()
             val originalDirs = (destinations.mapNotNull { it.parentFile } + databasesDir(context)).associateBy { it.name }
+            val returned = mutableListOf<Pair<File, File>>()
             var allBack = true
             swapDir.listFiles { file -> file.isDirectory }.orEmpty().forEach { movedDir ->
                 val originalDir = originalDirs[movedDir.name] ?: return@forEach
-                movedDir.listFiles().orEmpty().forEach {
-                    if (!it.renameTo(File(originalDir, it.name))) allBack = false
+                val movedNames = movedDir.list().orEmpty().toSet()
+                movedDir.listFiles().orEmpty().forEach { aside ->
+                    val target = File(originalDir, aside.name)
+                    if (isRetry) {
+                        // A start that ran while this waited may have made new SQLite files for this
+                        // database, which SQLite would otherwise apply to the original.
+                        SQLITE_SIDE_FILE_SUFFIXES.map { File(target.path + it) }
+                            .filter { it.name !in movedNames && it.exists() && it.lastModified() >= swapStarted }
+                            .forEach { it.delete() }
+                    }
+                    if (aside.renameTo(target)) returned += aside to target else allBack = false
                 }
             }
             if (!allBack) {
+                // Don't start on a mix of returned and missing files: set aside again what did move.
+                returned.forEach { (aside, target) -> target.renameTo(aside) }
+                retry.createNewFile()
                 Log.e(TAG, "Couldn't move every file back; trying again on the next start")
                 return false
             }
+            // A start that ran while this waited and found no launcher database made an empty one
+            // and recorded that, which would reset the original layout when it's loaded.
+            if (isRetry) clearEmptyDatabaseFlags(context)
             return swapDir.deleteRecursively()
+        }
+
+        private fun clearEmptyDatabaseFlags(context: Context) {
+            val prefs = context.getSharedPreferences(LauncherFiles.SHARED_PREFERENCES_KEY, Context.MODE_PRIVATE)
+            val flags = prefs.all.keys.filter { it == EMPTY_DATABASE_FLAG || it.startsWith("$EMPTY_DATABASE_FLAG@") }
+            if (flags.isNotEmpty()) prefs.edit().apply { flags.forEach { remove(it) } }.commit()
+        }
+
+        // Removes a staged restore, its "ready" marker first so a partly deleted one is never applied.
+        private fun retireStaging(stagingDir: File): Boolean {
+            val ready = File(stagingDir, PENDING_RESTORE_READY_FILE_NAME)
+            if (ready.exists() && !ready.delete()) return false
+            stagingDir.deleteRecursively()
+            return true
         }
 
         /**
