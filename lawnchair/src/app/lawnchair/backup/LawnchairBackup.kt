@@ -141,6 +141,7 @@ class LawnchairBackup(
         private const val PENDING_RESTORE_FINISH_FILE_NAME = "pending_restore_finish.pb"
         private const val RESTORING_SUFFIX = ".restoring"
         private const val STARTED_SUFFIX = ".started"
+        private const val FINISH_DONE = "done"
         private const val SWAP_DIR_NAME = "restore_swap"
         private const val SWAP_MOVED_FILE_NAME = "moved"
         private const val SWAP_COMMITTED_FILE_NAME = "committed"
@@ -204,6 +205,12 @@ class LawnchairBackup(
             try {
                 // Without the marker, the restore was interrupted while staging.
                 if (!File(stagingDir, PENDING_RESTORE_READY_FILE_NAME).exists()) return
+                // This restore replaces whatever an earlier one installed, so that one's finishing
+                // records must go first; otherwise they'd act on this one. Wait if they can't.
+                if (!clearFinishRecords(context)) {
+                    Log.e(TAG, "Couldn't clear an earlier restore's records; trying again on the next start")
+                    return
+                }
                 val stagedLauncherDb = File(stagingDir, LAUNCHER_DB_FILE_NAME)
                 if (stagedLauncherDb.exists() && !opensAsLauncherDb(stagedLauncherDb)) {
                     Log.e(TAG, "Not restoring the backup: its launcher database can't be read")
@@ -289,7 +296,12 @@ class LawnchairBackup(
             Log.w(TAG, "Rolling back a restore that didn't complete")
             val destinations = getFiles(context, forRestore = true).values
             destinations.forEach { File(it.path + RESTORING_SUFFIX).delete() }
-            pendingFinishFile(context).delete()
+            // The finish record of the restore being rolled back must go with it, or the next
+            // start would "finish" that restore on the original files.
+            if (!clearFinishRecords(context)) {
+                Log.e(TAG, "Couldn't clear the rolled-back restore's records; trying again on the next start")
+                return false
+            }
             val moved = File(swapDir, SWAP_MOVED_FILE_NAME)
             if (moved.exists()) {
                 // Every file being replaced had been moved aside, so these can only be restored ones.
@@ -378,7 +390,16 @@ class LawnchairBackup(
         fun finishPendingRestore(context: Context) {
             val pending = pendingFinishFile(context)
             val started = File(pending.path + STARTED_SUFFIX)
+            // Only a committed swap leaves something to finish; while one is still being rolled
+            // back, the records belong to that and are cleared by it.
+            val swapDir = swapDir(context)
+            if (swapDir.exists() && !File(swapDir, SWAP_COMMITTED_FILE_NAME).exists()) return
             if (started.exists()) {
+                if (runCatching { started.readText().trim() }.getOrNull() == FINISH_DONE) {
+                    // Finished before; only the marker couldn't be deleted then.
+                    started.delete()
+                    return
+                }
                 Log.e(TAG, "The last attempt to finish the restore didn't complete; dropping the restored layout")
                 discardRestoredLayout(context)
                 showRestoreFailed(context)
@@ -399,8 +420,17 @@ class LawnchairBackup(
                 discardRestoredLayout(context)
                 showRestoreFailed(context)
             } finally {
-                started.delete()
+                // Nothing is left to do either way; if the marker stays, say so for the next start.
+                if (!started.delete()) runCatching { started.writeText(FINISH_DONE) }
             }
+        }
+
+        // Deletes the finishing records; returns whether none is left.
+        private fun clearFinishRecords(context: Context): Boolean {
+            val pending = pendingFinishFile(context)
+            val started = File(pending.path + STARTED_SUFFIX)
+            listOf(pending, started).forEach { it.delete() }
+            return !pending.exists() && !started.exists()
         }
 
         private fun opensAsLauncherDb(file: File): Boolean = try {
