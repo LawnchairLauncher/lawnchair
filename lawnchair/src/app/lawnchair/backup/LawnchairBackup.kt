@@ -254,8 +254,8 @@ class LawnchairBackup(
             val swapDir = swapDir(context)
             if (!swapDir.exists()) return true
             if (File(swapDir, SWAP_COMMITTED_FILE_NAME).exists()) {
-                deleteWithMarkerLast(swapDir, SWAP_COMMITTED_FILE_NAME)
-                return true
+                // Until it's gone, a new swap can't use the directory; try again on the next start.
+                return deleteWithMarkerLast(swapDir, SWAP_COMMITTED_FILE_NAME)
             }
             Log.w(TAG, "Rolling back a restore that didn't complete")
             val destinations = getFiles(context, forRestore = true).values
@@ -267,7 +267,12 @@ class LawnchairBackup(
                 File(swapDir, SWAP_REPLACED_FILE_NAME).takeIf { it.exists() }?.readLines().orEmpty()
                     .filter { it.isNotBlank() }
                     .forEach { File(it).delete() }
-                moved.delete()
+                // With the marker still there, the next attempt would delete these paths again,
+                // after the moved files went back to them.
+                if (!moved.delete()) {
+                    Log.e(TAG, "Couldn't continue the rollback; trying again on the next start")
+                    return false
+                }
             }
             val originalDirs = (destinations.mapNotNull { it.parentFile } + databasesDir(context)).associateBy { it.name }
             var allBack = true
@@ -281,14 +286,19 @@ class LawnchairBackup(
                 Log.e(TAG, "Couldn't move every file back; trying again on the next start")
                 return false
             }
-            swapDir.deleteRecursively()
-            return true
+            return swapDir.deleteRecursively()
         }
 
-        // Deletes a directory with its marker file last, so a deletion cut short still has it.
-        private fun deleteWithMarkerLast(dir: File, marker: String) {
-            dir.listFiles { file -> file.name != marker }.orEmpty().forEach { it.deleteRecursively() }
-            dir.deleteRecursively()
+        /**
+         * Deletes a directory with its marker file last, and only once everything else in it is
+         * gone, so a deletion that fails or is cut short still has the marker. Returns whether the
+         * directory is gone.
+         */
+        private fun deleteWithMarkerLast(dir: File, marker: String): Boolean {
+            val othersGone = dir.listFiles { file -> file.name != marker }.orEmpty()
+                .map { it.deleteRecursively() }
+                .all { it }
+            return othersGone && dir.deleteRecursively()
         }
 
         private fun showRestoreFailed(context: Context) {
