@@ -278,6 +278,10 @@ class LawnchairBackup(
         private fun rollBackSwap(context: Context): Boolean {
             val swapDir = swapDir(context)
             if (!swapDir.exists()) return true
+            // A committed swap's cleanup cut short after its marker went (or a swap that stopped
+            // before recording anything) leaves an empty directory: nothing to roll back, and the
+            // finish record, if any, belongs to the installed restore.
+            if (swapDir.list().isNullOrEmpty()) return swapDir.delete()
             if (File(swapDir, SWAP_COMMITTED_FILE_NAME).exists()) {
                 // The restore this swap installed is done: retire it if it's still staged (the
                 // process ended before its staging was deleted), even if the old files can't be
@@ -393,7 +397,7 @@ class LawnchairBackup(
             // Only a committed swap leaves something to finish; while one is still being rolled
             // back, the records belong to that and are cleared by it.
             val swapDir = swapDir(context)
-            if (swapDir.exists() && !File(swapDir, SWAP_COMMITTED_FILE_NAME).exists()) return
+            if (!swapDir.list().isNullOrEmpty() && !File(swapDir, SWAP_COMMITTED_FILE_NAME).exists()) return
             if (started.exists()) {
                 if (runCatching { started.readText().trim() }.getOrNull() == FINISH_DONE) {
                     // Finished before; only the marker couldn't be deleted then.
