@@ -21,6 +21,7 @@ import android.view.ContextThemeWrapper
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -57,7 +58,11 @@ import app.lawnchair.ui.preferences.components.controls.SliderPreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.layout.ExpandAndShrink
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
+import app.lawnchair.ui.preferences.components.layout.PreferenceGroupDescription
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
+import app.lawnchair.ui.preferences.components.reorderable.ReorderableDragHandle
+import app.lawnchair.ui.preferences.components.reorderable.ReorderablePreferenceGroup
+import app.lawnchair.ui.preferences.components.reorderable.ReorderableSwitchPreference
 import app.lawnchair.ui.theme.isSelectedThemeDark
 import app.lawnchair.ui.theme.preferenceGroupColor
 import com.android.launcher3.R
@@ -127,25 +132,60 @@ private fun LawnchairSmartspaceSettings(
     Column(
         modifier = modifier,
     ) {
-        PreferenceGroup(
-            heading = stringResource(id = R.string.what_to_show),
+        SmartspaceCardsPreference(
+            smartspaceProvider = smartspaceProvider,
             modifier = Modifier.padding(top = 8.dp),
-        ) {
-            smartspaceProvider.dataSources
-                .asSequence()
-                .filter { it.isAvailable }
-                .forEach {
-                    key(it.providerName) {
-                        SwitchPreference(
-                            adapter = it.enabledPref.getAdapter(),
-                            label = stringResource(id = it.providerName),
-                        )
-                    }
-                }
-        }
+        )
         SmartspaceCalendarPreferences()
         SmartspaceLayoutPreferences(smartspaceProvider)
         SmartspaceDateAndTimePreferences()
+    }
+}
+
+/**
+ * What At a Glance shows, in the order it shows it: each source can be turned off and dragged to
+ * where its cards go.
+ */
+@Composable
+private fun SmartspaceCardsPreference(
+    smartspaceProvider: SmartspaceProvider,
+    modifier: Modifier = Modifier,
+) {
+    val orderAdapter = preferenceManager2().smartspaceCardOrder.getAdapter()
+    val defaultSources = remember(smartspaceProvider) { smartspaceProvider.dataSources.filter { it.isAvailable } }
+    val order = orderAdapter.state.value
+    val sources = remember(order, defaultSources) {
+        if (order.isEmpty()) {
+            defaultSources
+        } else {
+            // Sources the saved order doesn't know yet go last.
+            defaultSources.sortedBy { source -> order.indexOf(source.sourceKey).takeIf { it >= 0 } ?: order.size }
+        }
+    }
+
+    Column(modifier = modifier) {
+        ReorderablePreferenceGroup(
+            label = stringResource(id = R.string.what_to_show),
+            items = sources,
+            defaultList = defaultSources,
+            onOrderChange = { newOrder ->
+                // The default list stands for "most relevant first", which is also how a reset is saved.
+                orderAdapter.onChange(if (newOrder == defaultSources) emptyList() else newOrder.map { it.sourceKey })
+            },
+        ) { source, _, _ ->
+            val enabledAdapter = source.enabledPref.getAdapter()
+            val interactionSource = remember { MutableInteractionSource() }
+            ReorderableSwitchPreference(
+                label = stringResource(id = source.providerName),
+                checked = enabledAdapter.state.value,
+                onCheckedChange = enabledAdapter::onChange,
+                dragHandle = {
+                    ReorderableDragHandle(scope = this, interactionSource = interactionSource)
+                },
+                interactionSource = interactionSource,
+            )
+        }
+        PreferenceGroupDescription(description = stringResource(id = R.string.smartspace_card_order_description))
     }
 }
 
@@ -203,6 +243,28 @@ private fun SmartspaceLayoutPreferences(
                 entries = entries,
                 label = stringResource(id = R.string.smartspace_display_mode_label),
             )
+        }
+        val ownRowSources = smartspaceProvider.dataSources.filter { it.isAvailable && it.supportsOwnRow }
+        if (ownRowSources.isNotEmpty()) {
+            val ownRowAdapter = preferenceManager2.smartspaceOwnRowSources.getAdapter()
+            val ownRow = ownRowAdapter.state.value
+            PreferenceGroup(
+                heading = stringResource(id = R.string.smartspace_own_row_heading),
+                description = stringResource(id = R.string.smartspace_own_row_description),
+                modifier = Modifier.padding(top = 8.dp),
+            ) {
+                ownRowSources.forEach { source ->
+                    key(source.sourceKey) {
+                        SwitchPreference(
+                            checked = source.sourceKey in ownRow,
+                            onCheckedChange = { checked ->
+                                ownRowAdapter.onChange(if (checked) ownRow + source.sourceKey else ownRow - source.sourceKey)
+                            },
+                            label = stringResource(id = source.providerName),
+                        )
+                    }
+                }
+            }
         }
         ExpandAndShrink(visible = displayMode == SmartspaceDisplayMode.SIDE_BY_SIDE) {
             PreferenceGroup(

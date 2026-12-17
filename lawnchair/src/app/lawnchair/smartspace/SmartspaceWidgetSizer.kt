@@ -14,9 +14,10 @@ import com.android.launcher3.model.data.LauncherAppWidgetInfo
 import com.android.launcher3.widget.LauncherAppWidgetHostView
 
 /**
- * Sizes At a Glance on the home screen to its cards in
- * [app.lawnchair.smartspace.model.SmartspaceDisplayMode.STACKED]: one grid row per card. That's
- * the bar pinned to the top of the first page (one row otherwise) and the At a Glance widget
+ * Sizes At a Glance on the home screen to its rows of cards: one grid row per card in
+ * [app.lawnchair.smartspace.model.SmartspaceDisplayMode.STACKED], and in the other modes one for
+ * the swipeable or side-by-side cards plus one per card on a row of its own. That's the bar
+ * pinned to the top of the first page (one row otherwise) and the At a Glance widget
  * (never fewer rows than the size the user last resized it to). It only grows into empty cells
  * below, so nothing on the home screen moves; when something is in the way it stops there and the
  * cards share the rows it has.

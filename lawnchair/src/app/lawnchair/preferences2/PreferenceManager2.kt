@@ -776,6 +776,23 @@ class PreferenceManager2 @Inject constructor(
         defaultValue = setOf(),
     )
 
+    /**
+     * The order of At a Glance's cards by source key, first to last; empty for the most relevant
+     * card first.
+     */
+    val smartspaceCardOrder = preference(
+        key = stringPreferencesKey("smartspace_card_order"),
+        defaultValue = emptyList<String>(),
+        parse = { it.split(',').filter(String::isNotEmpty) },
+        save = { it.joinToString(",") },
+    )
+
+    /** Sources whose cards get a full-width row of their own below the other cards. */
+    val smartspaceOwnRowSources = preference(
+        key = stringSetPreferencesKey("smartspace_own_row_sources"),
+        defaultValue = setOf(),
+    )
+
     val smartspaceAagWidget = preference(
         key = booleanPreferencesKey("enable_smartspace_aag_widget"),
         defaultValue = true,

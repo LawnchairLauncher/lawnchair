@@ -8,6 +8,8 @@ data class SmartspaceTarget(
     val featureType: FeatureType,
     /** The key of the [app.lawnchair.smartspace.provider.SmartspaceDataSource] that made this target. */
     val sourceKey: String? = null,
+    /** Playback details for a now playing card, which can then get a row of its own. */
+    val media: SmartspaceMedia? = null,
 ) {
 
     enum class FeatureType {

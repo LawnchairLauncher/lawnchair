@@ -28,6 +28,9 @@ sealed class SmartspaceDataSource(
     val sourceKey: String get() = (enabledPref.key as Preferences.Key<*>).name
     open val isAvailable: Boolean = true
 
+    /** Whether this source's cards can get a full-width row of their own below the others. */
+    open val supportsOwnRow: Boolean = false
+
     protected abstract val internalTargets: Flow<List<SmartspaceTarget>>
     open val disabledTargets: List<SmartspaceTarget> = emptyList()
 

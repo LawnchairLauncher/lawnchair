@@ -79,6 +79,15 @@ class CardPagerAdapter(context: Context) : PagerAdapter() {
     /** A card for [target] outside the pager, for the one-card-per-row layout. */
     fun createCard(container: ViewGroup, target: SmartspaceTarget): BcSmartspaceCard = createBaseCard(container, getFeatureType(target)).also { bindCard(it, target, false) }
 
+    /** The card for [target] on a row of its own (see [SmartspaceMediaCard]). */
+    fun createMediaCard(container: ViewGroup, target: SmartspaceTarget): SmartspaceMediaCard {
+        val card = LayoutInflater.from(container.context)
+            .inflate(R.layout.smartspace_card_media, container, false) as SmartspaceMediaCard
+        card.setPrimaryTextColor(currentTextColor)
+        card.bind(target)
+        return card
+    }
+
     private fun bindCard(card: BcSmartspaceCard, target: SmartspaceTarget, multipleCards: Boolean) {
         card.setSmartspaceTarget(target, multipleCards)
         card.setPrimaryTextColor(currentTextColor)

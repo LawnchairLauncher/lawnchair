@@ -40,6 +40,9 @@ class BcSmartspaceView @JvmOverloads constructor(
 
     // Holds every card, one per row, in SmartspaceDisplayMode.STACKED.
     private lateinit var cardStack: LinearLayout
+
+    // Cards on a row of their own, below the pager, in the other modes.
+    private lateinit var ownRows: LinearLayout
     private val adapter = CardPagerAdapter(context)
     private var scrollState = ViewPager.SCROLL_STATE_IDLE
     private var pendingUpdate: Update? = null
@@ -86,6 +89,11 @@ class BcSmartspaceView @JvmOverloads constructor(
             isVisible = false
         }
         addView(cardStack, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
+        ownRows = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            isVisible = false
+        }
+        addView(ownRows, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.TOP))
 
         val targets = if (previewMode) provider.previewTargets else provider.targets
         repeatOnAttached {
@@ -94,7 +102,11 @@ class BcSmartspaceView @JvmOverloads constructor(
                 targets,
                 prefs.smartspaceDisplayMode.get(),
                 prefs.smartspaceSideBySideExcludedSources.get(),
-            ) { targets, mode, excludedSources -> Update(targets, mode, excludedSources) }
+                prefs.smartspaceCardOrder.get(),
+                prefs.smartspaceOwnRowSources.get(),
+            ) { targets, mode, excludedSources, order, ownRowSources ->
+                Update(targets, mode, excludedSources, order, ownRowSources)
+            }
                 .onEach(::onSmartspaceTargetsUpdate)
                 .launchIn(this)
         }
@@ -103,11 +115,7 @@ class BcSmartspaceView @JvmOverloads constructor(
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val height = MeasureSpec.getSize(heightMeasureSpec)
         // The height the cards need at full size; shorter widgets scale them down to fit.
-        val smartspaceHeight = if (displayMode == SmartspaceDisplayMode.STACKED) {
-            cardHeight * cardStack.childCount.coerceAtLeast(1)
-        } else {
-            cardHeight
-        }
+        val smartspaceHeight = cardHeight * cardRows().coerceAtLeast(1)
         if (height <= 0 || height >= smartspaceHeight) {
             super.onMeasure(widthMeasureSpec, heightMeasureSpec)
             scaleX = 1f
@@ -149,22 +157,30 @@ class BcSmartspaceView @JvmOverloads constructor(
         val modeChanged = update.mode != currentUpdate?.mode
         currentUpdate = update
 
-        val sortedTargets = update.targets.sortedByDescending { it.score }
+        // Cards that get a row of their own go below the others, in every mode.
+        val (ownRowTargets, sortedTargets) = sortTargets(update.targets, update.order)
+            .partition { it.media != null && it.sourceKey in update.ownRowSources }
         val stacked = update.mode == SmartspaceDisplayMode.STACKED
-        viewPager.isVisible = !stacked
+        val ownRowCountBefore = ownRows.childCount
+        viewPager.isVisible = !stacked && (sortedTargets.isNotEmpty() || ownRowTargets.isEmpty())
         cardStack.isVisible = stacked
         cardStack.removeAllViews()
         if (stacked) {
+            showOwnRows(emptyList())
             adapter.setPages(emptyList())
             indicator.setNumPages(0)
             sortedTargets.forEach {
                 cardStack.addView(adapter.createCard(cardStack, it), LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, cardHeight))
             }
+            ownRowTargets.forEach {
+                cardStack.addView(adapter.createMediaCard(cardStack, it), LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, cardHeight))
+            }
             requestLayout()
             refitWidget()
             return
         }
-        if (modeChanged) requestLayout()
+        showOwnRows(ownRowTargets)
+        if (modeChanged || ownRows.childCount != ownRowCountBefore) requestLayout()
 
         val pages = when (update.mode) {
             SmartspaceDisplayMode.SIDE_BY_SIDE -> sideBySidePages(sortedTargets, update.excludedSources)
@@ -191,12 +207,51 @@ class BcSmartspaceView @JvmOverloads constructor(
 
     /**
      * Sizes the home screen widget this view is in, if any: one row per card when every card is
-     * shown, otherwise the size the user set (see [SmartspaceWidgetSizer]).
+     * shown, one more per card on a row of its own, otherwise the size the user set (see
+     * [SmartspaceWidgetSizer]).
      */
     fun refitWidget() {
         if (previewMode) return
-        val rows = if (displayMode == SmartspaceDisplayMode.STACKED) cardStack.childCount else 0
+        val rows = if (displayMode == SmartspaceDisplayMode.STACKED || ownRows.childCount > 0) cardRows() else 0
         post { SmartspaceWidgetSizer.fitRows(this, rows) }
+    }
+
+    // The rows of cards shown: one per card when stacked, otherwise the pager plus the own rows.
+    private fun cardRows(): Int = if (displayMode == SmartspaceDisplayMode.STACKED) {
+        cardStack.childCount
+    } else {
+        (if (viewPager.isVisible) 1 else 0) + ownRows.childCount
+    }
+
+    /** Shows [targets] on rows of their own below the pager, reusing the cards already there. */
+    private fun showOwnRows(targets: List<SmartspaceTarget>) {
+        while (ownRows.childCount > targets.size) ownRows.removeViewAt(ownRows.childCount - 1)
+        targets.forEachIndexed { index, target ->
+            val card = ownRows.getChildAt(index) as? SmartspaceMediaCard
+            if (card != null) {
+                card.bind(target)
+            } else {
+                ownRows.addView(adapter.createMediaCard(ownRows, target), LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, cardHeight))
+            }
+        }
+        val rows = ownRows.childCount
+        ownRows.isVisible = rows > 0
+        (ownRows.layoutParams as LayoutParams).topMargin = if (viewPager.isVisible) cardHeight else 0
+        (viewPager.layoutParams as LayoutParams).gravity = if (rows > 0) Gravity.TOP else Gravity.CENTER
+        (indicator.layoutParams as LayoutParams).bottomMargin = rows * cardHeight
+    }
+
+    /**
+     * Orders the cards by source as the user set (cards without a source, like the setup card,
+     * first; sources that are new to the order last), the most relevant first within a source.
+     * Until the user sets an order, the most relevant card comes first.
+     */
+    private fun sortTargets(targets: List<SmartspaceTarget>, order: List<String>): List<SmartspaceTarget> {
+        if (order.isEmpty()) return targets.sortedByDescending { it.score }
+        val rank = { target: SmartspaceTarget ->
+            target.sourceKey?.let { key -> order.indexOf(key).takeIf { it >= 0 } ?: order.size } ?: -1
+        }
+        return targets.sortedWith(compareBy(rank).thenByDescending { it.score })
     }
 
     /**
@@ -233,7 +288,7 @@ class BcSmartspaceView @JvmOverloads constructor(
                 oldCard,
                 View.TRANSLATION_Y,
                 0f,
-                (-height).toFloat() - shift,
+                (-viewPager.height).toFloat() - shift,
             ),
         )
         animator.play(ObjectAnimator.ofFloat(oldCard, View.ALPHA, 1f, 0f))
@@ -241,7 +296,7 @@ class BcSmartspaceView @JvmOverloads constructor(
             ObjectAnimator.ofFloat(
                 viewPager,
                 View.TRANSLATION_Y,
-                height.toFloat() + shift,
+                viewPager.height.toFloat() + shift,
                 0f,
             ),
         )
@@ -263,6 +318,8 @@ class BcSmartspaceView @JvmOverloads constructor(
         val targets: List<SmartspaceTarget>,
         val mode: SmartspaceDisplayMode,
         val excludedSources: Set<String>,
+        val order: List<String>,
+        val ownRowSources: Set<String>,
     )
 
     companion object {

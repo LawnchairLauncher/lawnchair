@@ -91,6 +91,10 @@
     <dimen name="enhanced_smartspace_dismiss_margin">16dp</dimen>
     <dimen name="enhanced_smartspace_height">104dp</dimen>
     <dimen name="smartspace_side_by_side_min_card_width">160dp</dimen>
+    <dimen name="smartspace_media_art_size">64dp</dimen>
+    <dimen name="smartspace_media_art_radius">12dp</dimen>
+    <dimen name="smartspace_media_text_margin">14dp</dimen>
+    <dimen name="smartspace_media_button_size">44dp</dimen>
     <dimen name="enhanced_smartspace_icon_margin">6dp</dimen>
     <dimen name="enhanced_smartspace_icon_size">20dp</dimen>
     <dimen name="enhanced_smartspace_margin_start_launcher">10dp</dimen>

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<app.lawnchair.smartspace.SmartspaceMediaCard xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?android:attr/selectableItemBackground"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingEnd="@dimen/enhanced_smartspace_margin_start_launcher">
+
+    <ImageView
+        android:id="@+id/smartspace_media_art"
+        android:layout_width="@dimen/smartspace_media_art_size"
+        android:layout_height="@dimen/smartspace_media_art_size"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/smartspace_media_text_margin"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <app.lawnchair.smartspace.DoubleShadowTextView
+            android:id="@+id/smartspace_media_title"
+            style="@style/EnhancedSmartspaceTextTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <app.lawnchair.smartspace.DoubleShadowTextView
+            android:id="@+id/smartspace_media_subtitle"
+            style="@style/EnhancedSmartspaceTextSubtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/enhanced_smartspace_subtitle_margin_top"
+            android:ellipsize="end"
+            android:maxLines="1" />
+    </LinearLayout>
+
+    <ImageButton
+        android:id="@+id/smartspace_media_previous"
+        android:layout_width="@dimen/smartspace_media_button_size"
+        android:layout_height="@dimen/smartspace_media_button_size"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/smartspace_media_previous"
+        android:scaleType="center" />
+
+    <ImageButton
+        android:id="@+id/smartspace_media_play_pause"
+        android:layout_width="@dimen/smartspace_media_button_size"
+        android:layout_height="@dimen/smartspace_media_button_size"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:scaleType="center" />
+
+    <ImageButton
+        android:id="@+id/smartspace_media_next"
+        android:layout_width="@dimen/smartspace_media_button_size"
+        android:layout_height="@dimen/smartspace_media_button_size"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/smartspace_media_next"
+        android:scaleType="center" />
+</app.lawnchair.smartspace.SmartspaceMediaCard>

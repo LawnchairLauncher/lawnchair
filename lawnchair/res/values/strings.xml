@@ -536,6 +536,13 @@
     <string name="smartspace_display_mode_side_by_side">Side by side</string>
     <string name="smartspace_display_mode_stacked_description">Make the widget taller to give each card more room</string>
     <string name="smartspace_side_by_side_heading">Show side by side</string>
+    <string name="smartspace_card_order_description">Drag to choose which cards come first. Until you do, the most relevant card comes first.</string>
+    <string name="smartspace_own_row_heading">Own row</string>
+    <string name="smartspace_own_row_description">Shown full width below the other cards, in any layout. Now playing gets album art and playback controls there, and stays while paused.</string>
+    <string name="smartspace_media_play">Play</string>
+    <string name="smartspace_media_pause">Pause</string>
+    <string name="smartspace_media_previous">Previous</string>
+    <string name="smartspace_media_next">Next</string>
     <string name="smartspace_widget_description">What to show</string>
 
     <!-- Data and time format settings -->
