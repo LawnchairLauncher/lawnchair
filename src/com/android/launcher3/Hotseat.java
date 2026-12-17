@@ -115,6 +115,10 @@ public class Hotseat extends FrameLayout implements Insettable {
     private boolean mIconSwipeRight;
     @Nullable
     private MotionEvent mIconSwipeDown;
+    // Lawnchair: the touch's ACTION_DOWN, given to the dock pager in onTouchEvent once the
+    // children's copy of the stream has been cancelled.
+    @Nullable
+    private MotionEvent mPagerReplayDown;
     private final MultiValueAlpha mIconsAlphaChannels;
     private final MultiValueAlpha mQsbAlphaChannels;
 
@@ -541,7 +545,10 @@ public class Hotseat extends FrameLayout implements Insettable {
             int touchSlop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
             if (Math.abs(dx) >= touchSlop || Math.abs(dy) >= touchSlop) {
                 mIconSwipePending = false;
-                if (Math.abs(dx) > Math.abs(dy) && (dx < 0 ? mIconSwipeLeft : mIconSwipeRight)) {
+                boolean horizontal = Math.abs(dx) > Math.abs(dy);
+                if (!horizontal || (dx < 0 ? mIconSwipeLeft : mIconSwipeRight)) {
+                    // The icon's own way, or not sideways at all: the touch stays with the icon
+                    // (and the launcher's vertical handling).
                     mIconSwipeTouch = true;
                 } else {
                     // Not the icon's way: the pager or the workspace gets the touch, from its start.
@@ -549,11 +556,10 @@ public class Hotseat extends FrameLayout implements Insettable {
                     mIconSwipeDown = null;
                     interceptForPaging(down);
                     if (mSendTouchToPager) {
-                        MotionEvent pagerDown = obtainPagerEvent(down);
-                        mPagedView.dispatchTouchEvent(pagerDown);
-                        pagerDown.recycle();
+                        mPagerReplayDown = down;
+                    } else {
+                        down.recycle();
                     }
-                    down.recycle();
                     return interceptForPaging(ev);
                 }
             }
@@ -575,6 +581,10 @@ public class Hotseat extends FrameLayout implements Insettable {
         if (mIconSwipeDown != null) {
             mIconSwipeDown.recycle();
             mIconSwipeDown = null;
+        }
+        if (mPagerReplayDown != null) {
+            mPagerReplayDown.recycle();
+            mPagerReplayDown = null;
         }
     }
 
@@ -601,6 +611,13 @@ public class Hotseat extends FrameLayout implements Insettable {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        if (mSendTouchToPager && mPagerReplayDown != null) {
+            MotionEvent pagerDown = obtainPagerEvent(mPagerReplayDown);
+            mPagedView.dispatchTouchEvent(pagerDown);
+            pagerDown.recycle();
+            mPagerReplayDown.recycle();
+            mPagerReplayDown = null;
+        }
         if (mSendTouchToPager) {
             MotionEvent pagerEv = obtainPagerEvent(event);
             boolean handled = mPagedView.dispatchTouchEvent(pagerEv);

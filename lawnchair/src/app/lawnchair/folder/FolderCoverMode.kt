@@ -1,6 +1,8 @@
 package app.lawnchair.folder
 
+import android.content.Context
 import android.view.View
+import androidx.core.content.edit
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
 import com.android.launcher3.Launcher
@@ -60,31 +62,56 @@ object FolderCoverMode {
         }
     }
 
-    @Volatile
-    private var defaultLayoutLoaded = false
+    private const val STATE_PREFS_NAME = "folder_cover_mode"
+    private const val KEY_DEFAULT_LAYOUT = "default_layout"
+    private const val KEY_DEFAULT_LAYOUT_FOLDERS = "default_layout_folders"
 
     /**
      * Called when the launcher had to load its default layout, e.g. after a restore was rolled
-     * back or dropped. The user's own layout may come back on the next start, so its folders'
-     * gestures are kept until then.
+     * back or dropped. The user's own layout may come back later, so folder gestures aren't
+     * pruned while the home screen still has the default layout's folders (see [pruneGestures]),
+     * across restarts too.
      */
     @JvmStatic
-    fun onDefaultLayoutLoaded() {
-        defaultLayoutLoaded = true
+    fun onDefaultLayoutLoaded(context: Context) {
+        statePrefs(context).edit(commit = true) {
+            putBoolean(KEY_DEFAULT_LAYOUT, true)
+            remove(KEY_DEFAULT_LAYOUT_FOLDERS)
+        }
     }
 
     /**
      * Drops the stored swipe gestures of folders that are no longer on the home screen or dock
-     * (deleted, or re-created with new ids, e.g. by a grid size change). Called after a bind,
-     * except in a run that had to load the default layout (see [onDefaultLayoutLoaded]).
+     * (deleted, or re-created with new ids, e.g. by a grid size change). Called after a bind.
+     * Not while the home screen has a default layout's folders: that layout is only taken as
+     * the user's once its folders change, or another layout replaces it.
      */
     fun pruneGestures(launcher: Launcher) {
-        if (defaultLayoutLoaded) return
         val folderIds = mutableSetOf<Int>()
         launcher.workspace.mapOverItems { info, _ ->
             if (info is FolderInfo) folderIds += info.id
             false
         }
+        val state = statePrefs(launcher)
+        if (state.getBoolean(KEY_DEFAULT_LAYOUT, false)) {
+            val current = folderIds.map { it.toString() }.toSet()
+            val recorded = state.getStringSet(KEY_DEFAULT_LAYOUT_FOLDERS, null)
+            when {
+                recorded == null -> {
+                    state.edit { putStringSet(KEY_DEFAULT_LAYOUT_FOLDERS, current) }
+                    return
+                }
+
+                recorded == current -> return
+
+                else -> state.edit {
+                    remove(KEY_DEFAULT_LAYOUT)
+                    remove(KEY_DEFAULT_LAYOUT_FOLDERS)
+                }
+            }
+        }
         PreferenceManager2.getInstance(launcher).pruneFolderGestures(folderIds)
     }
+
+    private fun statePrefs(context: Context) = context.applicationContext.getSharedPreferences(STATE_PREFS_NAME, Context.MODE_PRIVATE)
 }

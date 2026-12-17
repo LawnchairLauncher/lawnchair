@@ -633,7 +633,7 @@ public class ModelDbController {
             Log.d(TAG, "loading default workspace");
             // LC-Note: keep folder cover gestures until the user's own layout is back.
             if (!(mContext instanceof PreviewContext)) {
-                FolderCoverMode.onDefaultLayoutLoaded();
+                FolderCoverMode.onDefaultLayoutLoaded(mContext);
             }
 
             LauncherWidgetHolder widgetHolder = mOpenHelper.newLauncherWidgetHolder();

@@ -151,11 +151,16 @@ class VerticalSwipeTouchController(
 
     override fun onDragStart(start: Boolean) {
         triggered = false
+        currentDisplacement = 0f
+        currentVelocity = 0f
     }
 
     override fun onDrag(displacement: PointF, motionEvent: MotionEvent): Boolean {
         if (triggered) return true
+        // The movement since the previous event, so a swipe that turns around changes direction
+        // here too.
         val velocity = computeVelocity(displacement.y - currentDisplacement, motionEvent.eventTime)
+        currentDisplacement = displacement.y
         if (velocity.absoluteValue > TRIGGER_VELOCITY) {
             // A direction the icon under the finger has its own action for stays the icon's, also
             // when the swipe turns around after it started the other way.
