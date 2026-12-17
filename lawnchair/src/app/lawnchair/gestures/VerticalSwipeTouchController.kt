@@ -244,6 +244,10 @@ class VerticalSwipeTouchController(
 
     companion object {
         private const val SCROLL_VELOCITY_DAMPENING_RC = 1000f / (2f * Math.PI.toFloat() * 10f)
-        private const val TRIGGER_VELOCITY = 2.25f
+
+        // In px/ms. The velocity used to be measured from the total displacement, which made any
+        // drag past the slop trigger; with the real velocity, a deliberate swipe still does, a
+        // slow drag doesn't.
+        private const val TRIGGER_VELOCITY = 1f
     }
 }
