@@ -1,8 +1,8 @@
 package app.lawnchair.gestures
 
 import android.graphics.PointF
-import android.os.SystemClock
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
 import androidx.lifecycle.lifecycleScope
@@ -36,9 +36,9 @@ class VerticalSwipeTouchController(
     private var overrideTwoFingerSwipeDown = false
 
     private var noIntercept = false
-    private var currentMillis = 0L
-    private var currentVelocity = 0f
-    private var currentDisplacement = 0f
+
+    // Follows every event of the touch from ACTION_DOWN, so the first drag sample has a speed too.
+    private val velocityTracker = VelocityTracker.obtain()
 
     private var pointerCount = 0
     private var maxPointerCount = 0
@@ -103,6 +103,8 @@ class VerticalSwipeTouchController(
         // We don't need to check when the pointer count changes during a swipe
         pointerCount = ev.pointerCount
         maxPointerCount = maxOf(maxPointerCount, pointerCount)
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) velocityTracker.clear()
+        velocityTracker.addMovement(ev)
         return detector.onTouchEvent(ev)
     }
 
@@ -152,19 +154,13 @@ class VerticalSwipeTouchController(
 
     override fun onDragStart(start: Boolean) {
         triggered = false
-        currentDisplacement = 0f
-        currentVelocity = 0f
-        // Same time base as MotionEvent#getEventTime, so the first sample isn't measured from
-        // the end of the previous drag.
-        currentMillis = SystemClock.uptimeMillis()
     }
 
     override fun onDrag(displacement: PointF, motionEvent: MotionEvent): Boolean {
         if (triggered) return true
-        // The movement since the previous event, so a swipe that turns around changes direction
-        // here too.
-        val velocity = computeVelocity(displacement.y - currentDisplacement, motionEvent.eventTime)
-        currentDisplacement = displacement.y
+        // The current speed in px/ms, so a swipe that turns around changes direction here too.
+        velocityTracker.computeCurrentVelocity(1)
+        val velocity = velocityTracker.yVelocity
         if (velocity.absoluteValue > TRIGGER_VELOCITY) {
             // A direction the icon under the finger has its own action for stays the icon's, also
             // when the swipe turns around after it started the other way.
@@ -224,34 +220,9 @@ class VerticalSwipeTouchController(
         return directions and iconDirections.inv()
     }
 
-    private fun computeVelocity(delta: Float, millis: Long): Float {
-        val previousMillis = currentMillis
-        currentMillis = millis
-
-        val deltaTimeMillis = (currentMillis - previousMillis).toFloat()
-        val velocity = if (deltaTimeMillis > 0) delta / deltaTimeMillis else 0f
-        currentVelocity = if (currentVelocity.absoluteValue < 0.001f) {
-            velocity
-        } else {
-            val alpha = computeDampeningFactor(deltaTimeMillis)
-            Utilities.mapRange(alpha, currentVelocity, velocity)
-        }
-        return currentVelocity
-    }
-
-    /**
-     * Returns a time-dependent dampening factor using delta time.
-     */
-    private fun computeDampeningFactor(deltaTime: Float): Float {
-        return deltaTime / (SCROLL_VELOCITY_DAMPENING_RC + deltaTime)
-    }
-
     companion object {
-        private const val SCROLL_VELOCITY_DAMPENING_RC = 1000f / (2f * Math.PI.toFloat() * 10f)
-
-        // In px/ms. The velocity used to be measured from the total displacement, which made any
-        // drag past the slop trigger; with the real velocity, a deliberate swipe still does, a
-        // slow drag doesn't.
+        // In px/ms. A deliberate swipe triggers, a slow drag doesn't. (The velocity used to be
+        // measured from the total displacement, which made any drag past the slop trigger.)
         private const val TRIGGER_VELOCITY = 1f
     }
 }
