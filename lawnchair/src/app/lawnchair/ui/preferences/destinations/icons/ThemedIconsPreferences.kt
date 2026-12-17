@@ -215,6 +215,7 @@ fun ThemedIconsPreferences(
                         label = stringResource(R.string.what_to_apply_first),
                         items = themedIconSources,
                         defaultList = ThemedIconSource.defaultOrder,
+                        allowReorder = fallbackEnabled,
                         onOrderChange = { list ->
                             if (fallbackEnabled) {
                                 ThemedIconSource.saveSettings(
