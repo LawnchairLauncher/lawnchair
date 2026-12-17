@@ -1,6 +1,7 @@
 package app.lawnchair.gestures
 
 import android.graphics.PointF
+import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -153,6 +154,9 @@ class VerticalSwipeTouchController(
         triggered = false
         currentDisplacement = 0f
         currentVelocity = 0f
+        // Same time base as MotionEvent#getEventTime, so the first sample isn't measured from
+        // the end of the previous drag.
+        currentMillis = SystemClock.uptimeMillis()
     }
 
     override fun onDrag(displacement: PointF, motionEvent: MotionEvent): Boolean {
