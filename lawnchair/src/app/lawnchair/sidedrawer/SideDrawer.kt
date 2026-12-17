@@ -54,7 +54,6 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 
@@ -107,9 +106,10 @@ class SideDrawer private constructor(
         list.clipToPadding = false
         list.setPadding(0, dp(8f), 0, dp(8f))
         updateRows()
-        // Hiding or showing an app in settings changes the list while the drawer is open too.
+        // Hiding or showing an app in settings changes the list while the drawer is open too. The
+        // first value is applied as well: it can be newer than the cached one the rows started from.
         repeatOnAttached {
-            prefs.hiddenApps.get().drop(1).onEach { updateRows(it) }.launchIn(this)
+            prefs.hiddenApps.get().onEach { updateRows(it) }.launchIn(this)
         }
         strip.onSectionSelected = { position ->
             (list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(position, 0)

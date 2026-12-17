@@ -9,8 +9,10 @@ import app.lawnchair.preferences2.firstCached
 class OpenFeedGestureHandler(context: Context) : GestureHandler(context) {
 
     override suspend fun onTrigger(launcher: LawnchairLauncher) {
-        // Like the feed swipe, do nothing while the feed is turned off in settings.
+        // Like the feed swipe: nothing while the feed is turned off in settings, or before the
+        // feed app has attached.
         if (!PreferenceManager2.getInstance(launcher).enableFeed.firstCached()) return
+        if (!launcher.workspace.hasOverlay()) return
         launcher.overlayManager.openOverlay()
     }
 }
