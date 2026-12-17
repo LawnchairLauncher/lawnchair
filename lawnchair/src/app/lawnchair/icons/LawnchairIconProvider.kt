@@ -169,12 +169,14 @@ class LawnchairIconProvider @Inject constructor(
             } ?: baseIcon
         }
 
-        val monochromeDrawable = resolveMonochromeDrawable(
-            packageName,
-            componentName,
-            iconEntry,
-            iconDpi,
-        ) ?: return baseIcon
+        // check if clock exists first to not waste resources
+        val monochromeDrawable = (baseIcon as? ClockDrawableWrapper)?.monochrome
+            ?: resolveMonochromeDrawable(
+                packageName,
+                componentName,
+                iconEntry,
+                iconDpi,
+            ) ?: return baseIcon
 
         return ExtendedBitmapDrawable.withMonochrome(
             baseIcon,
