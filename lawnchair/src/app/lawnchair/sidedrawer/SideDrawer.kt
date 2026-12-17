@@ -9,27 +9,34 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
 import android.os.UserManager
 import android.text.TextPaint
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
+import android.view.accessibility.AccessibilityEvent
 import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.animation.doOnEnd
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.customview.widget.ExploreByTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
+import app.lawnchair.util.repeatOnAttached
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.Insettable
 import com.android.launcher3.Launcher
@@ -47,6 +54,9 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 
 /**
  * The side drawer: every app in alphabetical order, in a panel that slides in from the left or
@@ -97,6 +107,10 @@ class SideDrawer private constructor(
         list.clipToPadding = false
         list.setPadding(0, dp(8f), 0, dp(8f))
         updateRows()
+        // Hiding or showing an app in settings changes the list while the drawer is open too.
+        repeatOnAttached {
+            prefs.hiddenApps.get().drop(1).onEach { updateRows(it) }.launchIn(this)
+        }
         strip.onSectionSelected = { position ->
             (list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(position, 0)
         }
@@ -161,8 +175,8 @@ class SideDrawer private constructor(
         super.onDetachedFromWindow()
     }
 
-    private fun updateRows() {
-        val rows = loadRows()
+    private fun updateRows(hiddenApps: Set<String> = prefs.hiddenApps.firstCached()) {
+        val rows = loadRows(hiddenApps)
         currentRows = rows
         adapter.setRows(rows)
         strip.setSections(rows.mapIndexedNotNull { index, row -> (row as? Row.Header)?.let { it.letter to index } })
@@ -202,8 +216,7 @@ class SideDrawer private constructor(
 
     private fun screenWidth() = resources.displayMetrics.widthPixels
 
-    private fun loadRows(): List<Row> {
-        val hiddenApps = PreferenceManager2.getInstance(launcher).hiddenApps.firstCached()
+    private fun loadRows(hiddenApps: Set<String>): List<Row> {
         val userCache = UserCache.INSTANCE.get(launcher)
         val userManager = launcher.getSystemService(UserManager::class.java)
         val index = AlphabeticIndexCompat(launcher)
@@ -367,7 +380,8 @@ class SideDrawer private constructor(
 
     /**
      * The A-Z strip: touch or drag along it to jump to a section of the app list. The letters are
-     * grouped in the middle, or spread over the full height with [spreadFullHeight].
+     * grouped in the middle, or spread over the full height with [spreadFullHeight]. Each letter is
+     * also an accessibility item, so TalkBack and keyboard users can jump with it too.
      */
     @SuppressLint("ViewConstructor")
     private class LetterStrip(
@@ -390,11 +404,63 @@ class SideDrawer private constructor(
 
         var onSectionSelected: ((Int) -> Unit)? = null
 
+        private val accessibilityHelper = object : ExploreByTouchHelper(this) {
+            override fun getVirtualViewAt(x: Float, y: Float): Int = indexAt(y) ?: INVALID_ID
+
+            override fun getVisibleVirtualViews(virtualViewIds: MutableList<Int>) {
+                virtualViewIds.addAll(sections.indices)
+            }
+
+            override fun onPopulateNodeForVirtualView(virtualViewId: Int, node: AccessibilityNodeInfoCompat) {
+                node.contentDescription = sections.getOrNull(virtualViewId)?.first.orEmpty()
+                node.isClickable = true
+                node.isFocusable = true
+                node.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK)
+                @Suppress("DEPRECATION")
+                node.setBoundsInParent(letterBounds(virtualViewId))
+            }
+
+            override fun onPerformActionForVirtualView(virtualViewId: Int, action: Int, arguments: Bundle?): Boolean {
+                if (action != AccessibilityNodeInfoCompat.ACTION_CLICK || virtualViewId !in sections.indices) return false
+                onSectionSelected?.invoke(sections[virtualViewId].second)
+                sendEventForVirtualView(virtualViewId, AccessibilityEvent.TYPE_VIEW_CLICKED)
+                return true
+            }
+
+            // Highlight the letter that has keyboard focus.
+            override fun onVirtualViewKeyboardFocusChanged(virtualViewId: Int, hasFocus: Boolean) {
+                selected = if (hasFocus) virtualViewId else -1
+                invalidate()
+            }
+        }
+
+        init {
+            ViewCompat.setAccessibilityDelegate(this, accessibilityHelper)
+            isFocusable = true
+        }
+
         fun setSections(sections: List<Pair<String, Int>>) {
             this.sections = sections
             // Section rows can move when apps change; let the next touch jump again.
             selected = -1
+            accessibilityHelper.invalidateRoot()
             invalidate()
+        }
+
+        private fun indexAt(y: Float): Int? = if (sections.isEmpty()) null else ((y - firstLetterTop) / letterHeight).toInt().coerceIn(0, sections.lastIndex)
+
+        private fun letterBounds(index: Int): Rect {
+            val top = firstLetterTop + letterHeight * index
+            return Rect(0, top.toInt(), width, (top + letterHeight).toInt())
+        }
+
+        override fun dispatchHoverEvent(event: MotionEvent): Boolean = accessibilityHelper.dispatchHoverEvent(event) || super.dispatchHoverEvent(event)
+
+        override fun dispatchKeyEvent(event: KeyEvent): Boolean = accessibilityHelper.dispatchKeyEvent(event) || super.dispatchKeyEvent(event)
+
+        override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: Rect?) {
+            super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
+            accessibilityHelper.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
         }
 
         private val letterHeight: Float get() {
@@ -424,7 +490,7 @@ class SideDrawer private constructor(
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
                     parent.requestDisallowInterceptTouchEvent(true)
-                    val index = ((event.y - firstLetterTop) / letterHeight).toInt().coerceIn(0, sections.lastIndex)
+                    val index = indexAt(event.y) ?: return true
                     if (index != selected) {
                         selected = index
                         performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)

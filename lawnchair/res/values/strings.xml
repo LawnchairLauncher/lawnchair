@@ -669,6 +669,7 @@
     <string name="gesture_left_edge_swipe">Swipe in from left edge</string>
     <string name="gesture_right_edge_swipe">Swipe in from right edge</string>
     <string name="side_drawer_label">Side drawer</string>
+    <string name="side_drawer_settings_description">Width and letter strip</string>
     <string name="side_drawer_width">Width</string>
     <string name="side_drawer_width_standard">Standard</string>
     <string name="side_drawer_width_fit">Fit the longest app name</string>
