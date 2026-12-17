@@ -69,79 +69,79 @@ fun <T> ReorderablePreferenceGroup(
             modifier = Modifier.padding(horizontal = 16.dp),
             shape = MaterialTheme.shapes.large,
         ) {
-            if (allowReorder) {
-                ReorderableColumn(
-                    list = localItems,
-                    onSettle = { fromIndex, toIndex ->
-                        val newItems = localItems.toMutableList().apply {
-                            add(toIndex, removeAt(fromIndex))
-                        }.toList()
-                        localItems = newItems
-                        onOrderChange(newItems)
-                        if (onSettle != null) {
-                            onSettle(newItems)
-                        }
-                    },
-                    onMove = {
-                        mMSDLPlayerWrapper.playToken(MSDLToken.DRAG_INDICATOR_DISCRETE)
-                    },
-                ) { index, item, isDragging ->
-                    key(item.hashCode()) {
-                        ReorderableItem {
-                            Column {
-                                ReorderablePreferenceItem(
-                                    isDragging = isDragging,
-                                    modifier = Modifier
-                                        .a11yDrag(
-                                            index = index,
-                                            items = localItems,
-                                            onMoveUp = {
-                                                localItems = it
-                                                onOrderChange(it)
-                                                if (onSettle != null) {
-                                                    onSettle(it)
-                                                }
-                                            },
-                                            onMoveDown = {
-                                                localItems = it
-                                                onOrderChange(it)
-                                                if (onSettle != null) {
-                                                    onSettle(it)
-                                                }
-                                            },
-                                        ),
-                                ) {
-                                    itemContent(
-                                        item,
-                                        index,
-                                        isDragging,
-                                    )
-                                }
-
-                                AnimatedVisibility(index != localItems.lastIndex) {
-                                    Box(
-                                        Modifier
-                                            .background(MaterialTheme.colorScheme.surface)
-                                            .height(ListItemDefaults.SegmentedGap),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                ExpandAndShrink(visible = localItems != defaultList && showReset) {
-                    PreferenceGroup {
-                        ClickablePreference(label = stringResource(id = R.string.action_reset)) {
-                            val resetList = defaultList
-                            onOrderChange(resetList)
+            Column {
+                if (allowReorder) {
+                    ReorderableColumn(
+                        list = localItems,
+                        onSettle = { fromIndex, toIndex ->
+                            val newItems = localItems.toMutableList().apply {
+                                add(toIndex, removeAt(fromIndex))
+                            }.toList()
+                            localItems = newItems
+                            onOrderChange(newItems)
                             if (onSettle != null) {
-                                onSettle(resetList)
+                                onSettle(newItems)
+                            }
+                        },
+                        onMove = {
+                            mMSDLPlayerWrapper.playToken(MSDLToken.DRAG_INDICATOR_DISCRETE)
+                        },
+                    ) { index, item, isDragging ->
+                        key(item.hashCode()) {
+                            ReorderableItem {
+                                Column {
+                                    ReorderablePreferenceItem(
+                                        isDragging = isDragging,
+                                        modifier = Modifier
+                                            .a11yDrag(
+                                                index = index,
+                                                items = localItems,
+                                                onMoveUp = {
+                                                    localItems = it
+                                                    onOrderChange(it)
+                                                    if (onSettle != null) {
+                                                        onSettle(it)
+                                                    }
+                                                },
+                                                onMoveDown = {
+                                                    localItems = it
+                                                    onOrderChange(it)
+                                                    if (onSettle != null) {
+                                                        onSettle(it)
+                                                    }
+                                                },
+                                            ),
+                                    ) {
+                                        itemContent(
+                                            item,
+                                            index,
+                                            isDragging,
+                                        )
+                                    }
+
+                                    AnimatedVisibility(index != localItems.lastIndex) {
+                                        Box(
+                                            Modifier
+                                                .background(MaterialTheme.colorScheme.surface)
+                                                .height(ListItemDefaults.SegmentedGap),
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
-                }
-            } else {
-                Column {
+                    ExpandAndShrink(visible = localItems != defaultList && showReset) {
+                        PreferenceGroup {
+                            ClickablePreference(label = stringResource(id = R.string.action_reset)) {
+                                val resetList = defaultList
+                                onOrderChange(resetList)
+                                if (onSettle != null) {
+                                    onSettle(resetList)
+                                }
+                            }
+                        }
+                    }
+                } else {
                     localItems.forEachIndexed { index, t ->
                         key(t.hashCode()) {
                             ReorderablePreferenceItem(isDragging = false) {
