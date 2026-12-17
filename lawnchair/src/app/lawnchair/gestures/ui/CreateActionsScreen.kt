@@ -27,8 +27,10 @@ fun CreateActionsScreen(
     val scope = rememberCoroutineScope()
 
     val prefs2 = preferenceManager2()
+    // Open feed isn't externally invokable, so a shortcut couldn't run it.
     val newOptions =
         filterGestureHandlerOptions(deckLayoutEnabled = prefs2.deckLayout.getAdapter().state.value)
+            .filterNot { it is GestureHandlerOption.OpenFeed }
 
     fun onClick(option: GestureHandlerOption) {
         scope.launch {
