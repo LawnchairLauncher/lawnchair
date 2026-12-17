@@ -97,6 +97,10 @@ public class PreviewItemManager {
      *                size. If false,
      *                animates the first item to its position in the preview.
      */
+    boolean hasPreviewItems() {
+        return !mFirstPageParams.isEmpty();
+    }
+
     public FolderPreviewItemAnim createFirstItemAnimation(final boolean reverse,
             final Runnable onCompleteRunnable) {
         return reverse
