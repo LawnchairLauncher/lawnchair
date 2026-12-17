@@ -21,16 +21,17 @@ import kotlinx.coroutines.launch
 @Composable
 fun CreateActionsScreen(
     modifier: Modifier = Modifier,
+    forShortcut: Boolean = true,
     onSelect: (GestureHandlerConfig) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     val prefs2 = preferenceManager2()
-    // Open feed isn't externally invokable, so a shortcut couldn't run it.
+    // Open feed isn't externally invokable, so a shortcut couldn't run it; gestures can.
     val newOptions =
         filterGestureHandlerOptions(deckLayoutEnabled = prefs2.deckLayout.getAdapter().state.value)
-            .filterNot { it is GestureHandlerOption.OpenFeed }
+            .filterNot { forShortcut && it is GestureHandlerOption.OpenFeed }
 
     fun onClick(option: GestureHandlerOption) {
         scope.launch {
