@@ -142,9 +142,9 @@ sealed class GestureHandlerConfig {
 
     @Serializable
     @SerialName("openFeed")
-    data object OpenFeed : Simple(R.string.gesture_handler_open_feed, ::OpenFeedGestureHandler) {
-        override fun isExternallyInvokable() = true
-    }
+    // Not externally invokable: it sends a request to the feed app, which only the user's own
+    // gestures should do.
+    data object OpenFeed : Simple(R.string.gesture_handler_open_feed, ::OpenFeedGestureHandler)
 
     @Serializable
     @SerialName("openApp")
