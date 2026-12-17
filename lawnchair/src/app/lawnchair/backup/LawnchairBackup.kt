@@ -324,7 +324,7 @@ class LawnchairBackup(
             // When the swap began; anything SQLite wrote after that isn't the original's.
             val swapStarted = File(swapDir, SWAP_REPLACED_FILE_NAME).takeIf { it.exists() }?.lastModified() ?: swapDir.lastModified()
             val originalDirs = (destinations.mapNotNull { it.parentFile } + databasesDir(context)).associateBy { it.name }
-            val returned = mutableListOf<Pair<File, File>>()
+            val placed = mutableListOf<File>()
             var allBack = true
             swapDir.listFiles { file -> file.isDirectory }.orEmpty().forEach { movedDir ->
                 val originalDir = originalDirs[movedDir.name] ?: return@forEach
@@ -338,12 +338,14 @@ class LawnchairBackup(
                             .filter { it.name !in movedNames && it.exists() && it.lastModified() >= swapStarted }
                             .forEach { it.delete() }
                     }
-                    if (aside.renameTo(target)) returned += aside to target else allBack = false
+                    // Copied, not moved: the saved original stays untouched until every file is back.
+                    if (copyIntoPlace(aside, target)) placed += target else allBack = false
                 }
             }
             if (!allBack) {
-                // Don't start on a mix of returned and missing files: set aside again what did move.
-                returned.forEach { (aside, target) -> target.renameTo(aside) }
+                // Don't start on a mix of returned and missing files: remove the copies that did go
+                // back. The originals are all still saved for the next attempt.
+                placed.forEach { it.deleteRecursively() }
                 retry.createNewFile()
                 Log.e(TAG, "Couldn't move every file back; trying again on the next start")
                 return false
@@ -352,6 +354,19 @@ class LawnchairBackup(
             // and recorded that, which would reset the original layout when it's loaded.
             if (isRetry) clearEmptyDatabaseFlags(context)
             return swapDir.deleteRecursively()
+        }
+
+        // Copies source over target through a temporary file next to it, so target is either the old
+        // file or the complete copy.
+        private fun copyIntoPlace(source: File, target: File): Boolean = try {
+            val copy = File(target.path + RESTORING_SUFFIX)
+            copy.deleteRecursively()
+            source.copyRecursively(copy, overwrite = true)
+            if (target.isDirectory) target.deleteRecursively()
+            copy.renameTo(target)
+        } catch (e: Exception) {
+            Log.e(TAG, "Couldn't copy $source back", e)
+            false
         }
 
         private fun clearEmptyDatabaseFlags(context: Context) {
