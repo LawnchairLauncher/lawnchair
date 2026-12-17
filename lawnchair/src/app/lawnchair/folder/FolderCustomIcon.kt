@@ -1,6 +1,8 @@
 package app.lawnchair.folder
 
+import android.content.ContentValues
 import android.content.Context
+import android.database.Cursor
 import android.graphics.Canvas
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
@@ -8,9 +10,12 @@ import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 import android.view.View
+import androidx.annotation.WorkerThread
 import app.lawnchair.icons.iconpack.IconPackProvider
 import app.lawnchair.util.kotlinxJson
 import com.android.launcher3.LauncherAppState
+import com.android.launcher3.LauncherModel
+import com.android.launcher3.LauncherSettings.Favorites
 import com.android.launcher3.Utilities
 import com.android.launcher3.folder.FolderIcon
 import com.android.launcher3.graphics.ThemeManager
@@ -41,6 +46,9 @@ object FolderCustomIcon {
 
     // A failed load (e.g. the icon pack is not installed yet) is tried again after this time.
     private const val RETRY_MS = 30_000L
+
+    private const val IS_FOLDER = "${Favorites.ITEM_TYPE} = ${Favorites.ITEM_TYPE_FOLDER}"
+    private const val HAS_CUSTOM_ICON = "$IS_FOLDER AND ${Favorites.APPWIDGET_PROVIDER} IS NOT NULL"
 
     /** An icon together with everything its rendering depends on. */
     private data class Key(
@@ -78,53 +86,67 @@ object FolderCustomIcon {
 
     /**
      * Sets the custom icon of the home screen folder [folderId], or with null removes it. The
-     * folder's row is updated in the launcher database and the folder is redrawn.
+     * folder is redrawn if the workspace is loaded, otherwise the next load picks up the icon.
      */
     @JvmStatic
     fun setIcon(context: Context, folderId: Int, icon: FolderIconOverride?) {
         val json = icon?.let { kotlinxJson.encodeToString(it) }
-        LauncherAppState.getInstance(context).model.enqueueModelUpdateTask { taskController, dataModel, _ ->
-            val info = dataModel.itemsIdMap[folderId] as? FolderInfo ?: return@enqueueModelUpdateTask
-            if (info.customIcon == json) return@enqueueModelUpdateTask
-            info.customIcon = json
-            taskController.getModelWriter().updateItemInDatabase(info)
-            taskController.bindUpdatedWorkspaceItems(listOf(info))
+        val model = LauncherAppState.getInstance(context).model
+        MODEL_EXECUTOR.execute {
+            writeIcon(model, json, "$IS_FOLDER AND ${Favorites._ID} = $folderId") { it.id == folderId }
         }
     }
 
     /** Calls [callback] on the main thread with the custom icon of the folder [folderId], or null. */
     @JvmStatic
     fun loadIcon(context: Context, folderId: Int, callback: (FolderIconOverride?) -> Unit) {
-        LauncherAppState.getInstance(context).model.enqueueModelUpdateTask { _, dataModel, _ ->
-            val json = (dataModel.itemsIdMap[folderId] as? FolderInfo)?.customIcon
+        val model = LauncherAppState.getInstance(context).model
+        MODEL_EXECUTOR.execute {
+            val json = queryIcons(model, "$IS_FOLDER AND ${Favorites._ID} = $folderId") {
+                if (it.moveToFirst()) it.getString(0) else null
+            }
             MAIN_EXECUTOR.execute { callback(json?.let(FolderIconOverride::decode)) }
         }
     }
 
     /** Calls [callback] on the main thread with the number of home screen folders with a custom icon. */
     fun countIcons(context: Context, callback: (Int) -> Unit) {
-        LauncherAppState.getInstance(context).model.enqueueModelUpdateTask { _, dataModel, _ ->
-            val count = dataModel.itemsIdMap.count { it is FolderInfo && it.customIcon != null }
+        val model = LauncherAppState.getInstance(context).model
+        MODEL_EXECUTOR.execute {
+            val count = queryIcons(model, HAS_CUSTOM_ICON) { it.count }
             MAIN_EXECUTOR.execute { callback(count) }
         }
     }
 
     /**
-     * Removes the custom icons of all home screen folders. Returns once the model thread is done
-     * with it, so the model can safely be reloaded afterwards.
+     * Removes the custom icons of all home screen folders, including those kept in the database
+     * but not shown, e.g. past the end of a smaller dock. Returns once the icons are removed.
      */
     suspend fun resetAll(context: Context) {
-        LauncherAppState.getInstance(context).model.enqueueModelUpdateTask { taskController, dataModel, _ ->
-            val folders = dataModel.itemsIdMap.filterIsInstance<FolderInfo>().filter { it.customIcon != null }
-            val writer = taskController.getModelWriter()
-            folders.forEach {
-                it.customIcon = null
-                writer.updateItemInDatabase(it)
-            }
+        val model = LauncherAppState.getInstance(context).model
+        withContext(MODEL_EXECUTOR.asCoroutineDispatcher()) {
+            writeIcon(model, null, HAS_CUSTOM_ICON) { it.customIcon != null }
+        }
+    }
+
+    /**
+     * Stores [json] as the icon of the folder rows matching [selection], then updates the loaded
+     * folders matching [filter]. Model tasks are dropped while the workspace isn't loaded, so the
+     * rows are written outside of one.
+     */
+    @WorkerThread
+    private fun writeIcon(model: LauncherModel, json: String?, selection: String, filter: (FolderInfo) -> Boolean) {
+        val values = ContentValues().apply { put(Favorites.APPWIDGET_PROVIDER, json) }
+        model.modelDbController.update(values, selection, null)
+        model.enqueueModelUpdateTask { taskController, dataModel, _ ->
+            val folders = dataModel.itemsIdMap.filterIsInstance<FolderInfo>().filter(filter)
+            folders.forEach { it.customIcon = json }
             taskController.bindUpdatedWorkspaceItems(folders)
         }
-        withContext(MODEL_EXECUTOR.asCoroutineDispatcher()) {}
     }
+
+    @WorkerThread
+    private fun <T> queryIcons(model: LauncherModel, selection: String, read: (Cursor) -> T): T = model.modelDbController.query(arrayOf(Favorites.APPWIDGET_PROVIDER), selection, null, null).use(read)
 
     /**
      * Draws the folder's custom icon into [bounds] and returns true, or returns false when the
