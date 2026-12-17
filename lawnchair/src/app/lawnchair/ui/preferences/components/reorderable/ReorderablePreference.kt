@@ -2,6 +2,7 @@ package app.lawnchair.ui.preferences.components.reorderable
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
@@ -17,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -27,10 +29,10 @@ import app.lawnchair.ui.preferences.components.controls.ClickablePreference
 import app.lawnchair.ui.preferences.components.layout.ExpandAndShrink
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroupHeading
-import app.lawnchair.ui.util.addIf
 import com.android.launcher3.R
 import com.android.launcher3.util.MSDLPlayerWrapper
 import com.google.android.msdl.data.model.MSDLToken
+import sh.calvin.reorderable.DragGestureDetector
 import sh.calvin.reorderable.ReorderableColumn
 import sh.calvin.reorderable.ReorderableListItemScope
 
@@ -67,10 +69,10 @@ fun <T> ReorderablePreferenceGroup(
             modifier = Modifier.padding(horizontal = 16.dp),
             shape = MaterialTheme.shapes.large,
         ) {
-            ReorderableColumn(
-                list = localItems,
-                onSettle = { fromIndex, toIndex ->
-                    if (allowReorder) {
+            if (allowReorder) {
+                ReorderableColumn(
+                    list = localItems,
+                    onSettle = { fromIndex, toIndex ->
                         val newItems = localItems.toMutableList().apply {
                             add(toIndex, removeAt(fromIndex))
                         }.toList()
@@ -79,48 +81,73 @@ fun <T> ReorderablePreferenceGroup(
                         if (onSettle != null) {
                             onSettle(newItems)
                         }
-                    }
-                },
-                onMove = {
-                    if (allowReorder) {
+                    },
+                    onMove = {
                         mMSDLPlayerWrapper.playToken(MSDLToken.DRAG_INDICATOR_DISCRETE)
-                    }
-                },
-            ) { index, item, isDragging ->
-                key(item.hashCode()) {
-                    ReorderableItem {
-                        Column {
-                            ReorderablePreferenceItem(
-                                isDragging = isDragging,
-                                modifier = Modifier
-                                    .a11yDrag(
-                                        index = index,
-                                        items = items,
-                                        allowReorder = allowReorder,
-                                        onMoveUp = {
-                                            localItems = it
-                                            onOrderChange(it)
-                                            if (onSettle != null) {
-                                                onSettle(it)
-                                            }
-                                        },
-                                        onMoveDown = {
-                                            localItems = it
-                                            onOrderChange(it)
-                                            if (onSettle != null) {
-                                                onSettle(it)
-                                            }
-                                        },
-                                    ),
-                            ) {
-                                itemContent(
-                                    item,
-                                    index,
-                                    isDragging,
-                                )
-                            }
+                    },
+                ) { index, item, isDragging ->
+                    key(item.hashCode()) {
+                        ReorderableItem {
+                            Column {
+                                ReorderablePreferenceItem(
+                                    isDragging = isDragging,
+                                    modifier = Modifier
+                                        .a11yDrag(
+                                            index = index,
+                                            items = localItems,
+                                            onMoveUp = {
+                                                localItems = it
+                                                onOrderChange(it)
+                                                if (onSettle != null) {
+                                                    onSettle(it)
+                                                }
+                                            },
+                                            onMoveDown = {
+                                                localItems = it
+                                                onOrderChange(it)
+                                                if (onSettle != null) {
+                                                    onSettle(it)
+                                                }
+                                            },
+                                        ),
+                                ) {
+                                    itemContent(
+                                        item,
+                                        index,
+                                        isDragging,
+                                    )
+                                }
 
-                            AnimatedVisibility(index != localItems.lastIndex) {
+                                AnimatedVisibility(index != localItems.lastIndex) {
+                                    Box(
+                                        Modifier
+                                            .background(MaterialTheme.colorScheme.surface)
+                                            .height(ListItemDefaults.SegmentedGap),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                ExpandAndShrink(visible = localItems != defaultList && showReset) {
+                    PreferenceGroup {
+                        ClickablePreference(label = stringResource(id = R.string.action_reset)) {
+                            val resetList = defaultList
+                            onOrderChange(resetList)
+                            if (onSettle != null) {
+                                onSettle(resetList)
+                            }
+                        }
+                    }
+                }
+            } else {
+                Column {
+                    localItems.forEachIndexed { index, t ->
+                        key(t.hashCode()) {
+                            ReorderablePreferenceItem(isDragging = false) {
+                                DisabledReorderableListScope.itemContent(t, index, false)
+                            }
+                            if (index != localItems.lastIndex) {
                                 Box(
                                     Modifier
                                         .background(MaterialTheme.colorScheme.surface)
@@ -132,19 +159,27 @@ fun <T> ReorderablePreferenceGroup(
                 }
             }
         }
-
-        ExpandAndShrink(visible = localItems != defaultList && showReset) {
-            PreferenceGroup {
-                ClickablePreference(label = stringResource(id = R.string.action_reset)) {
-                    val resetList = defaultList
-                    onOrderChange(resetList)
-                    if (onSettle != null) {
-                        onSettle(resetList)
-                    }
-                }
-            }
-        }
     }
+}
+
+/**
+ * Placeholder object to handle disabled state
+ */
+private object DisabledReorderableListScope : ReorderableListItemScope {
+    override fun Modifier.draggableHandle(
+        enabled: Boolean,
+        onDragStarted: (startedPosition: Offset) -> Unit,
+        onDragStopped: (velocity: Float) -> Unit,
+        interactionSource: MutableInteractionSource?,
+        dragGestureDetector: DragGestureDetector,
+    ): Modifier = this
+
+    override fun Modifier.longPressDraggableHandle(
+        enabled: Boolean,
+        onDragStarted: (startedPosition: Offset) -> Unit,
+        onDragStopped: (velocity: Float) -> Unit,
+        interactionSource: MutableInteractionSource?,
+    ): Modifier = this
 }
 
 fun <T> Modifier.a11yDrag(
@@ -152,43 +187,40 @@ fun <T> Modifier.a11yDrag(
     items: List<T>,
     onMoveUp: (List<T>) -> Unit,
     onMoveDown: (List<T>) -> Unit,
-    allowReorder: Boolean = true,
-) = this.addIf(allowReorder) {
-    semantics {
-        customActions = listOf(
-            CustomAccessibilityAction(
-                label = "Move up",
-                action = {
-                    if (index > 0) {
-                        onMoveUp(
-                            items
-                                .toMutableList()
-                                .apply {
-                                    add(index - 1, removeAt(index))
-                                },
-                        )
-                        true
-                    } else {
-                        false
-                    }
-                },
-            ),
-            CustomAccessibilityAction(
-                label = "Move down",
-                action = {
-                    if (index < items.size - 1) {
-                        onMoveDown(
-                            items.toMutableList()
-                                .apply {
-                                    add(index + 1, removeAt(index))
-                                },
-                        )
-                        true
-                    } else {
-                        false
-                    }
-                },
-            ),
-        )
-    }
+) = this.semantics {
+    customActions = listOf(
+        CustomAccessibilityAction(
+            label = "Move up",
+            action = {
+                if (index > 0) {
+                    onMoveUp(
+                        items
+                            .toMutableList()
+                            .apply {
+                                add(index - 1, removeAt(index))
+                            },
+                    )
+                    true
+                } else {
+                    false
+                }
+            },
+        ),
+        CustomAccessibilityAction(
+            label = "Move down",
+            action = {
+                if (index < items.size - 1) {
+                    onMoveDown(
+                        items.toMutableList()
+                            .apply {
+                                add(index + 1, removeAt(index))
+                            },
+                    )
+                    true
+                } else {
+                    false
+                }
+            },
+        ),
+    )
 }
