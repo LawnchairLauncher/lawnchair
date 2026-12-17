@@ -119,6 +119,10 @@ public class Hotseat extends FrameLayout implements Insettable {
     // children's copy of the stream has been cancelled.
     @Nullable
     private MotionEvent mPagerReplayDown;
+    // Lawnchair: the move that decided the handover; intercepting it cancels the children instead
+    // of delivering it, so it's replayed to the pager after the ACTION_DOWN.
+    @Nullable
+    private MotionEvent mPagerReplayMove;
     private final MultiValueAlpha mIconsAlphaChannels;
     private final MultiValueAlpha mQsbAlphaChannels;
 
@@ -557,6 +561,7 @@ public class Hotseat extends FrameLayout implements Insettable {
                     interceptForPaging(down);
                     if (mSendTouchToPager) {
                         mPagerReplayDown = down;
+                        mPagerReplayMove = MotionEvent.obtain(ev);
                     } else {
                         down.recycle();
                     }
@@ -586,6 +591,10 @@ public class Hotseat extends FrameLayout implements Insettable {
             mPagerReplayDown.recycle();
             mPagerReplayDown = null;
         }
+        if (mPagerReplayMove != null) {
+            mPagerReplayMove.recycle();
+            mPagerReplayMove = null;
+        }
     }
 
     private boolean interceptForPaging(MotionEvent ev) {
@@ -612,11 +621,15 @@ public class Hotseat extends FrameLayout implements Insettable {
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         if (mSendTouchToPager && mPagerReplayDown != null) {
-            MotionEvent pagerDown = obtainPagerEvent(mPagerReplayDown);
-            mPagedView.dispatchTouchEvent(pagerDown);
-            pagerDown.recycle();
-            mPagerReplayDown.recycle();
+            for (MotionEvent replay : new MotionEvent[]{mPagerReplayDown, mPagerReplayMove}) {
+                if (replay == null) continue;
+                MotionEvent pagerEvent = obtainPagerEvent(replay);
+                mPagedView.dispatchTouchEvent(pagerEvent);
+                pagerEvent.recycle();
+                replay.recycle();
+            }
             mPagerReplayDown = null;
+            mPagerReplayMove = null;
         }
         if (mSendTouchToPager) {
             MotionEvent pagerEv = obtainPagerEvent(event);
