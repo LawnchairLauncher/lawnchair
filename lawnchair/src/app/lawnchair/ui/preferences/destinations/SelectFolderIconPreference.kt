@@ -25,6 +25,7 @@ import app.lawnchair.ui.util.OnResult
 import com.android.launcher3.R
 import com.android.launcher3.util.MSDLPlayerWrapper
 import com.google.android.msdl.data.model.MSDLToken
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 /**
@@ -44,7 +45,8 @@ fun SelectFolderIconPreference(
     val scope = rememberCoroutineScope()
 
     fun setIconAndFinish(icon: FolderIconOverride?) {
-        scope.launch {
+        // Started right away, so the icon is stored even if the activity is recreated meanwhile.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
             FolderCustomIcon.setIcon(context, itemId, icon)
             (context as Activity).let {
                 it.setResult(Activity.RESULT_OK)

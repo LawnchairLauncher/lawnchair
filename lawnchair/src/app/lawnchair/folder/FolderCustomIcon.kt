@@ -28,6 +28,7 @@ import com.android.launcher3.util.Executors.MODEL_EXECUTOR
 import com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR
 import java.util.Collections
 import java.util.WeakHashMap
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
 
@@ -87,12 +88,12 @@ object FolderCustomIcon {
     /**
      * Sets the custom icon of the home screen folder [folderId], or with null removes it. The
      * folder is redrawn if the workspace is loaded, otherwise the next load picks up the icon.
-     * Returns once the icon is stored.
+     * Returns once the icon is stored, which happens even if the caller is cancelled.
      */
     suspend fun setIcon(context: Context, folderId: Int, icon: FolderIconOverride?) {
         val json = icon?.let { kotlinxJson.encodeToString(it) }
         val model = LauncherAppState.getInstance(context).model
-        withContext(MODEL_EXECUTOR.asCoroutineDispatcher()) {
+        withContext(NonCancellable + MODEL_EXECUTOR.asCoroutineDispatcher()) {
             writeIcon(model, json, "$IS_FOLDER AND ${Favorites._ID} = $folderId") { it.id == folderId }
         }
     }
