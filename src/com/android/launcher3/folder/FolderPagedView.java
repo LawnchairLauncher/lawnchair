@@ -350,6 +350,7 @@ public class FolderPagedView extends PagedView<PageIndicatorDots> implements Cli
             if (mFolder.isInAppDrawer()) {
                 icon = mViewCache.getView(R.layout.all_apps_folder_application, getContext(), null);
                 ((BubbleTextView) icon).applyFromItemInfoWithIcon((ItemInfoWithIcon) item);
+                ((BubbleTextView) icon).applyDotState(item, false);
             } else {
                 icon = mViewCache.getView(R.layout.folder_application, getContext(), null);
                 // LC-Note: Allow creation of item from workspace and from other places
