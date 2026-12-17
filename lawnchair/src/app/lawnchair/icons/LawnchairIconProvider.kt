@@ -39,6 +39,7 @@ import com.android.launcher3.R
 import com.android.launcher3.dagger.ApplicationContext
 import com.android.launcher3.dagger.LauncherAppSingleton
 import com.android.launcher3.graphics.ThemeManager
+import com.android.launcher3.icons.BitmapInfo
 import com.android.launcher3.icons.ClockDrawableWrapper
 import com.android.launcher3.icons.LauncherIconProvider
 import com.android.launcher3.icons.mono.ThemedIconDrawable
@@ -110,7 +111,12 @@ class LawnchairIconProvider @Inject constructor(
             return calendarEntry
         }
         // finally, look for normal icon
-        return iconPack.getIcon(componentName)
+        return iconPack.getIcon(componentName) ?: if (usePackageFallback(componentName.packageName)) {
+            // the pack's icon for another activity of the same app
+            iconPack.getIconForPackage(componentName.packageName)
+        } else {
+            null
+        }
     }
 
     /**
@@ -159,13 +165,42 @@ class LawnchairIconProvider @Inject constructor(
         }
 
         val iconPackIcon = iconPackEntry?.let { iconPackProvider.getDrawable(it, iconDpi, user) }
-        val baseIcon = iconPackIcon ?: super.getIcon(info, appInfo, iconDpi)
+        val baseIcon = iconPackIcon ?: super.getIcon(info, appInfo, iconDpi).let { appIcon ->
+            // No usable icon pack icon (none listed, or its drawable is missing). A user's own icon
+            // override is kept as is; otherwise restyle the app's icon with the pack's fallback.
+            val overridden = componentName != null && overrideRepo.overridesMap[ComponentKey(componentName, user)] != null
+            if (overridden) appIcon else getIconPackFallbackIcon(appIcon, iconDpi) ?: appIcon
+        }
 
         if (!themedIconsEnabled || iconEntry == null) {
             return baseIcon
         }
 
         return resolveThemedIcon(packageName, componentName, iconEntry, iconDpi) ?: baseIcon
+    }
+
+    /**
+     * Whether an app the icon pack doesn't list exactly may use the pack's icon for another of its
+     * activities. Off with themed icons (like the artwork fallback below), and for the live clock,
+     * which would otherwise lose its animated system icon to a static one.
+     */
+    private fun usePackageFallback(packageName: String): Boolean = prefs.iconPackFallback.get() &&
+        !themedIconsEnabled &&
+        packageName != mClock?.packageName
+
+    /**
+     * [appIcon] (an app the icon pack has no usable icon for) restyled with the pack's fallback
+     * artwork when "Use icon pack for all apps" is on. Skipped with themed and forced monochrome
+     * icons, where a restyled bitmap would lose the app's monochrome layer, and for live icons
+     * (e.g. the animated clock), which have to keep their own drawable to stay live.
+     */
+    private fun getIconPackFallbackIcon(appIcon: Drawable, iconDpi: Int): Drawable? {
+        if (!prefs.iconPackFallback.get() || themedIconsEnabled || prefs.forceIconMonochrome.get()) {
+            return null
+        }
+        if (appIcon is BitmapInfo.Extender) return null
+        val iconPack = iconPack?.takeIf { it.hasFallbackArtwork } ?: return null
+        return iconPack.getFallbackIcon(appIcon, iconDpi)
     }
 
     private fun resolveThemedIcon(
@@ -237,6 +272,7 @@ class LawnchairIconProvider @Inject constructor(
             "ti=${prefs.themedIcons.get()}," +
             "dti=${prefs.drawerThemedIcons.get()}," +
             "fm=${prefs.forceIconMonochrome.get()}," +
+            "ipf=${prefs.iconPackFallback.get()}," +
             "ov=$overrideState"
     }
 

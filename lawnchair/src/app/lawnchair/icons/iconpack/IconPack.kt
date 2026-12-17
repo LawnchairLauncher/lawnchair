@@ -56,6 +56,22 @@ sealed class IconPack(
 
     abstract fun getIcon(iconEntry: IconEntry, iconDpi: Int): Drawable?
 
+    /**
+     * An icon the pack has for any activity of [packageName]. Used when it has none for the exact
+     * component, e.g. because the app's launcher activity was renamed after the pack was made.
+     */
+    open fun getIconForPackage(packageName: String): IconEntry? = null
+
+    /**
+     * Restyles [icon], the original icon of an app the pack has no icon for, with the pack's own
+     * fallback artwork (appfilter's iconback, iconmask, iconupon and scale). Returns null when the
+     * pack defines none.
+     */
+    open fun getFallbackIcon(icon: Drawable, iconDpi: Int): Drawable? = null
+
+    /** Whether the pack defines any fallback artwork for [getFallbackIcon]. */
+    open val hasFallbackArtwork: Boolean get() = false
+
     abstract fun getAllIcons(): Flow<List<IconPickerCategory>>
 
     protected abstract fun loadInternal()
