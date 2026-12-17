@@ -33,10 +33,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 
 /**
- * Upcoming events from the calendars shown in the device's calendar apps. It reads Android's
- * calendar provider, which Google Calendar, Samsung Calendar and other calendar apps sync into, so
- * it works with whichever of them holds the events. Tapping an event opens it in the calendar app
- * chosen in settings, or in the one Android picks.
+ * The event in progress, or else the next one, from the calendars shown in the device's calendar
+ * apps, with its title and time. It reads Android's calendar provider, which Google Calendar,
+ * Samsung Calendar and other calendar apps sync into, so it works with whichever of them holds the
+ * events. Tapping the event opens it in the calendar app chosen in settings, or in the one Android
+ * picks.
  */
 class CalendarEventsProvider(context: Context) :
     SmartspaceDataSource(
@@ -87,7 +88,7 @@ class CalendarEventsProvider(context: Context) :
             " AND IFNULL(${CalendarContract.Instances.STATUS}, 0) != ${CalendarContract.Events.STATUS_CANCELED}" +
             " AND IFNULL(${CalendarContract.Instances.SELF_ATTENDEE_STATUS}, 0) != " +
             "${CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED}"
-        val events = try {
+        val event = try {
             context.contentResolver.query(
                 uri,
                 PROJECTION,
@@ -95,26 +96,21 @@ class CalendarEventsProvider(context: Context) :
                 arrayOf(now.toString()),
                 "${CalendarContract.Instances.BEGIN} ASC",
             )?.use { cursor ->
-                buildList {
-                    while (cursor.moveToNext() && size < MAX_EVENTS) {
-                        add(
-                            Event(
-                                id = cursor.getLong(0),
-                                title = cursor.getString(1),
-                                begin = cursor.getLong(2),
-                                end = cursor.getLong(3),
-                                location = cursor.getString(4),
-                            ),
-                        )
-                    }
-                }
-            }.orEmpty()
+                // The first is the event in progress, or else the next one to start.
+                if (!cursor.moveToFirst()) return@use null
+                Event(
+                    id = cursor.getLong(0),
+                    title = cursor.getString(1),
+                    begin = cursor.getLong(2),
+                    end = cursor.getLong(3),
+                )
+            }
         } catch (e: SecurityException) {
             // Calendar access was taken away; requiresSetup asks for it again.
             Log.w(TAG, "No calendar access", e)
-            emptyList()
+            null
         }
-        return events.map { toTarget(it, now, openWith) }
+        return listOfNotNull(event?.let { toTarget(it, now, openWith) })
     }
 
     private fun toTarget(event: Event, now: Long, openWith: String): SmartspaceTarget {
@@ -136,9 +132,6 @@ class CalendarEventsProvider(context: Context) :
                 DateUtils.formatDateRange(context, event.begin, event.end, flags)
             }
         }
-        val subtitle = event.location?.takeIf { it.isNotBlank() }
-            ?.let { context.getString(R.string.smartspace_calendar_event_details, time, it) }
-            ?: time
         val intent = openEventIntent(event, openWith)
         val id = "calendarEvent-${event.id}-${event.begin}"
         return SmartspaceTarget(
@@ -148,7 +141,7 @@ class CalendarEventsProvider(context: Context) :
                 icon = icon,
                 title = event.title?.takeIf { it.isNotBlank() }
                     ?: context.getString(R.string.smartspace_calendar_event_untitled),
-                subtitle = subtitle,
+                subtitle = time,
                 intent = intent,
             ),
             score = SmartspaceScores.SCORE_CALENDAR,
@@ -181,15 +174,13 @@ class CalendarEventsProvider(context: Context) :
         val title: String?,
         val begin: Long,
         val end: Long,
-        val location: String?,
     )
 
     companion object {
         private const val TAG = "CalendarEventsProvider"
 
-        // Events in progress, and those starting in the next 12 hours, up to three of them.
+        // The event in progress, or else the next one starting in the next 12 hours.
         private const val LOOKAHEAD_MILLIS = 12 * DateUtils.HOUR_IN_MILLIS
-        private const val MAX_EVENTS = 3
 
         private const val EVENT_MIME_TYPE = "vnd.android.cursor.item/event"
 
@@ -215,7 +206,6 @@ class CalendarEventsProvider(context: Context) :
             CalendarContract.Instances.TITLE,
             CalendarContract.Instances.BEGIN,
             CalendarContract.Instances.END,
-            CalendarContract.Instances.EVENT_LOCATION,
         )
     }
 }
