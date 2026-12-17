@@ -60,11 +60,26 @@ object FolderCoverMode {
         }
     }
 
+    @Volatile
+    private var defaultLayoutLoaded = false
+
+    /**
+     * Called when the launcher had to load its default layout, e.g. after a restore was rolled
+     * back or dropped. The user's own layout may come back on the next start, so its folders'
+     * gestures are kept until then.
+     */
+    @JvmStatic
+    fun onDefaultLayoutLoaded() {
+        defaultLayoutLoaded = true
+    }
+
     /**
      * Drops the stored swipe gestures of folders that are no longer on the home screen or dock
-     * (deleted, or re-created with new ids, e.g. by a grid size change). Called after a bind.
+     * (deleted, or re-created with new ids, e.g. by a grid size change). Called after a bind,
+     * except in a run that had to load the default layout (see [onDefaultLayoutLoaded]).
      */
     fun pruneGestures(launcher: Launcher) {
+        if (defaultLayoutLoaded) return
         val folderIds = mutableSetOf<Int>()
         launcher.workspace.mapOverItems { info, _ ->
             if (info is FolderInfo) folderIds += info.id

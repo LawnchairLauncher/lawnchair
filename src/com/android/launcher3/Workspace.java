@@ -276,6 +276,13 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     private boolean mCreateUserFolderOnDrop = false;
     private boolean mAddToExistingFolderOnDrop = false;
     private boolean mDisallowPagedViewInterceptForIconSwipe = false;
+    // Lawnchair: for an icon with an action for only one of left/right, paging waits until the
+    // swipe's direction is known.
+    private boolean mIconSwipeDirectionPending = false;
+    private boolean mIconSwipeLeft;
+    private boolean mIconSwipeRight;
+    private float mIconSwipeDownX;
+    private float mIconSwipeDownY;
 
     // Variables relating to touch disambiguation (scrolling workspace vs. scrolling a widget)
     private float mXDown;
@@ -1227,26 +1234,48 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         return super.onInterceptTouchEvent(ev);
     }
 
-    // Lawnchair: Icon swipe gesture feature
+    // Lawnchair: Icon swipe gesture feature. A swipe left or right that starts on an icon with an
+    // action for that direction belongs to the icon. When the icon only has an action for one of
+    // the two, paging waits until the swipe's direction is known, so a swipe the other way still
+    // pages.
     private boolean shouldSkipPagedViewInterceptionForIconSwipe(MotionEvent ev) {
         switch (ev.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN:
+            case MotionEvent.ACTION_DOWN: {
                 // Lawnchair: the hit test works in scrolled coordinates, like the touch controllers'.
-                mDisallowPagedViewInterceptForIconSwipe = isTouchOnIconWithSwipeGesture(
-                        ev.getX() + getScrollX(), ev.getY() + getScrollY(), false);
+                View icon = findIconAtPosition(ev.getX() + getScrollX(), ev.getY() + getScrollY());
+                mIconSwipeLeft = iconHasSwipeGesture(icon, false, GestureType.SWIPE_LEFT);
+                mIconSwipeRight = iconHasSwipeGesture(icon, false, GestureType.SWIPE_RIGHT);
+                mIconSwipeDownX = ev.getX();
+                mIconSwipeDownY = ev.getY();
+                mIconSwipeDirectionPending = mIconSwipeLeft != mIconSwipeRight;
+                mDisallowPagedViewInterceptForIconSwipe = mIconSwipeLeft && mIconSwipeRight;
                 if (mDisallowPagedViewInterceptForIconSwipe) {
                     resetTouchState();
                     return true;
                 }
                 return false;
+            }
 
             case MotionEvent.ACTION_MOVE:
+                if (mIconSwipeDirectionPending) {
+                    float dx = ev.getX() - mIconSwipeDownX;
+                    float dy = ev.getY() - mIconSwipeDownY;
+                    if (Math.abs(dx) < mTouchSlop && Math.abs(dy) < mTouchSlop) {
+                        return true;
+                    }
+                    mIconSwipeDirectionPending = false;
+                    if (Math.abs(dx) > Math.abs(dy) && (dx < 0 ? mIconSwipeLeft : mIconSwipeRight)) {
+                        mDisallowPagedViewInterceptForIconSwipe = true;
+                        resetTouchState();
+                    }
+                }
                 return mDisallowPagedViewInterceptForIconSwipe;
 
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
-                boolean shouldSkip = mDisallowPagedViewInterceptForIconSwipe;
+                boolean shouldSkip = mDisallowPagedViewInterceptForIconSwipe || mIconSwipeDirectionPending;
                 mDisallowPagedViewInterceptForIconSwipe = false;
+                mIconSwipeDirectionPending = false;
                 if (shouldSkip) {
                     resetTouchState();
                 }
@@ -1255,6 +1284,12 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             default:
                 return false;
         }
+    }
+
+    /** Lawnchair: the icon at a point in this view's scrolled coordinates, if any. */
+    @Nullable
+    public View getIconAt(float x, float y) {
+        return findIconAtPosition(x, y);
     }
 
     // Lawnchair: Icon swipe gesture feature

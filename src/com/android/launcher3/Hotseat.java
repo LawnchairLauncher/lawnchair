@@ -68,6 +68,7 @@ import app.lawnchair.preferences.PreferenceManager;
 import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
 import app.lawnchair.preferences2.PreferenceManager2;
 import app.lawnchair.gestures.type.GestureType;
+import android.view.ViewConfiguration;
 
 /**
  * View class that represents the bottom dock of the home screen.
@@ -107,6 +108,13 @@ public class Hotseat extends FrameLayout implements Insettable {
     private boolean mSendTouchToPager;
     // Lawnchair: the current touch stream started on a dock icon with its own left/right swipe.
     private boolean mIconSwipeTouch;
+    // Lawnchair: for a dock icon with an action for only one of left/right, ownership waits until
+    // the swipe's direction is known; the touch's ACTION_DOWN is kept to hand it over from its start.
+    private boolean mIconSwipePending;
+    private boolean mIconSwipeLeft;
+    private boolean mIconSwipeRight;
+    @Nullable
+    private MotionEvent mIconSwipeDown;
     private final MultiValueAlpha mIconsAlphaChannels;
     private final MultiValueAlpha mQsbAlphaChannels;
 
@@ -294,9 +302,18 @@ public class Hotseat extends FrameLayout implements Insettable {
         return Workspace.iconHasSwipeGesture(findIconAt(dragLayerX, dragLayerY), vertical, direction);
     }
 
-    /** Lawnchair: whether the current touch stream started on a dock icon with its own left/right swipe. */
+    /**
+     * Lawnchair: whether the current touch stream started on a dock icon with its own left/right
+     * swipe, including while it's not yet known whether it goes the icon's way.
+     */
     public boolean isIconSwipeTouch() {
-        return mIconSwipeTouch;
+        return mIconSwipeTouch || mIconSwipePending;
+    }
+
+    /** Lawnchair: the dock icon at a point in the drag layer's coordinates, if any. */
+    @Nullable
+    public View getIconAt(float dragLayerX, float dragLayerY) {
+        return findIconAt(dragLayerX, dragLayerY);
     }
 
     @Nullable
@@ -509,16 +526,59 @@ public class Hotseat extends FrameLayout implements Insettable {
         if (actionMasked == MotionEvent.ACTION_DOWN) {
             float[] coord = new float[]{ev.getX(), ev.getY()};
             mActivity.getDragLayer().getDescendantCoordRelativeToSelf(this, coord);
-            mIconSwipeTouch = isTouchOnIconWithSwipeGesture(coord[0], coord[1], false);
+            mIconSwipeLeft = isTouchOnIconWithSwipeGesture(coord[0], coord[1], GestureType.SWIPE_LEFT);
+            mIconSwipeRight = isTouchOnIconWithSwipeGesture(coord[0], coord[1], GestureType.SWIPE_RIGHT);
+            mIconSwipeTouch = mIconSwipeLeft && mIconSwipeRight;
+            mIconSwipePending = mIconSwipeLeft != mIconSwipeRight;
+            clearIconSwipeDown();
+            if (mIconSwipePending) {
+                mIconSwipeDown = MotionEvent.obtain(ev);
+            }
         }
-        if (mIconSwipeTouch) {
+        if (mIconSwipePending && actionMasked == MotionEvent.ACTION_MOVE && mIconSwipeDown != null) {
+            float dx = ev.getX() - mIconSwipeDown.getX();
+            float dy = ev.getY() - mIconSwipeDown.getY();
+            int touchSlop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+            if (Math.abs(dx) >= touchSlop || Math.abs(dy) >= touchSlop) {
+                mIconSwipePending = false;
+                if (Math.abs(dx) > Math.abs(dy) && (dx < 0 ? mIconSwipeLeft : mIconSwipeRight)) {
+                    mIconSwipeTouch = true;
+                } else {
+                    // Not the icon's way: the pager or the workspace gets the touch, from its start.
+                    MotionEvent down = mIconSwipeDown;
+                    mIconSwipeDown = null;
+                    interceptForPaging(down);
+                    if (mSendTouchToPager) {
+                        MotionEvent pagerDown = obtainPagerEvent(down);
+                        mPagedView.dispatchTouchEvent(pagerDown);
+                        pagerDown.recycle();
+                    }
+                    down.recycle();
+                    return interceptForPaging(ev);
+                }
+            }
+        }
+        if (mIconSwipeTouch || mIconSwipePending) {
             if (actionMasked == MotionEvent.ACTION_UP || actionMasked == MotionEvent.ACTION_CANCEL) {
                 mIconSwipeTouch = false;
+                mIconSwipePending = false;
+                clearIconSwipeDown();
             }
             mSendTouchToPager = false;
             mSendTouchToWorkspace = false;
             return false;
         }
+        return interceptForPaging(ev);
+    }
+
+    private void clearIconSwipeDown() {
+        if (mIconSwipeDown != null) {
+            mIconSwipeDown.recycle();
+            mIconSwipeDown = null;
+        }
+    }
+
+    private boolean interceptForPaging(MotionEvent ev) {
 
         // Multi-page dock: own the icon-band stream and dispatch it to the pager so empty
         // pages can still scroll (same pattern as single-page workspace forwarding).

@@ -2,6 +2,7 @@ package app.lawnchair.gestures
 
 import android.graphics.PointF
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewConfiguration
 import androidx.lifecycle.lifecycleScope
 import app.lawnchair.LawnchairLauncher
@@ -11,6 +12,7 @@ import app.lawnchair.preferences2.PreferenceManager2
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.LauncherState
 import com.android.launcher3.Utilities
+import com.android.launcher3.folder.FolderIcon
 import com.android.launcher3.touch.BothAxesSwipeDetector
 import com.android.launcher3.util.TouchController
 import kotlin.math.absoluteValue
@@ -48,6 +50,7 @@ class VerticalSwipeTouchController(
     // Directions taken by the icon under the finger (e.g. a cover folder's own swipe up), which
     // this controller leaves to the icon.
     private var iconDirections = 0
+    private var iconUnderTouch: View? = null
     private var downX = 0f
     private var downY = 0f
 
@@ -123,8 +126,18 @@ class VerticalSwipeTouchController(
         if (iconDirections == BothAxesSwipeDetector.DIRECTION_UP or BothAxesSwipeDetector.DIRECTION_DOWN) {
             return false
         }
+        iconUnderTouch = if (iconDirections != 0) findIcon(ev) else null
         return AbstractFloatingView.getTopOpenView(launcher) == null &&
             launcher.isInState(LauncherState.NORMAL)
+    }
+
+    private fun findIcon(ev: MotionEvent): View? {
+        val workspaceIcon = launcher.workspace?.let {
+            val coord = floatArrayOf(ev.x, ev.y)
+            launcher.dragLayer.mapCoordInSelfToDescendant(it, coord)
+            it.getIconAt(coord[0], coord[1])
+        }
+        return workspaceIcon ?: launcher.hotseat?.getIconAt(ev.x, ev.y)
     }
 
     private fun isOnIconWithSwipeGesture(ev: MotionEvent, direction: GestureType): Boolean {
@@ -147,7 +160,13 @@ class VerticalSwipeTouchController(
             // A direction the icon under the finger has its own action for stays the icon's, also
             // when the swipe turns around after it started the other way.
             val direction = if (velocity < 0) BothAxesSwipeDetector.DIRECTION_UP else BothAxesSwipeDetector.DIRECTION_DOWN
-            if ((iconDirections and direction) != 0) return true
+            if ((iconDirections and direction) != 0) {
+                // The icon lost the touch when the launcher took the swipe, so run its action here.
+                triggered = true
+                val type = if (direction == BothAxesSwipeDetector.DIRECTION_UP) GestureType.SWIPE_UP else GestureType.SWIPE_DOWN
+                (iconUnderTouch as? FolderIcon)?.runCoverSwipeGesture(type)
+                return true
+            }
             triggered = true
             val effectivePointerCount = if (maxPointerCount >= 2) 2 else pointerCount
             if (velocity < 0) {

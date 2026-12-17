@@ -645,6 +645,14 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
                 && mCoverGestureListener.hasHorizontalGestureConfigured();
     }
 
+    /**
+     * Lawnchair: runs this cover-mode folder's action for swiping {@code direction}, for a swipe
+     * the launcher had already taken when it turned this folder's way. Returns whether one ran.
+     */
+    public boolean runCoverSwipeGesture(GestureType direction) {
+        return isCoverSwipeGestureEnabled() && mCoverGestureListener.runGesture(direction);
+    }
+
     /** Lawnchair: whether swiping {@code direction} on this cover-mode folder runs an action. */
     public boolean hasConfiguredIconSwipeGesture(GestureType direction) {
         return isCoverSwipeGestureEnabled() && mCoverGestureListener.isConfigured(direction);

@@ -33,6 +33,9 @@ class FolderCoverModeGestureListener(
     override fun onSwipeLeft(velocity: Float) = handleGesture(GestureType.SWIPE_LEFT)
     override fun onSwipeRight(velocity: Float) = handleGesture(GestureType.SWIPE_RIGHT)
 
+    /** Runs the action for swiping [direction], as if the folder had been swiped that way. */
+    fun runGesture(direction: GestureType): Boolean = handleGesture(direction)
+
     /** Whether swiping [direction] does something on this folder. */
     fun isConfigured(direction: GestureType): Boolean = direction in getConfiguredGestures()
 
