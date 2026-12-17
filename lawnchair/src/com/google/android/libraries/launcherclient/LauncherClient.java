@@ -166,7 +166,9 @@ public class LauncherClient {
         intentFilter.addAction(Intent.ACTION_PACKAGE_REPLACED);
         intentFilter.addDataScheme("package");
         intentFilter.addDataSchemeSpecificPart("com.google.android.googlequicksearchbox", 0);
-        intentFilter.addDataSchemeSpecificPart(FeedBridge.REVANCED_GSA_PACKAGE, 0);
+        for (String pkg : FeedBridge.dynamicWhitelistPackages) {
+            intentFilter.addDataSchemeSpecificPart(pkg, 0);
+        }
         mActivity.registerReceiver(googleInstallListener, intentFilter);
         // The signature cache outlives this activity's install receiver, so a provider reinstalled
         // with a new key would stay trusted under its old certificate for this client.

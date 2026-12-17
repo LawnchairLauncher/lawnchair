@@ -169,7 +169,8 @@ class FeedBridge(private val context: Context) {
         private const val OVERLAY_ACTION = "com.android.launcher3.WINDOW_OVERLAY"
         const val REVANCED_GSA_PACKAGE = "app.revanced.android.googlequicksearchbox"
 
-        private val dynamicWhitelistPackages = setOf(
+        @JvmField
+        val dynamicWhitelistPackages = setOf(
             REVANCED_GSA_PACKAGE,
             "com.saulhdev.neofeed",
             "com.nyancatlabs.whisper",
