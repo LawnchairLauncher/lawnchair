@@ -56,7 +56,7 @@ class IconPackProvider @Inject constructor(
             if (clockMetadata != null) {
                 return ClockDrawableWrapper.forMeta(Build.VERSION.SDK_INT, clockMetadata) {
                     drawable
-                }
+                } ?: drawable
             }
         } catch (t: Throwable) {
             // Ignore
