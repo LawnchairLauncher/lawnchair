@@ -87,12 +87,12 @@ object FolderCustomIcon {
     /**
      * Sets the custom icon of the home screen folder [folderId], or with null removes it. The
      * folder is redrawn if the workspace is loaded, otherwise the next load picks up the icon.
+     * Returns once the icon is stored.
      */
-    @JvmStatic
-    fun setIcon(context: Context, folderId: Int, icon: FolderIconOverride?) {
+    suspend fun setIcon(context: Context, folderId: Int, icon: FolderIconOverride?) {
         val json = icon?.let { kotlinxJson.encodeToString(it) }
         val model = LauncherAppState.getInstance(context).model
-        MODEL_EXECUTOR.execute {
+        withContext(MODEL_EXECUTOR.asCoroutineDispatcher()) {
             writeIcon(model, json, "$IS_FOLDER AND ${Favorites._ID} = $folderId") { it.id == folderId }
         }
     }

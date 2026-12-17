@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -24,6 +25,7 @@ import app.lawnchair.ui.util.OnResult
 import com.android.launcher3.R
 import com.android.launcher3.util.MSDLPlayerWrapper
 import com.google.android.msdl.data.model.MSDLToken
+import kotlinx.coroutines.launch
 
 /**
  * LC: picks an icon pack icon for a home screen folder, shown instead of the folder's preview.
@@ -39,17 +41,20 @@ fun SelectFolderIconPreference(
     val msdlPlayer = MSDLPlayerWrapper.INSTANCE.get(context)
     val iconPacks by LocalPreferenceInteractor.current.iconPacks.collectAsStateWithLifecycle()
     val navController = LocalNavController.current
+    val scope = rememberCoroutineScope()
 
-    fun finish() {
-        (context as Activity).let {
-            it.setResult(Activity.RESULT_OK)
-            it.finish()
+    fun setIconAndFinish(icon: FolderIconOverride?) {
+        scope.launch {
+            FolderCustomIcon.setIcon(context, itemId, icon)
+            (context as Activity).let {
+                it.setResult(Activity.RESULT_OK)
+                it.finish()
+            }
         }
     }
 
     OnResult<IconPickerItem> { item ->
-        FolderCustomIcon.setIcon(context, itemId, FolderIconOverride.from(item))
-        finish()
+        setIconAndFinish(FolderIconOverride.from(item))
     }
 
     val current by produceState<FolderIconOverride?>(initialValue = null, itemId) {
@@ -65,10 +70,7 @@ fun SelectFolderIconPreference(
             preferenceGroupItems(1, isFirstChild = true) {
                 ClickablePreference(
                     label = stringResource(id = R.string.icon_picker_reset_to_default),
-                    onClick = {
-                        FolderCustomIcon.setIcon(context, itemId, null)
-                        finish()
-                    },
+                    onClick = { setIconAndFinish(null) },
                 )
             }
         }
