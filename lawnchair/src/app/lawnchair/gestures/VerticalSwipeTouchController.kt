@@ -40,6 +40,9 @@ class VerticalSwipeTouchController(
     // Follows every event of the touch from ACTION_DOWN, so the first drag sample has a speed too.
     private val velocityTracker = VelocityTracker.obtain()
 
+    // The finger whose speed counts; like the detector, the remaining one when it lifts.
+    private var activePointerId = MotionEvent.INVALID_POINTER_ID
+
     private var pointerCount = 0
     private var maxPointerCount = 0
     private var triggered = false
@@ -103,7 +106,19 @@ class VerticalSwipeTouchController(
         // We don't need to check when the pointer count changes during a swipe
         pointerCount = ev.pointerCount
         maxPointerCount = maxOf(maxPointerCount, pointerCount)
-        if (ev.actionMasked == MotionEvent.ACTION_DOWN) velocityTracker.clear()
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                velocityTracker.clear()
+                activePointerId = ev.getPointerId(0)
+            }
+
+            MotionEvent.ACTION_POINTER_UP -> {
+                val index = ev.actionIndex
+                if (ev.getPointerId(index) == activePointerId) {
+                    activePointerId = ev.getPointerId(if (index == 0) 1 else 0)
+                }
+            }
+        }
         velocityTracker.addMovement(ev)
         return detector.onTouchEvent(ev)
     }
@@ -160,7 +175,7 @@ class VerticalSwipeTouchController(
         if (triggered) return true
         // The current speed in px/ms, so a swipe that turns around changes direction here too.
         velocityTracker.computeCurrentVelocity(1)
-        val velocity = velocityTracker.yVelocity
+        val velocity = velocityTracker.getYVelocity(activePointerId)
         if (velocity.absoluteValue > TRIGGER_VELOCITY) {
             // A direction the icon under the finger has its own action for stays the icon's, also
             // when the swipe turns around after it started the other way.
