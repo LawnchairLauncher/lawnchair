@@ -31,6 +31,16 @@
     public void onAnimationFinished(...);
 }
 
+# Keep Android 17 (API 37) 2-arg IOnBackInvokedCallback.onBackStarted overload
+-keepclassmembers class * extends android.window.IOnBackInvokedCallback$Stub {
+    public void onBackStarted(android.window.BackMotionEvent, boolean);
+}
+
+# Keep Android 17 (API 37) IDisplayWindowListener.onDisplayAnimationsDisabledChanged callback
+-keepclassmembers class * extends android.view.IDisplayWindowListener$Stub {
+    public void onDisplayAnimationsDisabledChanged(int, boolean);
+}
+
 -keep,allowshrinking,allowoptimization class com.google.protobuf.Timestamp { *; }
 -keep class * extends com.google.protobuf.GeneratedMessageLite { *; }
 

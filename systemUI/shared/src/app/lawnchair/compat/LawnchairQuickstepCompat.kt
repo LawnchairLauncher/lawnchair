@@ -44,6 +44,10 @@ object LawnchairQuickstepCompat {
     @JvmField
     val ATLEAST_BAKLAVA: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA
 
+    @ChecksSdkIntAtLeast(api = 37, codename = "CINNAMON_BUN")
+    @JvmField
+    val ATLEAST_CINNAMON_BUN: Boolean = Build.VERSION.SDK_INT >= 37
+
     @JvmStatic
     val factory: QuickstepCompatFactory by lazy {
         when {

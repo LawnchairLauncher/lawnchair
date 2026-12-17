@@ -28,10 +28,12 @@ import android.app.TaskInfo;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.ParceledListSlice;
+import android.os.Build;
+import android.os.IBinder;
+import android.os.Parcel;
 import android.os.Process;
 import android.os.RemoteException;
 import android.util.SparseBooleanArray;
-import android.window.DesktopExperienceFlags;
 
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
@@ -111,6 +113,47 @@ public class RecentTasksList {
         if (LawnchairApp.isRecentsEnabled()) {
             if (LawnchairQuickstepCompat.ATLEAST_U) {
                 final IRecentTasksListener recentTasksListener = new IRecentTasksListener.Stub() {
+                    // LC-Note: Android 17.1+ passes updatedFlags (int) to onRecentTasksChanged (tx 1)
+                    // and Android 17.2+ inserts onTaskMinimized at tx 6, shifting onTaskInfoChanged
+                    // (tx 7) and onVisibleTasksChanged (tx 8). Literal int per Lawnchair issue #6817.
+                    @Override
+                    public boolean onTransact(int code, Parcel data, Parcel reply, int flags)
+                            throws RemoteException {
+                        if (Utilities.ATLEAST_CINNAMON_BUN) {
+                            if (code == IBinder.FIRST_CALL_TRANSACTION) {
+                                data.enforceInterface(DESCRIPTOR);
+                                if (data.dataAvail() >= 4) {
+                                    data.readInt();
+                                }
+                                data.enforceNoDataAvail();
+                                onRecentTasksChanged();
+                                return true;
+                            } else if (Build.VERSION.SDK_INT_FULL >= 3700002) {
+                                if (code == IBinder.FIRST_CALL_TRANSACTION + 5) {
+                                    data.enforceInterface(DESCRIPTOR);
+                                    data.readTypedObject(RunningTaskInfo.CREATOR);
+                                    data.enforceNoDataAvail();
+                                    return true;
+                                } else if (code == IBinder.FIRST_CALL_TRANSACTION + 6) {
+                                    data.enforceInterface(DESCRIPTOR);
+                                    RunningTaskInfo taskInfo =
+                                            data.readTypedObject(RunningTaskInfo.CREATOR);
+                                    data.enforceNoDataAvail();
+                                    onTaskInfoChanged(taskInfo);
+                                    return true;
+                                } else if (code == IBinder.FIRST_CALL_TRANSACTION + 7) {
+                                    data.enforceInterface(DESCRIPTOR);
+                                    GroupedTaskInfo[] visibleTasks =
+                                            data.createTypedArray(GroupedTaskInfo.CREATOR);
+                                    data.enforceNoDataAvail();
+                                    onVisibleTasksChanged(visibleTasks);
+                                    return true;
+                                }
+                            }
+                        }
+                        return super.onTransact(code, data, reply, flags);
+                    }
+
                     @Override
                     public void onRecentTasksChanged() throws RemoteException {
                         mMainThreadExecutor.execute(RecentTasksList.this::onRecentTasksChanged);
@@ -514,7 +557,8 @@ public class RecentTasksList {
         Set<Integer> minimizedTaskIds = minimizedTaskIdArray != null
                 ? CollectionsKt.toSet(ArraysKt.asIterable(minimizedTaskIdArray))
                 : Collections.emptySet();
-        if (!DesktopExperienceFlags.ENABLE_MULTIPLE_DESKTOPS_BACKEND.isTrue()) {
+        // LC-Ignored: Intentional, all Android desktop flags are disabled
+        if (!false) {
             // This code is not needed when the multiple desktop feature is enabled, since Shell
             // will send a single `GroupedTaskInfo` for each desk with a unique `deskId` across
             // all displays.

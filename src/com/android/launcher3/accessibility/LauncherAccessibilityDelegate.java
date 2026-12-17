@@ -2,6 +2,7 @@ package com.android.launcher3.accessibility;
 
 import static android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED;
 import static android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS;
+import static android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK;
 import static android.view.accessibility.AccessibilityNodeInfo.ACTION_LONG_CLICK;
 
 import static com.android.launcher3.LauncherState.NORMAL;
@@ -39,6 +40,7 @@ import com.android.launcher3.dragndrop.DragOptions;
 import com.android.launcher3.dragndrop.DragOptions.PreDragCondition;
 import com.android.launcher3.dragndrop.DragView;
 import com.android.launcher3.folder.Folder;
+import com.android.launcher3.folder.FolderIcon;
 import com.android.launcher3.keyboard.KeyboardDragAndDropView;
 import com.android.launcher3.model.data.AppInfo;
 import com.android.launcher3.model.data.AppPairInfo;
@@ -68,6 +70,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
 
+import app.lawnchair.folder.FolderCoverMode;
+
 public class LauncherAccessibilityDelegate extends BaseAccessibilityDelegate<Launcher> {
 
     private static final String TAG = "LauncherAccessibilityDelegate";
@@ -84,6 +88,7 @@ public class LauncherAccessibilityDelegate extends BaseAccessibilityDelegate<Lau
     protected static final int RESIZE = R.id.action_resize;
     public static final int DEEP_SHORTCUTS = R.id.action_deep_shortcuts;
     public static final int CLOSE = R.id.action_close;
+    protected static final int LAUNCH_COVER_APP = R.id.action_launch_cover_app;
 
     public LauncherAccessibilityDelegate(Launcher launcher) {
         super(launcher);
@@ -108,6 +113,8 @@ public class LauncherAccessibilityDelegate extends BaseAccessibilityDelegate<Lau
                 R.string.action_deep_shortcut, KeyEvent.KEYCODE_S));
         mActions.put(CLOSE, new LauncherAction(CLOSE,
                 R.string.action_close, KeyEvent.KEYCODE_X));
+        mActions.put(LAUNCH_COVER_APP, new LauncherAction(LAUNCH_COVER_APP,
+                R.string.launch_cover_app, KeyEvent.KEYCODE_O));
     }
 
     private static boolean isNotInShortcutMenu(@Nullable View view) {
@@ -146,6 +153,11 @@ public class LauncherAccessibilityDelegate extends BaseAccessibilityDelegate<Lau
 
         if (host instanceof AppWidgetResizeFrame) {
             out.add(mActions.get(CLOSE));
+        }
+
+        if (host instanceof FolderIcon folderIcon
+                && FolderCoverMode.INSTANCE.getCoverItem(folderIcon) != null) {
+            out.add(mActions.get(LAUNCH_COVER_APP));
         }
 
         if (supportAddToWorkSpace(item)) {
@@ -191,6 +203,8 @@ public class LauncherAccessibilityDelegate extends BaseAccessibilityDelegate<Lau
                 BubbleTextHolder holder = (BubbleTextHolder) host;
                 dragCondition = holder.getBubbleText() == null ? null
                         : holder.getBubbleText().startLongPressAction();
+            } else if (host instanceof FolderIcon folderIcon) {
+                dragCondition = folderIcon.startLongPressAction();
             }
             return dragCondition != null;
         } else if (action == MOVE) {
@@ -230,6 +244,19 @@ public class LauncherAccessibilityDelegate extends BaseAccessibilityDelegate<Lau
                 AbstractFloatingView.closeOpenViews(mContext, /* animate= */ false,
                         AbstractFloatingView.TYPE_WIDGET_RESIZE_FRAME);
             }
+        } else if (action == ACTION_CLICK && item instanceof FolderInfo
+                && host instanceof FolderIcon folderIcon) {
+            // Lawnchair: accessibility activation must always open the folder. A normal tap
+            // goes through ItemClickHandler#onClickFolderIcon, where cover mode intercepts it to
+            // launch the cover app directly -- bypass that here so a cover-mode folder's
+            // contents stay reachable via TalkBack.
+            Folder folder = folderIcon.getFolder();
+            if (folder != null && !folder.isOpen() && !folder.isDestroyed()) {
+                folder.animateOpen();
+                return true;
+            }
+        } else if (action == LAUNCH_COVER_APP && host instanceof FolderIcon folderIcon) {
+            return FolderCoverMode.INSTANCE.launchCoverApp(host, folderIcon);
         } else {
             for (ButtonDropTarget dropTarget : mContext.getDropTargetBar().getDropTargets()) {
                 int dropTargetAction = dropTarget.getSupportedAccessibilityAction(item, host);

@@ -118,7 +118,7 @@ public interface ActivityContext extends SavedStateRegistryOwner {
     }
 
     default Rect getFolderBoundingBox() {
-        return getDeviceProfile().getAbsoluteOpenFolderBounds();
+        return getDeviceProfile().getAbsoluteOpenFolderBounds(false);
     }
 
     /**

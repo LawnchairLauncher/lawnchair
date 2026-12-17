@@ -55,6 +55,8 @@ import android.window.BackProgressAnimator;
 import android.window.IBackAnimationHandoffHandler;
 import android.window.IOnBackInvokedCallback;
 
+import androidx.annotation.Keep;
+
 import com.android.app.animation.Animations;
 import com.android.app.animation.Interpolators;
 import com.android.internal.policy.SystemBarUtils;
@@ -247,6 +249,12 @@ public class LauncherBackAnimationController {
                     });
                 }
             });
+        }
+
+        // LC-Note: Android 17 (API 37) added a boolean parameter to IOnBackInvokedCallback.onBackStarted.
+        @Keep
+        public void onBackStarted(BackMotionEvent backEvent, boolean unused) {
+            onBackStarted(backEvent);
         }
 
         @Override

@@ -31,6 +31,8 @@ import android.view.InputChannel;
 import android.view.InputEvent;
 import android.view.WindowManagerGlobal;
 
+import app.lawnchair.compat.InputConsumerCompat;
+
 import java.io.PrintWriter;
 
 /**
@@ -137,17 +139,21 @@ public class InputConsumerController {
      */
     public void registerInputConsumer() {
         if (mInputEventReceiver == null) {
-            final InputChannel inputChannel = new InputChannel();
+            // LC-Note: Android 17 (API 37) removed InputChannel() and returns InputChannel directly.
+            InputChannel inputChannel = null;
             try {
                 mWindowManager.destroyInputConsumer(mToken, DEFAULT_DISPLAY);
-                mWindowManager.createInputConsumer(mToken, mName, DEFAULT_DISPLAY, inputChannel);
+                inputChannel = InputConsumerCompat.createInputConsumer(
+                        mWindowManager, mToken, mName, DEFAULT_DISPLAY);
             } catch (RemoteException e) {
                 Log.e(TAG, "Failed to create input consumer", e);
             }
-            mInputEventReceiver = new InputEventReceiver(inputChannel, Looper.myLooper(),
-                    Choreographer.getInstance());
-            if (mRegistrationListener != null) {
-                mRegistrationListener.onRegistrationChanged(true /* isRegistered */);
+            if (inputChannel != null) {
+                mInputEventReceiver = new InputEventReceiver(inputChannel, Looper.myLooper(),
+                        Choreographer.getInstance());
+                if (mRegistrationListener != null) {
+                    mRegistrationListener.onRegistrationChanged(true /* isRegistered */);
+                }
             }
         }
     }

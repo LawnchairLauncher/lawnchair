@@ -110,7 +110,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
         mIsOpening = true;
 
         Resources res = mContent.getResources();
-        mDuration = res.getInteger(R.integer.config_materialFolderExpandDuration);
+        mDuration = LawnchairUtilsKt.getFolderAnimDuration(mContext);
         mDelay = res.getInteger(R.integer.config_folderDelay);
 
         mFolderOpenInterpolator = AnimationUtils.loadInterpolator(mContext,
@@ -231,8 +231,8 @@ public class FolderAnimationManager implements FolderAnimationCreator {
         if (isLargeFolder()) {
             if (mIsOpening) {
                 mFolder.mFooter.setAlpha(0);
-                footerAlphaDuration = LARGE_FOLDER_FOOTER_DURATION;
-                footerStartDelay = mDuration - footerAlphaDuration;
+                footerAlphaDuration = Math.min(LARGE_FOLDER_FOOTER_DURATION, mDuration);
+                footerStartDelay = Math.max(0, mDuration - footerAlphaDuration);
             } else {
                 footerAlphaDuration = 0;
                 footerStartDelay = 0;

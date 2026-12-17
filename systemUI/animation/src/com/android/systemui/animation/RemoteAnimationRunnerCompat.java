@@ -32,6 +32,7 @@ import static com.android.wm.shell.shared.TransitionUtil.isClosingMode;
 import static com.android.wm.shell.shared.TransitionUtil.isClosingType;
 import static com.android.wm.shell.shared.TransitionUtil.isOpeningMode;
 
+import android.os.Build;
 import android.os.IBinder;
 import android.os.RemoteException;
 import android.util.ArrayMap;
@@ -165,7 +166,9 @@ public abstract class RemoteAnimationRunnerCompat extends IRemoteAnimationRunner
                         t.show(wallpapers[i].leash);
                         t.setAlpha(wallpapers[i].leash, 1.f);
                     }
-                    if (ENABLE_DESKTOP_WINDOWING_EXIT_TRANSITIONS_BUGFIX.isTrue()) {
+                    // LC-Note: ENABLE_DESKTOP_WINDOWING_EXIT_TRANSITIONS_BUGFIX was removed in Android 17 (API 37).
+                    if (Build.VERSION.SDK_INT < 37
+                            && ENABLE_DESKTOP_WINDOWING_EXIT_TRANSITIONS_BUGFIX.isTrue()) {
                         resetLauncherAlphaOnDesktopExit(info, launcherTask, leashMap, t);
                     }
                 } else {
@@ -274,7 +277,9 @@ public abstract class RemoteAnimationRunnerCompat extends IRemoteAnimationRunner
     ) {
         checkArgument(isOpeningMode(launcherChange.getMode()));
         if (!isClosingType(info.getType())
-                && !ENABLE_DESKTOP_WINDOWING_EXIT_BY_MINIMIZE_TRANSITION_BUGFIX.isTrue()) {
+                // LC-Note: ENABLE_DESKTOP_WINDOWING_EXIT_BY_MINIMIZE_TRANSITION_BUGFIX was removed in Android 17 (API 37).
+                && (Build.VERSION.SDK_INT >= 37
+                        || !ENABLE_DESKTOP_WINDOWING_EXIT_BY_MINIMIZE_TRANSITION_BUGFIX.isTrue())) {
             return;
         }
         for (int i = info.getChanges().size() - 1; i >= 0; --i) {
