@@ -148,6 +148,7 @@ class LawnchairBackup(
         private const val SWAP_REPLACED_FILE_NAME = "replaced"
         private const val SWAP_STAGING_ID_FILE_NAME = "staging_id"
         private const val SWAP_RETRY_FILE_NAME = "retry"
+        private const val SWAP_RETURNED_FILE_NAME = "returned"
         private val SQLITE_SIDE_FILE_SUFFIXES = listOf("-journal", "-wal", "-shm")
 
         // ModelDbController's record that it created an empty launcher database.
@@ -297,6 +298,11 @@ class LawnchairBackup(
                 // Until it's gone, a new swap can't use the directory; try again on the next start.
                 return deleteWithMarkerLast(swapDir, SWAP_COMMITTED_FILE_NAME)
             }
+            // Every file was already back; only the cleanup is left. Copying back again would undo
+            // changes made since.
+            if (File(swapDir, SWAP_RETURNED_FILE_NAME).exists()) {
+                return deleteWithMarkerLast(swapDir, SWAP_RETURNED_FILE_NAME)
+            }
             Log.w(TAG, "Rolling back a restore that didn't complete")
             val destinations = getFiles(context, forRestore = true).values
             destinations.forEach { File(it.path + RESTORING_SUFFIX).delete() }
@@ -353,7 +359,10 @@ class LawnchairBackup(
             // A start that ran while this waited and found no launcher database made an empty one
             // and recorded that, which would reset the original layout when it's loaded.
             if (isRetry) clearEmptyDatabaseFlags(context)
-            return swapDir.deleteRecursively()
+            val returned = File(swapDir, SWAP_RETURNED_FILE_NAME)
+            returned.createNewFile()
+            if (!returned.exists()) return false
+            return deleteWithMarkerLast(swapDir, SWAP_RETURNED_FILE_NAME)
         }
 
         // Copies source over target through a temporary file next to it, so target is either the old
