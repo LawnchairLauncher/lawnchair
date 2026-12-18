@@ -20,6 +20,7 @@ import android.util.Log
 import android.view.Surface
 import app.lawnchair.preferences.PreferenceManager
 import com.android.launcher3.PagedView
+import com.android.launcher3.Utilities
 import kotlin.math.abs
 
 /**
@@ -117,10 +118,11 @@ class PanToMoveController(
         if (now - lastPageChangeMs < PAGE_CHANGE_COOLDOWN_MS) return
 
         // Use natural tilting
+        val isRtl = Utilities.isRtl(context.resources)
         val moved = if (filteredRate > 0f) {
-            pager.scrollRight()
+            if (isRtl) pager.scrollLeft() else pager.scrollRight()
         } else {
-            pager.scrollLeft()
+            if (isRtl) pager.scrollRight() else pager.scrollLeft()
         }
         if (moved) {
             lastPageChangeMs = now
