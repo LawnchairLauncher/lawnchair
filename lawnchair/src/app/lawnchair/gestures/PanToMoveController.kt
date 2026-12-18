@@ -18,10 +18,8 @@ import android.hardware.SensorManager
 import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
-import android.widget.Toast
 import app.lawnchair.preferences.PreferenceManager
 import com.android.launcher3.PagedView
-import com.android.launcher3.R
 import kotlin.math.abs
 
 /**
@@ -39,7 +37,6 @@ class PanToMoveController(
     private val sensorManager = context.getSystemService(SensorManager::class.java)
     private val gyroscope = sensorManager?.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
     private val accelerometer = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-    private val sensor = gyroscope ?: accelerometer
 
     private var filteredRate = 0f
     private var baselineTilt: Float? = null
@@ -48,7 +45,7 @@ class PanToMoveController(
 
     /** Returns whether a motion sensor and manager are available for this controller. */
     val isSupported: Boolean
-        get() = sensor != null && sensorManager != null
+        get() = sensorManager != null && (gyroscope != null || accelerometer != null)
 
     /**
      * Resets motion state and registers the preferred sensor for the duration of a drag.
@@ -64,9 +61,13 @@ class PanToMoveController(
         tiltTriggered = false
         lastPageChangeMs = 0L
         sensorManager.unregisterListener(this)
-        if (sensor != null) {
-            sensorManager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME)
-        } else {
+
+        val registered = gyroscope?.let {
+            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
+        } == true || accelerometer?.let {
+            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
+        } == true
+        if (!registered) {
             Log.e("PanToMoveController", "Failed to register sensors")
         }
     }
@@ -138,10 +139,10 @@ class PanToMoveController(
         val x = event.values[0]
         val y = event.values[1]
         return when (pager.display?.rotation ?: return null) {
-            Surface.ROTATION_90 -> if (isGyroscope) -x else y
-            Surface.ROTATION_180 -> if (isGyroscope) -y else -x
-            Surface.ROTATION_270 -> if (isGyroscope) x else -y
-            else -> if (isGyroscope) y else x
+            Surface.ROTATION_90 -> if (isGyroscope) -x else -y
+            Surface.ROTATION_180 -> if (isGyroscope) -y else x
+            Surface.ROTATION_270 -> if (isGyroscope) x else y
+            else -> if (isGyroscope) y else -x
         }
     }
 
