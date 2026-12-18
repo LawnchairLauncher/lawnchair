@@ -16,11 +16,12 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.SystemClock
+import android.util.Log
 import android.view.Surface
 import android.widget.Toast
+import app.lawnchair.preferences.PreferenceManager
 import com.android.launcher3.PagedView
 import com.android.launcher3.R
-import app.lawnchair.preferences.PreferenceManager
 import kotlin.math.abs
 
 /**
@@ -56,25 +57,17 @@ class PanToMoveController(
      * its neutral tilt from the first reading.
      */
     fun onDragStarted() {
-        if (!preferences.panToMoveEnabled.get()) return
-        val manager = sensorManager ?: run {
-            Toast.makeText(context, R.string.pan_to_move_sensor_unavailable, Toast.LENGTH_SHORT).show()
-            return
-        }
+        if (!preferences.panToMoveEnabled.get() || sensorManager == null) return
 
         filteredRate = 0f
         baselineTilt = null
         tiltTriggered = false
         lastPageChangeMs = 0L
-        manager.unregisterListener(this)
-
-        val registered = gyroscope?.let {
-            manager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
-        } == true || accelerometer?.let {
-            manager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
-        } == true
-        if (!registered) {
-            Toast.makeText(context, R.string.pan_to_move_sensor_unavailable, Toast.LENGTH_SHORT).show()
+        sensorManager.unregisterListener(this)
+        if (sensor != null) {
+            sensorManager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME)
+        } else {
+            Log.e("PanToMoveController", "Failed to register sensors")
         }
     }
 
@@ -122,10 +115,11 @@ class PanToMoveController(
         val now = SystemClock.elapsedRealtime()
         if (now - lastPageChangeMs < PAGE_CHANGE_COOLDOWN_MS) return
 
+        // Use natural tilting
         val moved = if (filteredRate > 0f) {
-            pager.scrollLeft()
-        } else {
             pager.scrollRight()
+        } else {
+            pager.scrollLeft()
         }
         if (moved) {
             lastPageChangeMs = now
@@ -153,10 +147,6 @@ class PanToMoveController(
 
     private companion object {
         const val FILTER_WEIGHT = 0.35f
-        const val MAX_RATE_THRESHOLD = 1.5f
-        const val MIN_RATE_THRESHOLD = 0.35f
-        const val MAX_TILT_THRESHOLD = 0.5f
-        const val MIN_TILT_THRESHOLD = 0.2f
         const val TILT_REARM_THRESHOLD = 0.1f
         const val PAGE_CHANGE_COOLDOWN_MS = 700L
     }
