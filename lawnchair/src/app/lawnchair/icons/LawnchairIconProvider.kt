@@ -159,7 +159,7 @@ class LawnchairIconProvider @Inject constructor(
         val systemIcon = super.getIcon(info, appInfo, iconDpi)
         val baseIcon = iconPackIcon ?: systemIcon
 
-        if (prefs.forceIconMonochrome.get()) {
+        if (prefs.forceIconMonochrome.get() && baseIcon !is ClockDrawableWrapper) {
             return iconPackIcon?.let {
                 ExtendedBitmapDrawable.withMonochromeSource(
                     baseIcon,
@@ -195,8 +195,9 @@ class LawnchairIconProvider @Inject constructor(
 
         return when {
             clock != null -> {
-                // the icon supports dynamic clock, use dynamic themed clock monochrome
-                ClockDrawableWrapper.forPackage(mContext, mClock.packageName, iconDpi)?.monochromeCompat
+                // the icon supports dynamic clock, use the system clock to keep its own hand layers
+                ClockDrawableWrapper.forPackage(mContext, mClock.packageName, iconDpi)
+                    ?: ThemeData(context.resources, R.drawable.themed_icon_static_clock).loadPaddedDrawable()
             }
 
             packageName == mClock.packageName -> {
