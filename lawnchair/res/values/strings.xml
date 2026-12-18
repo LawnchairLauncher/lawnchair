@@ -411,19 +411,20 @@
     <!-- Icon pack settings -->
     <string name="icon_pack">Icon pack</string>
     <string name="get_more_icon_packs">Get more icons</string>
-    <string name="fallback_icon_source_title">Fallback icon source</string>
+    <string name="themed_icons_system">Icons from supported apps</string>
+    <string name="themed_icons_source_title">Themed icon pack</string>
+    <string name="what_to_apply_first">What to apply first</string>
     <string name="system_icons">System icons</string>
     <string name="force_monochrome_label">Force monochrome</string>
     <string name="force_monochrome_description">Recolor unsupported apps with the current accent color.</string>
     <string name="enforce_themed_icons_title">Enforce themed icons</string>
-    <string name="enforce_themed_icons_description">Even to unsupported apps (not recommended)</string>
+    <string name="enforce_themed_icons_description">Restyle unsupported apps to match themed icons</string>
 
     <string name="themed_icon_title">Themed icons</string>
-    <string name="themed_icons_description">Adapt supported app icons to match your device\'s theme and color scheme. These icons are applied on top of your existing icon packs.</string>
+    <string name="themed_icons_description">Themes supported app icons to match your color scheme</string>
     <string name="themed_icons_off_label">Off</string>
     <string name="themed_icons_home_label">Home screen</string>
     <string name="themed_icons_home_and_drawer_label">Home screen and app drawer</string>
-    <string name="themed_icons_no_fallback">No fallback</string>
     <string name="lawnicons_not_installed_description">No supported icon packs</string>
 
     <string name="advanced_icon_settings_title">Advanced icon settings</string>
