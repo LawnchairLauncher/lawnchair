@@ -62,6 +62,7 @@ import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.DropTarget.DragObject;
 import com.android.launcher3.Launcher;
 import com.android.launcher3.LauncherAppState;
+import com.android.launcher3.LauncherState;
 import com.android.launcher3.LauncherSettings;
 import com.android.launcher3.OnAlarmListener;
 import com.android.launcher3.R;
@@ -101,7 +102,9 @@ import java.util.List;
 import java.util.function.Predicate;
 
 import app.lawnchair.folder.FolderCoverMode;
+import app.lawnchair.folder.FolderCoverModeGestureListener;
 import app.lawnchair.folder.FolderLongPress;
+import app.lawnchair.gestures.type.GestureType;
 
 /**
  * An icon that can appear on in the workspace representing an {@link Folder}.
@@ -155,7 +158,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     // Lawnchair: Cover mode -- draws the folder's first app in place of the grid preview.
     private WorkspaceItemInfo mCoverItem;
     private FastBitmapDrawable mCoverDrawable;
-    private View.OnTouchListener mCoverGestureListener;
+    private FolderCoverModeGestureListener mCoverGestureListener;
 
     private static final Property<FolderIcon, Float> DOT_SCALE_PROPERTY
             = new Property<FolderIcon, Float>(Float.TYPE, "dotScale") {
@@ -621,13 +624,45 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     }
 
     /**
-     * Lawnchair: Whether this folder icon has a swipe-up gesture configured, i.e. cover mode is
-     * on with a valid cover app. Consulted by {@link Workspace#isTouchOnIconWithSwipeGesture} so
-     * the workspace's own vertical swipe handling (opening all apps, configured icon gestures)
-     * backs off and lets the swipe reach this icon's own gesture listener instead.
+     * Lawnchair: Whether this folder icon has a swipe-up or swipe-down gesture configured, i.e.
+     * cover mode is on with a valid cover app and one of those directions has an action (swipe up
+     * opens the folder by default). Consulted by {@link Workspace#isTouchOnIconWithSwipeGesture}
+     * and {@link Hotseat#isTouchOnIconWithSwipeGesture} so the launcher's own vertical swipe
+     * handling (all apps, notifications, configured gestures) backs off and lets the swipe reach
+     * this icon's own gesture listener instead.
      */
     public boolean hasConfiguredVerticalIconSwipeGesture() {
-        return mCoverDrawable != null;
+        return isCoverSwipeGestureEnabled()
+                && mCoverGestureListener.hasVerticalGestureConfigured();
+    }
+
+    /**
+     * Lawnchair: Same as {@link #hasConfiguredVerticalIconSwipeGesture()} for swipe left/right,
+     * so paging (workspace or dock) backs off while the swipe starts on this icon.
+     */
+    public boolean hasConfiguredHorizontalIconSwipeGesture() {
+        return isCoverSwipeGestureEnabled()
+                && mCoverGestureListener.hasHorizontalGestureConfigured();
+    }
+
+    /**
+     * Lawnchair: runs this cover-mode folder's action for swiping {@code direction}, for a swipe
+     * the launcher had already taken when it turned this folder's way. Returns whether one ran.
+     */
+    public boolean runCoverSwipeGesture(GestureType direction) {
+        return isCoverSwipeGestureEnabled() && mCoverGestureListener.runGesture(direction);
+    }
+
+    /** Lawnchair: whether swiping {@code direction} on this cover-mode folder runs an action. */
+    public boolean hasConfiguredIconSwipeGesture(GestureType direction) {
+        return isCoverSwipeGestureEnabled() && mCoverGestureListener.isConfigured(direction);
+    }
+
+    /** Lawnchair: mirrors {@link BubbleTextView}: icon swipe gestures are off in edit mode. */
+    public boolean isCoverSwipeGestureEnabled() {
+        return mCoverDrawable != null && mCoverGestureListener != null
+                && !(mActivity instanceof Launcher launcher
+                        && launcher.isInState(LauncherState.EDIT_MODE));
     }
 
     public boolean getIconVisible() {
@@ -822,13 +857,17 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
                         }
                     }, mCoverItem, DESKTOP_ICON_FLAG);
         }
-        if (mCoverDrawable != null) {
-            if (mCoverGestureListener == null) {
-                mCoverGestureListener = FolderCoverMode.INSTANCE.createGestureListener(this);
+        // Only on the home screen: elsewhere (e.g. the taskbar) the host sets its own touch listener
+        // and the gesture actions need a Launcher.
+        if (mActivity instanceof Launcher) {
+            if (mCoverDrawable != null) {
+                if (mCoverGestureListener == null) {
+                    mCoverGestureListener = FolderCoverMode.INSTANCE.createGestureListener(this);
+                }
+                setOnTouchListener(mCoverGestureListener);
+            } else {
+                setOnTouchListener(null);
             }
-            setOnTouchListener(mCoverGestureListener);
-        } else {
-            setOnTouchListener(null);
         }
         // Lawnchair: the dot shown in cover mode tracks the cover item, not the folder's
         // aggregate, so it needs recomputing whenever cover mode or the cover item changes.

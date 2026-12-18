@@ -160,6 +160,7 @@ import app.lawnchair.smartspace.model.LawnchairSmartspace;
 import app.lawnchair.smartspace.model.SmartspaceMode;
 import app.lawnchair.theme.drawable.DrawableTokens;
 import app.lawnchair.util.LawnchairUtilsKt;
+import app.lawnchair.gestures.type.GestureType;
 
 /**
  * The workspace is a wide area with a wallpaper and a finite number of pages.
@@ -275,6 +276,13 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     private boolean mCreateUserFolderOnDrop = false;
     private boolean mAddToExistingFolderOnDrop = false;
     private boolean mDisallowPagedViewInterceptForIconSwipe = false;
+    // Lawnchair: for an icon with an action for only one of left/right, paging waits until the
+    // swipe's direction is known.
+    private boolean mIconSwipeDirectionPending = false;
+    private boolean mIconSwipeLeft;
+    private boolean mIconSwipeRight;
+    private float mIconSwipeDownX;
+    private float mIconSwipeDownY;
 
     // Variables relating to touch disambiguation (scrolling workspace vs. scrolling a widget)
     private float mXDown;
@@ -1226,25 +1234,48 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         return super.onInterceptTouchEvent(ev);
     }
 
-    // Lawnchair: Icon swipe gesture feature
+    // Lawnchair: Icon swipe gesture feature. A swipe left or right that starts on an icon with an
+    // action for that direction belongs to the icon. When the icon only has an action for one of
+    // the two, paging waits until the swipe's direction is known, so a swipe the other way still
+    // pages.
     private boolean shouldSkipPagedViewInterceptionForIconSwipe(MotionEvent ev) {
         switch (ev.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN:
-                mDisallowPagedViewInterceptForIconSwipe = isTouchOnIconWithSwipeGesture(
-                        ev.getX(), ev.getY(), false);
+            case MotionEvent.ACTION_DOWN: {
+                // Lawnchair: the hit test works in scrolled coordinates, like the touch controllers'.
+                View icon = findIconAtPosition(ev.getX() + getScrollX(), ev.getY() + getScrollY());
+                mIconSwipeLeft = iconHasSwipeGesture(icon, false, GestureType.SWIPE_LEFT);
+                mIconSwipeRight = iconHasSwipeGesture(icon, false, GestureType.SWIPE_RIGHT);
+                mIconSwipeDownX = ev.getX();
+                mIconSwipeDownY = ev.getY();
+                mIconSwipeDirectionPending = mIconSwipeLeft != mIconSwipeRight;
+                mDisallowPagedViewInterceptForIconSwipe = mIconSwipeLeft && mIconSwipeRight;
                 if (mDisallowPagedViewInterceptForIconSwipe) {
                     resetTouchState();
                     return true;
                 }
                 return false;
+            }
 
             case MotionEvent.ACTION_MOVE:
+                if (mIconSwipeDirectionPending) {
+                    float dx = ev.getX() - mIconSwipeDownX;
+                    float dy = ev.getY() - mIconSwipeDownY;
+                    if (Math.abs(dx) < mTouchSlop && Math.abs(dy) < mTouchSlop) {
+                        return true;
+                    }
+                    mIconSwipeDirectionPending = false;
+                    if (Math.abs(dx) > Math.abs(dy) && (dx < 0 ? mIconSwipeLeft : mIconSwipeRight)) {
+                        mDisallowPagedViewInterceptForIconSwipe = true;
+                        resetTouchState();
+                    }
+                }
                 return mDisallowPagedViewInterceptForIconSwipe;
 
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
-                boolean shouldSkip = mDisallowPagedViewInterceptForIconSwipe;
+                boolean shouldSkip = mDisallowPagedViewInterceptForIconSwipe || mIconSwipeDirectionPending;
                 mDisallowPagedViewInterceptForIconSwipe = false;
+                mIconSwipeDirectionPending = false;
                 if (shouldSkip) {
                     resetTouchState();
                 }
@@ -1255,17 +1286,43 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         }
     }
 
+    /** Lawnchair: the icon at a point in this view's scrolled coordinates, if any. */
+    @Nullable
+    public View getIconAt(float x, float y) {
+        return findIconAtPosition(x, y);
+    }
+
     // Lawnchair: Icon swipe gesture feature
     public boolean isTouchOnIconWithSwipeGesture(float x, float y, boolean vertical) {
-        View touchedIcon = findIconAtPosition(x, y);
-        if (touchedIcon instanceof BubbleTextView bubbleTextView) {
+        return iconHasSwipeGesture(findIconAtPosition(x, y), vertical, null);
+    }
+
+    /**
+     * Lawnchair: like {@link #isTouchOnIconWithSwipeGesture(float, float, boolean)}, but for one
+     * direction, so e.g. a cover-mode folder that only reacts to swipe up doesn't stop a swipe down
+     * from pulling down notifications. App icons keep the per-axis check.
+     */
+    public boolean isTouchOnIconWithSwipeGesture(float x, float y, GestureType direction) {
+        boolean vertical = direction == GestureType.SWIPE_UP || direction == GestureType.SWIPE_DOWN;
+        return iconHasSwipeGesture(findIconAtPosition(x, y), vertical, direction);
+    }
+
+    // Lawnchair: Icon swipe gesture feature, shared with Hotseat. A null direction means either
+    // direction on the given axis.
+    static boolean iconHasSwipeGesture(View icon, boolean vertical, @Nullable GestureType direction) {
+        if (icon instanceof BubbleTextView bubbleTextView) {
             return vertical
                     ? bubbleTextView.hasConfiguredVerticalIconSwipeGesture()
                     : bubbleTextView.hasConfiguredHorizontalIconSwipeGesture();
         }
-        // Lawnchair: a cover-mode folder opens on a swipe up, same as a configured icon gesture.
-        if (touchedIcon instanceof FolderIcon folderIcon && vertical) {
-            return folderIcon.hasConfiguredVerticalIconSwipeGesture();
+        // Lawnchair: a cover-mode folder's swipes, same as a configured icon gesture.
+        if (icon instanceof FolderIcon folderIcon) {
+            if (direction != null) {
+                return folderIcon.hasConfiguredIconSwipeGesture(direction);
+            }
+            return vertical
+                    ? folderIcon.hasConfiguredVerticalIconSwipeGesture()
+                    : folderIcon.hasConfiguredHorizontalIconSwipeGesture();
         }
         return false;
     }

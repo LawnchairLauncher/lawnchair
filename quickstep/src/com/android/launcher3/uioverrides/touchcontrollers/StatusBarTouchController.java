@@ -56,6 +56,7 @@ import app.lawnchair.LawnchairAppKt;
 import app.lawnchair.LawnchairLauncher;
 import app.lawnchair.gestures.config.GestureHandlerConfig;
 import app.lawnchair.util.CompatibilityKt;
+import app.lawnchair.gestures.type.GestureType;
 
 /**
  * TouchController for handling touch events that get sent to the StatusBar. Once the
@@ -270,9 +271,14 @@ public class StatusBarTouchController implements TouchController {
                 float[] coord = new float[]{ev.getX(), ev.getY()};
                 launcher.getDragLayer().mapCoordInSelfToDescendant(launcher.getWorkspace(), coord);
                 if (launcher.getWorkspace()
-                        .isTouchOnIconWithSwipeGesture(coord[0], coord[1], true)) {
+                        .isTouchOnIconWithSwipeGesture(coord[0], coord[1], GestureType.SWIPE_DOWN)) {
                     return false;
                 }
+            }
+            // Same for an icon docked in the hotseat (e.g. a cover-mode folder with a swipe down).
+            if (launcher.getHotseat() != null
+                    && launcher.getHotseat().isTouchOnIconWithSwipeGesture(ev.getX(), ev.getY(), GestureType.SWIPE_DOWN)) {
+                return false;
             }
         }
         if (isTrackpadScroll(ev) || !mIsEnabledCheck.get()
