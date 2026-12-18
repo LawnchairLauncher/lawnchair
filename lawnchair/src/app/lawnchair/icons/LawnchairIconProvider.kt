@@ -197,6 +197,7 @@ class LawnchairIconProvider @Inject constructor(
             clock != null -> {
                 // the icon supports dynamic clock, use the system clock to keep its own hand layers
                 ClockDrawableWrapper.forPackage(mContext, mClock.packageName, iconDpi)
+                    ?.takeIf { it.monochrome != null }
                     ?: ThemeData(context.resources, R.drawable.themed_icon_static_clock).loadPaddedDrawable()
             }
 
