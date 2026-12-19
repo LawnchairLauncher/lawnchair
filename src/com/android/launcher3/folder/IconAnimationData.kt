@@ -61,6 +61,9 @@ data class IconAnimationData(
             val shortcutsAndWidgets = content.getPageAt(0)?.shortcutsAndWidgets
             val mTmpParams = PreviewItemDrawingParams(0f, 0f, 0f)
             val layoutRule = folderIcon.layoutRule
+            // LC-Note: End-state values for the cover-mode close morph; null when opening or
+            // when the morph doesn't apply.
+            val coverMorphData = folderAnimationData.coverMorphData
 
             // We delay the animation of each icon from top left to bottom right
             var iconDelay = if (isOpening) 0 else (numItemsOnPage * ICON_DELAY_INCREMENT)
@@ -116,14 +119,20 @@ data class IconAnimationData(
                 val xDistance = (iconPositionX - iconLayoutParams.x).toFloat()
                 val yDistance = (iconPositionY - iconLayoutParams.y).toFloat()
 
+                // LC-Note: On a cover-mode close, the cover item's view morphs onto the
+                // FolderIcon's cover icon rect instead of converging into the preview plate, and
+                // it starts immediately (no stagger delay) so it lands in sync with the folder's
+                // translation.
+                val coverMorph = coverMorphData?.takeIf { it.coverItem === currentIcon.tag }
+
                 iconDataList.add(
                     IconAnimationData(
                         icon = currentIcon,
-                        iconDelay = iconDelay,
+                        iconDelay = if (coverMorph != null) 0 else iconDelay,
                         itemsInPreview = itemsInPreview,
-                        xDistance = xDistance,
-                        yDistance = yDistance,
-                        initialIconScale = initialIconScale,
+                        xDistance = coverMorph?.endTranslationX ?: xDistance,
+                        yDistance = coverMorph?.endTranslationY ?: yDistance,
+                        initialIconScale = coverMorph?.endScale ?: initialIconScale,
                         isOpening = isOpening,
                     )
                 )
