@@ -556,6 +556,37 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         mActivityContext.getDragController().removeDragListener(this);
     }
 
+    /**
+     * LC: opens the folder and starts editing its name, as if the name field had been tapped.
+     * Used by the folder's long-press menu.
+     */
+    public void openAndEditName() {
+        if (isOpen()) {
+            showFolderNameForEditing();
+            return;
+        }
+        if (isDestroyed()) return;
+        // The name field takes focus once the open animation has ended, after its own focus
+        // handling, which would otherwise move the focus to the first item again.
+        mEditNameOnOpen = true;
+        animateOpen();
+    }
+
+    private boolean mEditNameOnOpen;
+    private boolean mHideNameAfterEdit;
+
+    /**
+     * LC: focuses the name field for typing. A narrow folder hides its name (see
+     * {@link #onSizeChanged}); it is shown while it is being edited.
+     */
+    private void showFolderNameForEditing() {
+        if (mFolderName.getVisibility() != View.VISIBLE) {
+            mFolderName.setVisibility(View.VISIBLE);
+            mHideNameAfterEdit = true;
+        }
+        mFolderName.showKeyboard();
+    }
+
     public void startEditingFolderName() {
         showLabelSuggestions();
         mFolderName.setHint("");
@@ -590,6 +621,10 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
 
         Selection.setSelection(mFolderName.getText(), 0, 0);
         mIsEditingName = false;
+        if (mHideNameAfterEdit) {
+            mHideNameAfterEdit = false;
+            mFolderName.setVisibility(View.GONE);
+        }
         return true;
     }
 
@@ -905,6 +940,11 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
                         FOLDER_OPENED_MESSAGE);
 
                 mContent.setFocusOnFirstChild();
+                // LC: opened by the long-press menu's "Rename"
+                if (mEditNameOnOpen) {
+                    mEditNameOnOpen = false;
+                    if (isOpen()) showFolderNameForEditing();
+                }
             }
         });
 
@@ -1011,6 +1051,9 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
 
     @Override
     protected void handleClose(boolean animate) {
+        // LC: cleared first; cancelling the open animation below ends it, which would otherwise
+        // start editing the name of a folder that is closing.
+        mEditNameOnOpen = false;
         mContent.setCanAnnouncePageDescriptionForFolder(false);
         if (!animate && mCurrentAnimator != null && mCurrentAnimator.isRunning()) {
             mCurrentAnimator.cancel();
@@ -1108,6 +1151,11 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
 
     private void closeComplete(boolean wasAnimated) {
         mIsOpen = false;
+        mEditNameOnOpen = false;
+        if (mHideNameAfterEdit) {
+            mHideNameAfterEdit = false;
+            mFolderName.setVisibility(View.GONE);
+        }
 
         // TODO: Clear all active animations.
         BaseDragLayer parent = (BaseDragLayer) getParent();
@@ -1503,7 +1551,14 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         if (enableLauncherVisualRefresh() && mFolderName.getMeasuredWidth() < minTitleWidth) {
             ((MarginLayoutParams) mFolderName.getLayoutParams()).setMarginEnd(0);
             // The post is necessary for margins to be recalculated. RTL UI is shifted otherwise.
-            mFolderName.post(() -> mFolderName.setVisibility(View.GONE));
+            mFolderName.post(() -> {
+                // LC: not while the name is being edited; it is hidden when editing ends.
+                if (mEditNameOnOpen || mIsEditingName || mHideNameAfterEdit) {
+                    mHideNameAfterEdit = true;
+                    return;
+                }
+                mFolderName.setVisibility(View.GONE);
+            });
             mFooter.setGravity(Gravity.END);
         }
     }
