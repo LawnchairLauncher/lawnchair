@@ -28,7 +28,7 @@ object FolderCoverMode {
      */
     fun getCoverItem(folderIcon: FolderIcon): WorkspaceItemInfo? {
         if (!isEnabled(folderIcon.mInfo)) return null
-        return folderIcon.getPreviewItemsOnPage(0).firstOrNull() as? WorkspaceItemInfo
+        return folderIcon.mInfo.getContents().firstOrNull() as? WorkspaceItemInfo
     }
 
     /**

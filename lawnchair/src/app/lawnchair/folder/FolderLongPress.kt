@@ -73,7 +73,7 @@ object FolderLongPress {
                             val folderSize = launcher.deviceProfile.folderIconSizePx
                             val outObj = Array<Any?>(1) { null }
                             if (coverMode) {
-                                val coverItem = folderIcon.getPreviewItemsOnPage(0).firstOrNull() as? WorkspaceItemInfo
+                                val coverItem = folderIcon.mInfo.getContents().firstOrNull() as? WorkspaceItemInfo
                                 coverItem?.newIcon(launcher)
                             } else {
                                 Utilities.loadFullDrawableWithoutTheme(launcher, folderInfo, folderSize, folderSize, outObj)
