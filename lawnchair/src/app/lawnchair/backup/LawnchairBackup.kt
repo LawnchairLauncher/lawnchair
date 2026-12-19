@@ -81,6 +81,7 @@ class LawnchairBackup(
                 check(stagingDir.mkdirs()) {
                     "Couldn't create restore staging directory"
                 }
+                pendingSupersededFile(context).delete()
             }
             getFiles(context, forRestore = true).keys.forEach { name ->
                 handlers[name] = { input ->
@@ -139,6 +140,7 @@ class LawnchairBackup(
         private const val PENDING_RESTORE_DIR_NAME = "pending_restore"
         private const val PENDING_RESTORE_READY_FILE_NAME = "ready"
         private const val PENDING_RESTORE_FINISH_FILE_NAME = "pending_restore_finish.pb"
+        private const val PENDING_RESTORE_SUPERSEDED_FILE_NAME = "pending_restore_superseded"
         private const val RESTORING_SUFFIX = ".restoring"
         private const val STARTED_SUFFIX = ".started"
         private const val FINISH_DONE = "done"
@@ -211,6 +213,24 @@ class LawnchairBackup(
 
                 SwapState.SETTLED -> Unit
             }
+            val supersededFile = pendingSupersededFile(context)
+            if (supersededFile.exists()) {
+                val supersededId = runCatching { supersededFile.readText().trim() }.getOrNull()
+                if (supersededId == null) {
+                    Log.e(TAG, "Couldn't read superseded restore marker; trying again on the next start")
+                    return
+                }
+                val stagedReady = File(stagingDir, PENDING_RESTORE_READY_FILE_NAME)
+                if (stagedReady.isFile &&
+                    runCatching { stagedReady.readText().trim() }.getOrNull() == supersededId
+                ) {
+                    if (!retireStaging(stagingDir)) {
+                        Log.e(TAG, "Couldn't retire superseded staged restore; trying again on the next start")
+                        return
+                    }
+                }
+                supersededFile.delete()
+            }
             if (!stagingDir.exists()) return
             if (!File(stagingDir, PENDING_RESTORE_READY_FILE_NAME).exists()) {
                 stagingDir.deleteRecursively()
@@ -227,8 +247,8 @@ class LawnchairBackup(
             var keepStaging = false
             try {
                 val stagedLauncherDb = File(stagingDir, LAUNCHER_DB_FILE_NAME)
-                if (stagedLauncherDb.exists() && !opensAsLauncherDb(stagedLauncherDb)) {
-                    Log.e(TAG, "Not restoring the backup: its launcher database can't be read")
+                if (!stagedLauncherDb.isFile || !opensAsLauncherDb(stagedLauncherDb)) {
+                    Log.e(TAG, "Not restoring the backup: its launcher database is missing or can't be read")
                     showRestoreFailed(context)
                     return
                 }
@@ -471,6 +491,11 @@ class LawnchairBackup(
             if (!pending.exists() || !pending.renameTo(started)) return
             var discardPending = false
             try {
+                val restoredDb = context.getDatabasePath(RESTORED_DB_FILE_NAME)
+                if (!restoredDb.isFile) {
+                    Log.e(TAG, "Skipping restore finish: missing $RESTORED_DB_FILE_NAME")
+                    return
+                }
                 val info = started.inputStream().use { BackupInfo.parseFrom(it) }
                 DeviceGridState(info.gridState).writeToPrefs(context, true)
                 // performRestore reports most failures by returning false rather than throwing.
@@ -497,9 +522,27 @@ class LawnchairBackup(
                 !File(swapDir, SWAP_RETURNED_FILE_NAME).exists()
         }
 
-        internal fun clearPendingRestore(context: Context): Boolean {
+        internal fun clearPendingFinishRecords(context: Context): Boolean = clearFinishRecords(context)
+
+        internal fun pendingStagingId(context: Context): String? {
+            val ready = File(pendingRestoreDir(context), PENDING_RESTORE_READY_FILE_NAME)
+            return if (ready.isFile) runCatching { ready.readText().trim() }.getOrNull() else null
+        }
+
+        internal fun retirePendingRestore(context: Context, supersededStagingId: String?): Boolean {
             if (!clearFinishRecords(context)) return false
-            return retireStaging(pendingRestoreDir(context))
+            val stagingDir = pendingRestoreDir(context)
+            if (retireStaging(stagingDir)) {
+                pendingSupersededFile(context).delete()
+                return true
+            }
+            if (supersededStagingId != null) {
+                return runCatching {
+                    pendingSupersededFile(context).writeText(supersededStagingId)
+                    true
+                }.getOrDefault(false)
+            }
+            return false
         }
 
         private fun clearFinishRecords(context: Context): Boolean {
@@ -527,6 +570,8 @@ class LawnchairBackup(
         }
 
         private fun pendingFinishFile(context: Context) = File(context.filesDir, PENDING_RESTORE_FINISH_FILE_NAME)
+
+        private fun pendingSupersededFile(context: Context) = File(context.filesDir, PENDING_RESTORE_SUPERSEDED_FILE_NAME)
 
         private fun swapDir(context: Context) = File(context.filesDir, SWAP_DIR_NAME)
 
