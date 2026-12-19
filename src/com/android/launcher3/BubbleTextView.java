@@ -390,7 +390,9 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         mShouldHandleIconSwipeTouch = false;
     }
 
-    private void cancelDotScaleAnim() {
+    // Lawnchair: public so the folder cover morph can cancel a still-running dot scale animator
+    // (a detached ObjectAnimator on the same property) before playing its own spring on it.
+    public void cancelDotScaleAnim() {
         if (mDotScaleAnim != null) {
             mDotScaleAnim.cancel();
         }

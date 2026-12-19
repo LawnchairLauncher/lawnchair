@@ -680,6 +680,12 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                     // from a full-size dot. Played inside the set instead of via
                     // animateDotScale (which starts a detached animator the set can't cancel or
                     // time), so a cancelled close restores the dot.
+                    // LC-Note: Cancel a dot appearance animator that may still be running (a
+                    // detached ObjectAnimator on the same property, started e.g. by a
+                    // notification landing while the folder was open); otherwise it keeps
+                    // writing toward 1f after this spring settles at 0f and the dot grows back
+                    // during the hand-off.
+                    titleText.cancelDotScaleAnim()
                     val dotAnimator =
                         SpringAnimationBuilder(context)
                             .setStiffness(STIFFNESS_ALPHA)

@@ -237,6 +237,16 @@ data class FolderAnimationData(
             val iconSize = coverView.iconSize.toFloat()
             val viewOrigin = floatArrayOf(0f, 0f)
             dragLayer.getDescendantCoordRelativeToSelf(coverView, viewOrigin)
+            // LC-Note: Strip the folder's current translation (e.g. a settled IME shift that a
+            // cancelled animation never cleared) from both measured origins. The close springs
+            // replace the folder translation with absolute values, so the morph math has to be
+            // relative to the un-translated layout position; the viewOrigin - contentTL offset
+            // is translation-invariant either way, but the target term below is not. No-op when
+            // the folder is un-translated.
+            contentTL[0] -= translationX
+            contentTL[1] -= translationY
+            viewOrigin[0] -= translationX
+            viewOrigin[1] -= translationY
             val iconTLInContentX = viewOrigin[0] - contentTL[0]
             val iconTLInContentY = viewOrigin[1] - contentTL[1]
 
