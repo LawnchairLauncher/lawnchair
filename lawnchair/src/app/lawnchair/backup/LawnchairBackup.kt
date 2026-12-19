@@ -289,6 +289,7 @@ class LawnchairBackup(
                         "The restored launcher database failed verification"
                     }
                 }
+                showRestoreSuccess(context)
             } catch (t: Throwable) {
                 Log.e(TAG, "Failed to finish restoring the backup; dropping the restored layout", t)
                 discardRestoredLayout(context)
@@ -303,9 +304,15 @@ class LawnchairBackup(
          * supersedes it).
          */
         internal fun clearPendingRestore(context: Context) {
-            pendingFinishFile(context).delete()
+            val finishFile = pendingFinishFile(context)
+            check(!finishFile.exists() || finishFile.delete()) {
+                "Couldn't clear pending restore finish record"
+            }
             val stagingDir = pendingRestoreDir(context)
-            File(stagingDir, PENDING_RESTORE_READY_FILE_NAME).delete()
+            val readyFile = File(stagingDir, PENDING_RESTORE_READY_FILE_NAME)
+            check(!readyFile.exists() || readyFile.delete()) {
+                "Couldn't clear pending restore ready marker"
+            }
             stagingDir.deleteRecursively()
         }
 
@@ -327,6 +334,12 @@ class LawnchairBackup(
                     file.name.startsWith("launcher") || file.name.startsWith(RESTORED_DB_FILE_NAME)
                 }
                 ?.forEach { it.deleteRecursively() }
+        }
+
+        private fun showRestoreSuccess(context: Context) {
+            runCatching {
+                Toast.makeText(context, R.string.backup_restore_success, Toast.LENGTH_SHORT).show()
+            }
         }
 
         private fun showRestoreFailed(context: Context) {
