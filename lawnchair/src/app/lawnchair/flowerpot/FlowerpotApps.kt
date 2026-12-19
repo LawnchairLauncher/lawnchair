@@ -55,9 +55,8 @@ class FlowerpotApps(private val context: Context, private val pot: Flowerpot) {
     }
 
     private fun matchesRules(packageName: String, appInfo: AppInfo): Boolean = packageName in intentMatches || pot.rules.contains(Rules.Package(packageName)) ||
-        codeRules.isNotEmpty() && runCatching {
-            codeRules.any { it.matches(context.packageManager.getApplicationInfo(packageName, 0)) }
-        }.getOrDefault(false)
+        // Uses the flags and category loaded with the app; a PackageManager call per app and pot froze the drawer.
+        codeRules.any { it.matches(appInfo.appInfoFlags, appInfo.appCategory) }
 
     private fun populateIntentMatches() {
         intentMatches.clear()
