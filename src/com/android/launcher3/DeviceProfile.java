@@ -1567,6 +1567,8 @@ public class DeviceProfile {
         folderChildTextSizePx = pxFromSp(invIconTextSizeDp, mMetrics, scale);
         folderLabelTextSizePx = Math.max(minLabelTextSize,
                 (int) (folderChildTextSizePx * folderLabelTextScale));
+        // LC-Note: Scale labels before layout so hidden labels take no space
+        folderChildTextSizePx *= mTextFactors.getIconFolderTextSizeFactor();
         int textHeight = Utilities.calculateTextHeight(folderChildTextSizePx);
         maxFolderChildTextLineCount = 1;
 
@@ -1619,7 +1621,11 @@ public class DeviceProfile {
         }
 
         folderLabelTextSizePx *= mTextFactors.getIconFolderTextSizeFactor();
-        folderChildTextSizePx *= mTextFactors.getIconFolderTextSizeFactor();
+        if (folderLabelTextSizePx == 0) {
+            // LC-Note: The folder name is hidden, so keep room only for the page indicator
+            folderFooterHeightPx = Math.max(folderContentPaddingTop,
+                    res.getDimensionPixelSize(R.dimen.folder_arrow_touchbox_length));
+        }
     }
 
     public void updateInsets(Rect insets) {
