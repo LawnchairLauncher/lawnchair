@@ -25,6 +25,7 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.util.FloatProperty
 import android.view.View
+import android.view.ViewGroup
 import androidx.dynamicanimation.animation.DynamicAnimation.MIN_VISIBLE_CHANGE_ALPHA
 import androidx.dynamicanimation.animation.DynamicAnimation.MIN_VISIBLE_CHANGE_PIXELS
 import androidx.dynamicanimation.animation.DynamicAnimation.MIN_VISIBLE_CHANGE_SCALE
@@ -48,6 +49,7 @@ import com.android.launcher3.util.MultiPropertyFactory
 import com.android.launcher3.util.MultiPropertyFactory.MULTI_PROPERTY_VALUE
 
 import app.lawnchair.util.getFolderAnimDurationDelta
+import app.lawnchair.util.getFolderBackgroundAlpha
 
 /** Holder for Animators created from [FolderAnimationSpringBuilderManager] */
 class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
@@ -82,8 +84,25 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
             val animatorSet = AnimatorSet()
             setupFolder(folder, folderAnimData)
             addFolderScaleAndTranslateAnimators(folder, animatorSet, folderAnimData)
-            addClipRevealAnimators(folder, animatorSet, clipRevealData)
+            if (folderAnimData.coverMorphData == null) {
+                addClipRevealAnimators(folder, animatorSet, clipRevealData)
+            } else {
+                // LC-Note: The cover-mode close morph keeps the plate clip reveal (the plate
+                // shrinks onto the FolderIcon's rect while it moves), but skips the content clip
+                // reveal -- the morphing cover icon must stay unclipped on its way to the
+                // FolderIcon's cover rect, and the non-cover icons fade out instead (see
+                // addCoverMorphAnimators / addContentIconAnimators). While mIsAnimatingClosed,
+                // Folder#dispatchDraw applies the clip path to the background only, so the
+                // content is unaffected.
+                addBackgroundClipRevealAnimator(folder, animatorSet, clipRevealData)
+            }
             addAlphaAndColorAnimators(folder, animatorSet, folderAnimData)
+            val coverMorphFade =
+                if (folderAnimData.coverMorphData != null) {
+                    addCoverMorphAnimators(folder, animatorSet)
+                } else {
+                    null
+                }
             addWorkspaceAnimators(
                 folder.context,
                 animatorSet,
@@ -93,13 +112,28 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
             launcherDelegate.launcher?.depthController?.folderZoom?.let {
                 addWallpaperZoomAnimator(folder.context, animatorSet, folderAnimData.isOpening, it)
             }
-            iconAnimData.forEach { addContentIconAnimators(folder.context, animatorSet, it) }
+            iconAnimData.forEach {
+                addContentIconAnimators(
+                    folder.context,
+                    animatorSet,
+                    it,
+                    folderAnimData.coverMorphData,
+                )
+            }
+            folderAnimData.coverMorphData?.let { morphData ->
+                unclipCoverIconAncestors(folder, animatorSet, morphData)
+                hideNonCurrentFolderPages(folder, animatorSet)
+            }
 
             // LC-Note: Custom folder animation duration
             val delta = getFolderAnimDurationDelta(folder.context)
             if (delta != 0) {
                 adjustAnimatorDurations(animatorSet, delta)
             }
+            // LC-Note: Dissolve the plate across the whole close (movement springs plus the icon
+            // stagger), not the nominal duration, so it reaches alpha 0 exactly when the cover
+            // icon is handed off to the FolderIcon at closeComplete.
+            coverMorphFade?.duration = animatorSet.totalDuration
 
             return FolderSpringAnimatorSet(animatorSet)
         }
@@ -151,6 +185,12 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                 pivotX = 0f
                 pivotY = 0f
             }
+            // LC-Note: The cover-mode close morph dissolves the plate to alpha 0, and the Folder
+            // view is reused across open/close cycles, so restore the configured plate alpha here.
+            // Every animation (open or close) then starts from it, and a morph close never leaves
+            // the next open with an invisible plate.
+            (folder.background as GradientDrawable).alpha =
+                getFolderBackgroundAlpha(folder.context)
             folder.content.apply {
                 scaleX = folderAnimationData.startScale
                 scaleY = folderAnimationData.startScale
@@ -350,13 +390,138 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
             }
         }
 
+        /**
+         * LC-Note: Cover-mode close morph -- additionally to the background clip reveal that
+         * shrinks the plate onto the FolderIcon's rect (content is not clipped, so the morphing
+         * cover icon stays unclipped), dissolve the plate's alpha to 0 across the whole close, so
+         * the hand-off to the FolderIcon doesn't pop when the folder view is removed. The cover
+         * icon's notification dot shrinks, and the non-cover icons fade out, in
+         * [addContentIconAnimators]; the cover icon itself stays fully opaque because it is the
+         * landing target. The plate alpha is user-configurable (folder background opacity), so the
+         * fade starts from the plate's current alpha and a cancel restores it.
+         */
+        private fun addCoverMorphAnimators(
+            folder: Folder,
+            animatorSet: AnimatorSet,
+        ): ObjectAnimator {
+            val folderBackground = folder.background as GradientDrawable
+            val startAlpha = folderBackground.alpha
+            val fadeAnimator = ObjectAnimator.ofInt(folderBackground, "alpha", startAlpha, 0)
+            fadeAnimator.addListener(
+                object : AnimatorListenerAdapter() {
+                    override fun onAnimationCancel(animation: Animator) {
+                        // Restore the plate if the close is interrupted (e.g. re-opened).
+                        folderBackground.alpha = startAlpha
+                    }
+                }
+            )
+            animatorSet.play(fadeAnimator)
+            return fadeAnimator
+        }
+
+        /**
+         * LC-Note: The cover morph scales the cover icon up by 1/contentScale in its parent's
+         * coordinate space so that, once the content scales down, the icon lands on the
+         * FolderIcon's cover rect at the right on-screen size. For small folders (e.g. a 2-app,
+         * single-row folder) that magnified icon is taller than its cell/container/content, and
+         * the clipping ancestors cut the icon's bottom off right before the hand-off. Disable
+         * every kind of child clipping from the icon's parent up to (but not including) the
+         * DragLayer for the duration of the morph close; the end listener restores the original
+         * state (the end callback also fires after a cancel).
+         *
+         * [ShortcutAndWidgetContainer] additionally enables clipToPadding/clipToOutline when the
+         * "allow widget overlap" preference is off (the default), so those have to be lifted too
+         * -- clipChildren alone is not enough.
+         */
+        private fun unclipCoverIconAncestors(
+            folder: Folder,
+            animatorSet: AnimatorSet,
+            morphData: CoverMorphData,
+        ) {
+            val coverView = folder.getItemsOnPage(0).firstOrNull { it.tag === morphData.coverItem }
+                ?: return
+            val clipChain = mutableListOf<ClipFlags>()
+            var ancestor = coverView.parent
+            while (ancestor is ViewGroup && ancestor !== folder.parent) {
+                clipChain.add(
+                    ClipFlags(ancestor, ancestor.clipChildren, ancestor.clipToPadding, ancestor.clipToOutline),
+                )
+                ancestor.clipChildren = false
+                ancestor.clipToPadding = false
+                ancestor.clipToOutline = false
+                ancestor = ancestor.parent
+            }
+            animatorSet.addListener(
+                object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        clipChain.forEach { flags ->
+                            flags.view.clipChildren = flags.clipChildren
+                            flags.view.clipToPadding = flags.clipToPadding
+                            flags.view.clipToOutline = flags.clipToOutline
+                        }
+                    }
+                }
+            )
+        }
+
+        /**
+         * LC-Note: The cover-morph close skips the content clip reveal (the morphing cover icon
+         * must stay unclipped), and [FolderOpenCloseAnimationListener] disables child clipping on
+         * the folder/content for the whole animation, so pages other than the current one would
+         * otherwise stay visible and opaque while the folder shrinks onto the FolderIcon
+         * ([IconAnimationData] only creates fade/converge animators for the current page's icons).
+         * Hide them for the duration of the close. The end listener is added after
+         * [FolderOpenCloseAnimationListener]'s, so child clipping is restored before the pages
+         * become visible again -- no flash on cancel or re-open.
+         */
+        private fun hideNonCurrentFolderPages(folder: Folder, animatorSet: AnimatorSet) {
+            val content = folder.content
+            val currentPage = content.currentCellLayout ?: return
+            val hiddenPages = mutableListOf<View>()
+            for (i in 0 until content.childCount) {
+                val child = content.getChildAt(i)
+                if (child !== currentPage && child.visibility == View.VISIBLE) {
+                    child.visibility = View.INVISIBLE
+                    hiddenPages.add(child)
+                }
+            }
+            if (hiddenPages.isEmpty()) return
+            animatorSet.addListener(
+                object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        hiddenPages.forEach { it.visibility = View.VISIBLE }
+                    }
+                }
+            )
+        }
+
+        /** LC-Note: Saved clipping flags of one ancestor, lifted during a cover-morph close. */
+        private data class ClipFlags(
+            val view: ViewGroup,
+            val clipChildren: Boolean,
+            val clipToPadding: Boolean,
+            val clipToOutline: Boolean,
+        )
+
         private fun addClipRevealAnimators(
             folder: Folder,
             animatorSet: AnimatorSet,
             revealData: ClipRevealData,
         ) {
+            addBackgroundClipRevealAnimator(folder, animatorSet, revealData)
+            addContentClipRevealAnimator(folder, animatorSet, revealData)
+        }
+
+        /**
+         * LC-Note: Background clip reveal, also used standalone by the cover-mode close morph,
+         * which skips the content reveal to keep the morphing cover icon unclipped.
+         */
+        private fun addBackgroundClipRevealAnimator(
+            folder: Folder,
+            animatorSet: AnimatorSet,
+            revealData: ClipRevealData,
+        ) {
             with(revealData) {
-                // Clip reveal for folder background.
                 animatorSet.play(
                     shapeDelegate.createRevealAnimator(
                         target = folder,
@@ -366,6 +531,15 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                         isReversed = !isOpening,
                     )
                 )
+            }
+        }
+
+        private fun addContentClipRevealAnimator(
+            folder: Folder,
+            animatorSet: AnimatorSet,
+            revealData: ClipRevealData,
+        ) {
+            with(revealData) {
                 if (!isOpening) {
                     // Clip reveal for folder content icons.
                     // Only necessary while closing, where content is not affected by clipPath.
@@ -456,12 +630,22 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
             context: Context,
             animatorSet: AnimatorSet,
             iconData: IconAnimationData,
+            coverMorphData: CoverMorphData?,
         ) {
             with(iconData) {
                 val titleText = getBubbleTextView(icon)
                 if (isOpening) {
                     titleText.setTextVisibility(false)
                 }
+                // LC-Note: With the cover morph, the plate dissolves, so every non-cover icon
+                // fades out as it converges; the cover icon stays fully opaque -- it is the
+                // landing target for the FolderIcon hand-off. Without the morph, only icons
+                // outside the preview fade (the clip reveal hides the rest), as before.
+                val isCoverMorphIcon =
+                    coverMorphData != null && icon.tag === coverMorphData.coverItem
+                val shouldFadeIcon =
+                    if (coverMorphData != null) !isCoverMorphIcon
+                    else !itemsInPreview.contains(icon)
                 playSpringAnimation(
                     context = context,
                     animatorSet = animatorSet,
@@ -475,7 +659,7 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                     property = BubbleTextView.TEXT_ALPHA_PROPERTY,
                     view = titleText,
                 )
-                if (!itemsInPreview.contains(icon)) {
+                if (shouldFadeIcon) {
                     playSpringAnimation(
                         context = context,
                         animatorSet = animatorSet,
@@ -489,6 +673,39 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                         property = VIEW_ALPHA,
                         view = icon,
                     )
+                }
+                if (isCoverMorphIcon && titleText.hasDot()) {
+                    // LC-Note: Shrink the notification dot along with the morph so the hand-off
+                    // to the FolderIcon (whose own dot scales in at closeComplete) doesn't cut
+                    // from a full-size dot. Played inside the set instead of via
+                    // animateDotScale (which starts a detached animator the set can't cancel or
+                    // time), so a cancelled close restores the dot.
+                    // LC-Note: Cancel a dot appearance animator that may still be running (a
+                    // detached ObjectAnimator on the same property, started e.g. by a
+                    // notification landing while the folder was open); otherwise it keeps
+                    // writing toward 1f after this spring settles at 0f and the dot grows back
+                    // during the hand-off.
+                    titleText.cancelDotScaleAnim()
+                    // LC-Note: A cancelled, partially complete appearance animation leaves a
+                    // fractional scale; start the shrink from the current value so the dot
+                    // doesn't jump to full size first. A full-size dot still starts at 1f.
+                    val startDotScale = BubbleTextView.DOT_SCALE_PROPERTY.get(titleText)
+                    val dotAnimator =
+                        SpringAnimationBuilder(context)
+                            .setStiffness(STIFFNESS_ALPHA)
+                            .setDampingRatio(DAMPING_ALPHA)
+                            .setStartValue(startDotScale)
+                            .setEndValue(0f)
+                            .setMinimumVisibleChange(MIN_VISIBLE_CHANGE_ALPHA)
+                            .build(titleText, BubbleTextView.DOT_SCALE_PROPERTY)
+                    dotAnimator.addListener(
+                        object : AnimatorListenerAdapter() {
+                            override fun onAnimationCancel(animation: Animator) {
+                                BubbleTextView.DOT_SCALE_PROPERTY.set(titleText, 1f)
+                            }
+                        }
+                    )
+                    animatorSet.play(dotAnimator)
                 }
                 playSpringAnimation(
                     context = context,
@@ -536,6 +753,11 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                         yDistance = yDistance,
                         initialScale = initialIconScale,
                         itemsInPreview = itemsInPreview,
+                        // LC-Note: The cover morph fades every non-cover icon (including the
+                        // preview-quadrant ones), so the end reset must cover all of them --
+                        // otherwise faded views are recycled by unbindItems() with alpha 0 and
+                        // reappear invisible on the next open.
+                        fadedIcon = shouldFadeIcon,
                         isOpening = isOpening,
                     )
                 )
@@ -548,6 +770,10 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
             yDistance: Float,
             initialScale: Float,
             itemsInPreview: List<View>,
+            /** True iff this icon gets the fade-out [VIEW_ALPHA] animation (see
+             *  [addContentIconAnimators]); its alpha must be restored when the animation ends.
+             *  Covers cancellation too: an animator's end callback always follows its cancel. */
+            fadedIcon: Boolean,
             isOpening: Boolean,
         ) =
             object : AnimatorListenerAdapter() {
@@ -571,7 +797,9 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                     icon.translationY = 0.0f
                     icon.scaleX = 1f
                     icon.scaleY = 1f
-                    if (!itemsInPreview.contains(icon)) {
+                    // LC-Note: Reset every faded icon (was: only non-preview icons), so a
+                    // cover-morph close never recycles a view with alpha 0 via unbindItems().
+                    if (fadedIcon) {
                         icon.alpha = 1f
                     }
                 }

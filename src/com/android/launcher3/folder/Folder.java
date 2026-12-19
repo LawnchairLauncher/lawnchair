@@ -342,6 +342,9 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         mBackground.setColor(LawnchairUtilsKt.resolveFolderBackgroundColor(getContext()));
         var alpha = LawnchairUtilsKt.getFolderBackgroundAlpha(getContext());
         mBackground.setAlpha(alpha);
+        // LC-Note: Needed so the drawable invalidates this view when its alpha animates (the
+        // cover-mode close morph dissolves the plate); see FolderSpringAnimatorSet.
+        mBackground.setCallback(this);
 
         mContent = findViewById(R.id.folder_content);
         mContent.setPadding(paddingLeftRight, dp.folderContentPaddingTop, paddingLeftRight, 0);

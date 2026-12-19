@@ -156,16 +156,19 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     private CharSequence mLastOriginalText;
     private CharSequence mLastModifiedText;
 
-    private static final Property<BubbleTextView, Float> DOT_SCALE_PROPERTY
-            = new Property<BubbleTextView, Float>(Float.TYPE, "dotScale") {
+    // LC-Note: Public (like TEXT_ALPHA_PROPERTY below) so the cover-mode folder close morph can
+    // play the dot scale inside the folder's AnimatorSet instead of via animateDotScale's
+    // detached animator; see FolderSpringAnimatorSet.
+    public static final FloatProperty<BubbleTextView> DOT_SCALE_PROPERTY
+            = new FloatProperty<BubbleTextView>("dotScale") {
         @Override
         public Float get(BubbleTextView bubbleTextView) {
             return bubbleTextView.mDotParams.scale;
         }
 
         @Override
-        public void set(BubbleTextView bubbleTextView, Float value) {
-            bubbleTextView.mDotParams.scale = value;
+        public void setValue(BubbleTextView bubbleTextView, float scale) {
+            bubbleTextView.mDotParams.scale = scale;
             bubbleTextView.invalidate();
         }
     };
@@ -387,7 +390,9 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         mShouldHandleIconSwipeTouch = false;
     }
 
-    private void cancelDotScaleAnim() {
+    // Lawnchair: public so the folder cover morph can cancel a still-running dot scale animator
+    // (a detached ObjectAnimator on the same property) before playing its own spring on it.
+    public void cancelDotScaleAnim() {
         if (mDotScaleAnim != null) {
             mDotScaleAnim.cancel();
         }
