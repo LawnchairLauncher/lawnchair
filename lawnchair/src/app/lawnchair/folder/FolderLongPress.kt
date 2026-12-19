@@ -30,18 +30,6 @@ import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.model.data.WorkspaceItemInfo
 import com.android.launcher3.views.OptionsPopupView
 
-/**
- * Home-screen folders aren't [com.android.launcher3.BubbleTextView]s, so a long-press on one
- * can't use the app icon's `PopupContainerWithArrow` options popup. Left unhandled, a folder's
- * long-press falls straight into a drag/reorder with no way to reach its options -- unlike an
- * app icon, where a plain long-press shows a popup and only turns into a drag once the finger
- * moves past a threshold.
- *
- * This builds a lighter options popup (the same [OptionsPopupView] mechanism already used for
- * app-drawer folders) together with a matching [DragOptions.PreDragCondition], so a folder's
- * long-press behaves the same way: show the popup immediately, only start a real drag once the
- * finger moves far enough.
- */
 object FolderLongPress {
 
     fun startLongPressAction(folderIcon: FolderIcon): DragOptions.PreDragCondition? {

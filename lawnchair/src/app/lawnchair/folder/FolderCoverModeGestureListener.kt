@@ -4,11 +4,6 @@ import app.lawnchair.gestures.AnimatedDirectionalGestureListener
 import app.lawnchair.gestures.type.GestureType
 import com.android.launcher3.folder.FolderIcon
 
-/**
- * Recognizes a swipe up on a cover-mode folder icon and opens the folder normally, while leaving
- * taps (which launch the cover app, see [FolderCoverMode]) and every other gesture untouched so
- * reordering and workspace-wide swipes keep working as usual.
- */
 class FolderCoverModeGestureListener(
     private val folderIcon: FolderIcon,
 ) : AnimatedDirectionalGestureListener(folderIcon) {
