@@ -3,6 +3,11 @@ package app.lawnchair.folder
 import android.graphics.Rect
 import android.graphics.RectF
 import android.view.View
+import app.lawnchair.preferences2.PreferenceManager2
+import app.lawnchair.preferences2.firstCached
+import app.lawnchair.ui.preferences.PreferenceActivity
+import app.lawnchair.ui.preferences.navigation.SelectFolderIcon
+import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.DropTarget
 import com.android.launcher3.Launcher
 import com.android.launcher3.R
@@ -35,10 +40,34 @@ object FolderLongPress {
         val launcher = Launcher.getLauncher(folderIcon.context)
         val bounds = Rect()
         launcher.dragLayer.getDescendantRectRelativeToSelf(folderIcon, bounds)
+        val title = folderInfo.title?.toString().orEmpty()
+        val isLocked = PreferenceManager2.getInstance(launcher).lockHomeScreen.firstCached()
         val popup = OptionsPopupView.show<Launcher>(
             launcher,
             RectF(bounds),
-            listOf(
+            listOfNotNull(
+                // LC: rename the folder and pick an icon for it, unless the home screen is locked
+                OptionsPopupView.OptionItem(
+                    launcher,
+                    R.string.folder_rename,
+                    R.drawable.ic_edit,
+                    StatsLogManager.LauncherEvent.IGNORE,
+                ) {
+                    AbstractFloatingView.closeAllOpenViews(launcher, false)
+                    folderIcon.folder.openAndEditName()
+                    true
+                }.takeUnless { isLocked },
+                OptionsPopupView.OptionItem(
+                    launcher,
+                    R.string.folder_change_icon,
+                    R.drawable.ic_palette,
+                    StatsLogManager.LauncherEvent.IGNORE,
+                ) {
+                    launcher.startActivity(
+                        PreferenceActivity.createIntent(launcher, SelectFolderIcon(folderInfo.id, title)),
+                    )
+                    true
+                }.takeUnless { isLocked },
                 OptionsPopupView.OptionItem(
                     launcher,
                     if (FolderCoverMode.isEnabled(folderInfo)) {
