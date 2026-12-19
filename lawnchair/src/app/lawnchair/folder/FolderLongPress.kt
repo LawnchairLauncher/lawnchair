@@ -86,6 +86,7 @@ object FolderLongPress {
                                 if (newTitle != folderInfo.title?.toString()) {
                                     folderInfo.setTitle(newTitle, launcher.modelWriter)
                                     folderIcon.onTitleChanged(newTitle ?: "")
+                                    folderIcon.folder?.reapplyItemInfo()
                                 }
                                 if (coverMode != FolderCoverMode.isEnabled(folderInfo)) {
                                     folderInfo.setOption(FolderInfo.FLAG_COVER_MODE, coverMode, launcher.modelWriter)
@@ -120,7 +121,6 @@ object FolderLongPress {
                                 )
                             },
                             title = title,
-                            defaultTitle = folderInfo.title?.toString() ?: "",
                             coverMode = coverMode,
                             onTitleChange = { title = it },
                             onCoverModeChange = { coverMode = it },
