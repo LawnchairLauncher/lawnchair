@@ -527,6 +527,7 @@
     <string name="smartspace_calendar_events">Calendar events</string>
     <string name="smartspace_calendar_event_now">Now · until %1$s</string>
     <string name="smartspace_calendar_event_untitled">(No title)</string>
+    <string name="smartspace_calendar_show_from">Show events from</string>
     <string name="smartspace_calendar_open_with">Open events in</string>
     <string name="smartspace_calendar_open_with_default">System default</string>
     <string name="smartspace_display_mode_label">Layout</string>

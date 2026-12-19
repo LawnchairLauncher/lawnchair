@@ -202,16 +202,42 @@ private fun SmartspaceCalendarPreferences(
                 ListPreferenceEntry(value = packageName, label = { label.toString() })
             }
     }
-    ExpandAndShrink(visible = calendarEnabled, modifier = modifier) {
-        PreferenceGroup(
-            heading = stringResource(id = R.string.smartspace_calendar_events),
-            modifier = Modifier.padding(top = 8.dp),
-        ) {
-            ListPreference(
-                adapter = preferenceManager2.smartspaceCalendarApp.getAdapter(),
-                entries = entries,
-                label = stringResource(id = R.string.smartspace_calendar_open_with),
-            )
+    val calendars = remember(calendarEnabled) {
+        if (calendarEnabled) CalendarEventsProvider.calendars(context) else emptyList()
+    }
+    Column(modifier = modifier) {
+        ExpandAndShrink(visible = calendarEnabled) {
+            PreferenceGroup(
+                heading = stringResource(id = R.string.smartspace_calendar_events),
+                modifier = Modifier.padding(top = 8.dp),
+            ) {
+                ListPreference(
+                    adapter = preferenceManager2.smartspaceCalendarApp.getAdapter(),
+                    entries = entries,
+                    label = stringResource(id = R.string.smartspace_calendar_open_with),
+                )
+            }
+        }
+        ExpandAndShrink(visible = calendarEnabled && calendars.isNotEmpty()) {
+            val excludedAdapter = preferenceManager2.smartspaceCalendarExcluded.getAdapter()
+            val excluded = excludedAdapter.state.value
+            PreferenceGroup(
+                heading = stringResource(id = R.string.smartspace_calendar_show_from),
+                modifier = Modifier.padding(top = 8.dp),
+            ) {
+                calendars.forEach { calendar ->
+                    key(calendar.key) {
+                        SwitchPreference(
+                            checked = calendar.key !in excluded,
+                            onCheckedChange = { checked ->
+                                excludedAdapter.onChange(if (checked) excluded - calendar.key else excluded + calendar.key)
+                            },
+                            label = calendar.name,
+                            description = calendar.accountName.takeIf { it.isNotBlank() && it != calendar.name },
+                        )
+                    }
+                }
+            }
         }
     }
 }

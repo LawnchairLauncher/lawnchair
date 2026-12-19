@@ -808,6 +808,15 @@ class PreferenceManager2 @Inject constructor(
         defaultValue = false,
     )
 
+    /**
+     * Calendars At a Glance leaves out, by [app.lawnchair.smartspace.provider.CalendarEventsProvider.Calendar.key];
+     * calendars added later are shown.
+     */
+    val smartspaceCalendarExcluded = preference(
+        key = stringSetPreferencesKey("smartspace_calendar_excluded"),
+        defaultValue = setOf(),
+    )
+
     /** Package name of the app calendar events open in; empty for the app Android picks. */
     val smartspaceCalendarApp = preference(
         key = stringPreferencesKey("smartspace_calendar_app"),
