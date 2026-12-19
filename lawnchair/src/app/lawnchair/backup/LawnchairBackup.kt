@@ -163,6 +163,7 @@ class LawnchairBackup(
         private const val TAG = "LawnchairBackup"
         private const val PENDING_RESTORE_DIR_NAME = "pending_restore"
         private const val PENDING_RESTORE_READY_FILE_NAME = "ready"
+        private const val PENDING_RESTORE_FINISH_FILE_NAME = "pending_restore_finish.pb"
         private const val RESTORING_SUFFIX = ".restoring"
         private val SQLITE_SIDE_FILE_SUFFIXES = listOf("-journal", "-wal", "-shm")
 
@@ -193,28 +194,28 @@ class LawnchairBackup(
 
         /**
          * Moves a restore staged by [restore] into place before `super.onCreate()` loads settings
-         * or databases. Returns the restored backup's [BackupInfo] when applied; pass it to
-         * [finishPendingRestore] once the app is set up.
+         * or databases, and persists [BackupInfo] for [finishPendingRestore] to complete after app
+         * setup (or on the next start if the process stops in between).
          */
-        fun applyPendingRestore(context: Context): BackupInfo? {
+        fun applyPendingRestore(context: Context) {
             val stagingDir = pendingRestoreDir(context)
-            if (!stagingDir.exists()) return null
+            if (!stagingDir.exists()) return
 
             val replacements = mutableListOf<Pair<File, File>>()
-            return try {
+            try {
                 if (!File(stagingDir, PENDING_RESTORE_READY_FILE_NAME).exists()) {
-                    return null
+                    return
                 }
                 val stagedLauncherDb = File(stagingDir, LAUNCHER_DB_FILE_NAME)
                 if (stagedLauncherDb.exists() && !opensAsLauncherDb(stagedLauncherDb)) {
                     Log.e(TAG, "Not restoring the backup: its launcher database can't be read")
                     showRestoreFailed(context)
-                    return null
+                    return
                 }
 
-                val info = File(stagingDir, INFO_FILE_NAME).inputStream().use {
-                    BackupInfo.parseFrom(it)
-                }
+                // Validate BackupInfo before touching live files.
+                val infoFile = File(stagingDir, INFO_FILE_NAME)
+                infoFile.inputStream().use { BackupInfo.parseFrom(it) }
 
                 // Copy every staged file next to its destination before touching live files.
                 getFiles(context, forRestore = true).forEach { (name, destination) ->
@@ -254,11 +255,16 @@ class LawnchairBackup(
                     }
                 }
                 replacements.clear()
-                info
+
+                // Persist BackupInfo so finishPendingRestore survives a restart before it runs.
+                val finishFile = pendingFinishFile(context)
+                finishFile.delete()
+                if (!infoFile.renameTo(finishFile)) {
+                    infoFile.copyTo(finishFile, overwrite = true)
+                }
             } catch (t: Throwable) {
                 Log.e(TAG, "Failed to apply the restored backup", t)
                 showRestoreFailed(context)
-                null
             } finally {
                 replacements.forEach { (copy, _) -> copy.delete() }
                 File(stagingDir, PENDING_RESTORE_READY_FILE_NAME).delete()
@@ -271,8 +277,11 @@ class LawnchairBackup(
          * backup's grid and verifies/migrates the restored launcher database. Drops the restored
          * layout on failure so the launcher falls back to its default layout instead of crashing.
          */
-        fun finishPendingRestore(context: Context, info: BackupInfo) {
+        fun finishPendingRestore(context: Context) {
+            val pending = pendingFinishFile(context)
+            if (!pending.exists()) return
             try {
+                val info = pending.inputStream().use { BackupInfo.parseFrom(it) }
                 DeviceGridState(info.gridState).writeToPrefs(context, true)
                 if (context.getDatabasePath(RESTORED_DB_FILE_NAME).isFile) {
                     // performRestore reports most failures by returning false rather than throwing.
@@ -284,13 +293,17 @@ class LawnchairBackup(
                 Log.e(TAG, "Failed to finish restoring the backup; dropping the restored layout", t)
                 discardRestoredLayout(context)
                 showRestoreFailed(context)
+            } finally {
+                pending.delete()
             }
         }
 
         /**
-         * Clears any staged Lawnchair restore (e.g. when a Nova backup import supersedes it).
+         * Clears any staged or pending-finish Lawnchair restore (e.g. when a Nova backup import
+         * supersedes it).
          */
         internal fun clearPendingRestore(context: Context) {
+            pendingFinishFile(context).delete()
             val stagingDir = pendingRestoreDir(context)
             File(stagingDir, PENDING_RESTORE_READY_FILE_NAME).delete()
             stagingDir.deleteRecursively()
@@ -323,6 +336,8 @@ class LawnchairBackup(
         }
 
         private fun databasesDir(context: Context) = context.getDatabasePath(LAUNCHER_DB_FILE_NAME).parentFile!!
+
+        private fun pendingFinishFile(context: Context) = File(context.filesDir, PENDING_RESTORE_FINISH_FILE_NAME)
 
         private fun pendingRestoreDir(context: Context) = File(context.filesDir, PENDING_RESTORE_DIR_NAME)
 
