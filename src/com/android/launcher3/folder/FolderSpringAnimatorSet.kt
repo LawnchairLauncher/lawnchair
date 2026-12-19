@@ -686,11 +686,15 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                     // writing toward 1f after this spring settles at 0f and the dot grows back
                     // during the hand-off.
                     titleText.cancelDotScaleAnim()
+                    // LC-Note: A cancelled, partially complete appearance animation leaves a
+                    // fractional scale; start the shrink from the current value so the dot
+                    // doesn't jump to full size first. A full-size dot still starts at 1f.
+                    val startDotScale = BubbleTextView.DOT_SCALE_PROPERTY.get(titleText)
                     val dotAnimator =
                         SpringAnimationBuilder(context)
                             .setStiffness(STIFFNESS_ALPHA)
                             .setDampingRatio(DAMPING_ALPHA)
-                            .setStartValue(1f)
+                            .setStartValue(startDotScale)
                             .setEndValue(0f)
                             .setMinimumVisibleChange(MIN_VISIBLE_CHANGE_ALPHA)
                             .build(titleText, BubbleTextView.DOT_SCALE_PROPERTY)
