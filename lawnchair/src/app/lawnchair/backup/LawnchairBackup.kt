@@ -65,13 +65,6 @@ class LawnchairBackup(
         wallpaper = tmpWallpaper?.scaleDownToDisplaySize(context)
     }
 
-    /**
-     * Stages layout and settings for [applyPendingRestore] to apply on the next start before the
-     * process loads them into memory (SharedPreferences, DataStore, open databases).
-     *
-     * Extracts and validates into a temporary directory before promoting to [pendingRestoreDir]
-     * so a failed extraction or invalid archive never touches live files.
-     */
     suspend fun restore(selectedContents: Int) {
         val handlers = mutableMapOf<String, suspend (InputStream) -> Unit>()
         val contents = selectedContents and info.contents
