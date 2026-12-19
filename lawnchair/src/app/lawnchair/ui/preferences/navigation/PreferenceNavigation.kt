@@ -53,6 +53,7 @@ import app.lawnchair.ui.preferences.destinations.SearchProviderPreferences
 import app.lawnchair.ui.preferences.destinations.SelectAppsForDrawerFolder
 import app.lawnchair.ui.preferences.destinations.SelectIconPreference
 import app.lawnchair.ui.preferences.destinations.ShapePreference
+import app.lawnchair.ui.preferences.destinations.SmartspaceCalendarPreferences
 import app.lawnchair.ui.preferences.destinations.SmartspacePreferences
 import app.lawnchair.ui.preferences.destinations.icons.AdvancedIconPreferences
 import app.lawnchair.ui.preferences.destinations.icons.IconPackPreferences
@@ -161,6 +162,7 @@ fun PreferenceNavigation(
             deepLinks = getDeepLink(Smartspace),
         ) { SmartspacePreferences(fromWidget = false) }
         composable<SmartspaceWidget> { SmartspacePreferences(fromWidget = true) }
+        composable<SmartspaceCalendarEvents> { SmartspaceCalendarPreferences() }
 
         composable<AppDrawer>(
             deepLinks = getDeepLink(AppDrawer),

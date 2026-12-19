@@ -50,6 +50,7 @@ import app.lawnchair.smartspace.model.Smartspacer
 import app.lawnchair.smartspace.provider.CalendarEventsProvider
 import app.lawnchair.smartspace.provider.SmartspaceProvider
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
+import app.lawnchair.ui.preferences.LocalNavController
 import app.lawnchair.ui.preferences.components.controls.ClickablePreference
 import app.lawnchair.ui.preferences.components.controls.ListPreference
 import app.lawnchair.ui.preferences.components.controls.ListPreferenceEntry
@@ -63,6 +64,7 @@ import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
 import app.lawnchair.ui.preferences.components.reorderable.ReorderableDragHandle
 import app.lawnchair.ui.preferences.components.reorderable.ReorderablePreferenceGroup
 import app.lawnchair.ui.preferences.components.reorderable.ReorderableSwitchPreference
+import app.lawnchair.ui.preferences.navigation.SmartspaceCalendarEvents
 import app.lawnchair.ui.theme.isSelectedThemeDark
 import app.lawnchair.ui.theme.preferenceGroupColor
 import com.android.launcher3.R
@@ -136,7 +138,6 @@ private fun LawnchairSmartspaceSettings(
             smartspaceProvider = smartspaceProvider,
             modifier = Modifier.padding(top = 8.dp),
         )
-        SmartspaceCalendarPreferences()
         SmartspaceLayoutPreferences(smartspaceProvider)
         SmartspaceDateAndTimePreferences()
     }
@@ -175,6 +176,7 @@ private fun SmartspaceCardsPreference(
         ) { source, _, _ ->
             val enabledAdapter = source.enabledPref.getAdapter()
             val interactionSource = remember { MutableInteractionSource() }
+            val navController = LocalNavController.current
             ReorderableSwitchPreference(
                 label = stringResource(id = source.providerName),
                 checked = enabledAdapter.state.value,
@@ -183,62 +185,15 @@ private fun SmartspaceCardsPreference(
                     ReorderableDragHandle(scope = this, interactionSource = interactionSource)
                 },
                 interactionSource = interactionSource,
+                // Calendar events has its own page: which calendars, and the app events open in.
+                onClick = if (source is CalendarEventsProvider) {
+                    { navController.navigate(SmartspaceCalendarEvents) }
+                } else {
+                    null
+                },
             )
         }
         PreferenceGroupDescription(description = stringResource(id = R.string.smartspace_card_order_description))
-    }
-}
-
-@Composable
-private fun SmartspaceCalendarPreferences(
-    modifier: Modifier = Modifier,
-) {
-    val preferenceManager2 = preferenceManager2()
-    val calendarEnabled = preferenceManager2.smartspaceCalendarEvents.getAdapter().state.value
-    val context = LocalContext.current
-    val entries = remember(calendarEnabled) {
-        listOf(ListPreferenceEntry(value = "", label = { stringResource(id = R.string.smartspace_calendar_open_with_default) })) +
-            CalendarEventsProvider.calendarApps(context).map { (packageName, label) ->
-                ListPreferenceEntry(value = packageName, label = { label.toString() })
-            }
-    }
-    val calendars = remember(calendarEnabled) {
-        if (calendarEnabled) CalendarEventsProvider.calendars(context) else emptyList()
-    }
-    Column(modifier = modifier) {
-        ExpandAndShrink(visible = calendarEnabled) {
-            PreferenceGroup(
-                heading = stringResource(id = R.string.smartspace_calendar_events),
-                modifier = Modifier.padding(top = 8.dp),
-            ) {
-                ListPreference(
-                    adapter = preferenceManager2.smartspaceCalendarApp.getAdapter(),
-                    entries = entries,
-                    label = stringResource(id = R.string.smartspace_calendar_open_with),
-                )
-            }
-        }
-        ExpandAndShrink(visible = calendarEnabled && calendars.isNotEmpty()) {
-            val excludedAdapter = preferenceManager2.smartspaceCalendarExcluded.getAdapter()
-            val excluded = excludedAdapter.state.value
-            PreferenceGroup(
-                heading = stringResource(id = R.string.smartspace_calendar_show_from),
-                modifier = Modifier.padding(top = 8.dp),
-            ) {
-                calendars.forEach { calendar ->
-                    key(calendar.key) {
-                        SwitchPreference(
-                            checked = calendar.key !in excluded,
-                            onCheckedChange = { checked ->
-                                excludedAdapter.onChange(if (checked) excluded - calendar.key else excluded + calendar.key)
-                            },
-                            label = calendar.name,
-                            description = calendar.accountName.takeIf { it.isNotBlank() && it != calendar.name },
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 

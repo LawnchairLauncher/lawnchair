@@ -188,6 +188,9 @@ data class SearchProviderPreference(val id: SearchProviderId) :
 @Serializable
 data object SmartspaceWidget : PreferenceRoute
 
+@Serializable
+data object SmartspaceCalendarEvents : PreferenceRoute
+
 // Gestures section routes
 @Serializable
 data object GesturesPickApp : PreferenceRoute
