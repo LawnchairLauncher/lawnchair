@@ -252,7 +252,6 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
 
     private boolean mStripScreensOnPageStopMoving = false;
 
-    private boolean mDeferStripEmptyScreensForScreenRemap = false;
     public boolean mHasOnLayoutBeenCalled = false;
 
     private boolean mWorkspaceFadeInAdjacentScreens;
@@ -1103,10 +1102,6 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         if (mLauncher.isWorkspaceLoading()) {
             // Don't strip empty screens if the workspace is still loading.
             // This is dangerous and can result in data loss.
-            return;
-        }
-
-        if (mDeferStripEmptyScreensForScreenRemap) {
             return;
         }
 
@@ -3493,9 +3488,6 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         applyScreenOrderToChildViews();
         if (screenSwapMap.size() > 0) {
             mLauncher.getModelWriter().persistWorkspaceScreenOrderSync(getPersistableScreenOrder());
-            mDeferStripEmptyScreensForScreenRemap = true;
-            mLauncher.getModelWriter().moveWorkspaceScreensInDatabase(
-                    screenSwapMap, this::onWorkspaceScreenRemapFinished);
         }
         int remappedDefaultPage = mScreenOrder.indexOf(defaultScreenId);
         if (remappedDefaultPage >= 0 && remappedDefaultPage != defaultPage) {
@@ -3611,10 +3603,6 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     static boolean shouldPreserveEmptyScreenWhenStripping(
             int screenId, IntSet persistedScreenIds, boolean isExtraEmptyScreen) {
         return persistedScreenIds.contains(screenId) && !isExtraEmptyScreen;
-    }
-
-    private void onWorkspaceScreenRemapFinished() {
-        mDeferStripEmptyScreensForScreenRemap = false;
     }
 
     private void persistCurrentScreenOrderSync() {
