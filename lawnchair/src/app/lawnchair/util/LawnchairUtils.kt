@@ -31,6 +31,7 @@ import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.drawable.BitmapDrawable
@@ -158,12 +159,25 @@ fun supportsRoundedCornersOnWindows(context: Context): Boolean {
     }
 }
 
-fun overrideAllAppsTextColor(textView: TextView) {
+fun overrideAllAppsTextColor(textView: TextView, inDrawerFolder: Boolean) {
     val context = textView.context
-    val luminance = getAllAppsBaseColor(context, ColorTokens.AllAppsScrimColor.resolveColor(context)).luminance
+    val baseColor = getAllAppsBaseColor(context, ColorTokens.AllAppsScrimColor.resolveColor(context))
     val opacity = PreferenceManager.getInstance(context).drawerOpacity.get()
-    if (luminance > 0.5f || opacity <= 0.3f) {
+    if (opacity <= 0.3f) {
         textView.setTextColor(Themes.getAttrColor(context, R.attr.allAppsAlternateTextColor))
+        return
+    }
+    if (baseColor.luminance <= 0.5f) return
+    // The light theme's alternate color is white, which made labels invisible on a light drawer
+    // background. Use dark labels where the drawer looks light: it is drawn over the wallpaper,
+    // whose dark-text hint stands in for what's behind it. Open drawer folders have their own
+    // background and keep the alternate color.
+    val backdrop = if (Themes.getAttrBoolean(context, R.attr.isWorkspaceDarkText)) Color.WHITE else Color.BLACK
+    val visible = ColorUtils.compositeColors(ColorUtils.setAlphaComponent(baseColor, (opacity * 255).roundToInt()), backdrop)
+    if (inDrawerFolder || visible.luminance <= 0.5f) {
+        textView.setTextColor(Themes.getAttrColor(context, R.attr.allAppsAlternateTextColor))
+    } else {
+        textView.setTextColor(context.getColor(R.color.light_drawer_text_color))
     }
 }
 
