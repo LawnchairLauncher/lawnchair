@@ -12,7 +12,6 @@ import app.lawnchair.DeviceProfileOverrides
 import app.lawnchair.preferences.PreferenceManager
 import com.android.launcher3.GridType
 import com.android.launcher3.InvariantDeviceProfile
-import com.android.launcher3.LauncherFiles
 import com.android.launcher3.LauncherSettings.Favorites
 import com.android.launcher3.model.DatabaseHelper
 import com.android.launcher3.model.DeviceGridState
@@ -24,7 +23,6 @@ import com.android.launcher3.shortcuts.ShortcutRequest
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.io.IOException
 import java.net.URISyntaxException
 import java.util.UUID
 import java.util.zip.ZipInputStream
@@ -70,8 +68,6 @@ class NovaBackupConverter(
         private const val NOVA_COL_ICON = "icon"
         private const val NOVA_COL_APP_WIDGET_PROVIDER = "appWidgetProvider"
         private const val NOVA_SMART_FOLDER_MARKER = "FOLDER%3A-"
-        private val SQLITE_SIDE_FILE_SUFFIXES = listOf("-journal", "-wal", "-shm")
-        private const val RESTORING_SUFFIX = ".restoring"
     }
 
     private val novaGridRegex = Regex("(\\d+)x(\\d+)")
@@ -109,14 +105,6 @@ class NovaBackupConverter(
         fun toLauncherIntentUri(): String = ShortcutKey.makeIntent(shortcutId, packageName).toUri(0)
     }
 
-    private data class PreImportSnapshot(
-        val idpDbFile: String,
-        val targetDbNames: Set<String>,
-        val launcherPrefs: Map<String, Any?>,
-        val lawnchairPrefs: Map<String, Any?>,
-        val dbBackupDir: File,
-    )
-
     suspend fun parseInfo(): NovaBackupInfo = withContext(Dispatchers.IO) {
         val tempDir = File(context.cacheDir, "$NOVA_TEMP_DIR_PREFIX${UUID.randomUUID()}")
         tempDir.mkdirs()
@@ -152,7 +140,6 @@ class NovaBackupConverter(
     suspend fun convertAndRestore(info: NovaBackupInfo) = withContext(Dispatchers.IO) {
         val tempDir = File(context.cacheDir, "$NOVA_TEMP_DIR_PREFIX${UUID.randomUUID()}")
         tempDir.mkdirs()
-        var preserveTempDir = false
 
         try {
             extractFromZip(uri, tempDir, setOf(NOVA_DB))
@@ -163,187 +150,43 @@ class NovaBackupConverter(
             val stagedDbFile = File(tempDir, NOVA_WORKSPACE_DB)
             val importedDeepShortcuts = createRestoredDb(novaDbFile, stagedDbFile)
 
-            check(!LawnchairBackup.hasUnresolvedRollback(context)) {
-                "Cannot import Nova backup while a previous Lawnchair restore is pending!!"
-            }
-            val supersededStagingId = LawnchairBackup.pendingStagingId(context)
-
             val columns = info.columns
             val rows = info.rows
             val hotseatCount = info.hotseatCount
-            val gridInfo = if (columns != null && rows != null && hotseatCount != null) {
-                DeviceProfileOverrides.DBGridInfo(
+            if (columns != null && rows != null && hotseatCount != null) {
+                val gridInfo = DeviceProfileOverrides.DBGridInfo(
                     numHotseatColumns = hotseatCount,
                     numRows = rows,
                     numColumns = columns,
                 )
-            } else {
-                null
+                val gridState = DeviceGridState(
+                    columns,
+                    rows,
+                    hotseatCount,
+                    InvariantDeviceProfile.TYPE_PHONE,
+                    gridInfo.dbFile,
+                    GridType.GRID_TYPE_ANY,
+                )
+                gridState.writeToPrefs(context, true)
+                gridState.writeToPrefs(context)
+                InvariantDeviceProfile.INSTANCE.get(context).dbFile = gridInfo.dbFile
             }
-            val targetDbFileName =
-                gridInfo?.dbFile ?: InvariantDeviceProfile.INSTANCE.get(context).dbFile
-            val targetDbNames = setOf(targetDbFileName, LawnchairBackup.RESTORED_DB_FILE_NAME)
-            val snapshot = capturePreImportSnapshot(tempDir, targetDbNames)
-            var dbTouched = false
+            writeGridToLawnchairPrefs(info)
 
-            try {
-                if (gridInfo != null && columns != null && rows != null && hotseatCount != null) {
-                    val gridState = DeviceGridState(
-                        columns,
-                        rows,
-                        hotseatCount,
-                        InvariantDeviceProfile.TYPE_PHONE,
-                        gridInfo.dbFile,
-                        GridType.GRID_TYPE_ANY,
-                    )
-                    gridState.writeToPrefs(context, true)
-                    gridState.writeToPrefs(context)
-                    InvariantDeviceProfile.INSTANCE.get(context).dbFile = gridInfo.dbFile
-                }
-                writeGridToLawnchairPrefs(info)
+            val restoredDbFile = context.getDatabasePath(LawnchairBackup.RESTORED_DB_FILE_NAME)
+            restoredDbFile.parentFile?.mkdirs()
+            stagedDbFile.copyTo(restoredDbFile, overwrite = true)
 
-                val restoredDbFile = context.getDatabasePath(LawnchairBackup.RESTORED_DB_FILE_NAME)
-                restoredDbFile.parentFile?.mkdirs()
-                dbTouched = true
-                stagedDbFile.copyTo(restoredDbFile, overwrite = true)
-
-                val dbController = ModelDbController(context)
-                check(RestoreDbTask.performRestore(context, dbController)) {
-                    "Restored Nova launcher database failed verification!!"
-                }
-                check(LawnchairBackup.retirePendingRestore(context, supersededStagingId)) {
-                    "Cannot retire pending Lawnchair restore state after importing Nova backup!!"
-                }
-            } catch (t: Throwable) {
-                runCatching { restorePreImportSnapshot(snapshot, restoreDatabases = dbTouched) }
-                    .onFailure { rollbackError ->
-                        preserveTempDir = true
-                        Log.e(
-                            TAG,
-                            "Failed to roll back Nova import state; preserving snapshot at ${snapshot.dbBackupDir}",
-                            rollbackError,
-                        )
-                        t.addSuppressed(rollbackError)
-                    }
-                throw t
+            val dbController = ModelDbController(context)
+            check(RestoreDbTask.performRestore(context, dbController)) {
+                "Restored Nova launcher database failed verification"
             }
+            LawnchairBackup.clearPendingRestore(context)
 
             pinImportedDeepShortcuts(importedDeepShortcuts)
         } finally {
-            if (!preserveTempDir) {
-                tempDir.deleteRecursively()
-            }
+            tempDir.deleteRecursively()
         }
-    }
-
-    private fun isTargetDbFile(fileName: String, targetDbNames: Set<String>): Boolean = fileName in targetDbNames ||
-        targetDbNames.any { dbName ->
-            SQLITE_SIDE_FILE_SUFFIXES.any { suffix -> fileName == "$dbName$suffix" }
-        }
-
-    private fun capturePreImportSnapshot(
-        tempDir: File,
-        targetDbNames: Set<String>,
-    ): PreImportSnapshot {
-        val dbBackupDir = File(tempDir, "pre_import_dbs").apply { mkdirs() }
-        val dbDir = context.getDatabasePath(LawnchairBackup.RESTORED_DB_FILE_NAME).parentFile
-        dbDir?.listFiles { file -> isTargetDbFile(file.name, targetDbNames) }
-            .orEmpty()
-            .forEach { file ->
-                file.copyTo(File(dbBackupDir, file.name), overwrite = true)
-            }
-
-        val launcherSp =
-            context.getSharedPreferences(LauncherFiles.SHARED_PREFERENCES_KEY, Context.MODE_PRIVATE)
-        val launcherPrefs = launcherSp.all.mapValues { (_, value) ->
-            if (value is Set<*>) value.filterIsInstance<String>().toSet() else value
-        }
-
-        val prefs = PreferenceManager.getInstance(context)
-        val lawnchairKeys = listOf(
-            prefs.workspaceColumns.key,
-            prefs.workspaceRows.key,
-            prefs.hotseatColumns.key,
-            prefs.iconPackPackage.key,
-        )
-        val allLawnchairPrefs = prefs.sp.all
-        val lawnchairPrefs = lawnchairKeys.associateWith { key -> allLawnchairPrefs[key] }
-
-        return PreImportSnapshot(
-            idpDbFile = InvariantDeviceProfile.INSTANCE.get(context).dbFile,
-            targetDbNames = targetDbNames,
-            launcherPrefs = launcherPrefs,
-            lawnchairPrefs = lawnchairPrefs,
-            dbBackupDir = dbBackupDir,
-        )
-    }
-
-    private fun restorePreImportSnapshot(
-        snapshot: PreImportSnapshot,
-        restoreDatabases: Boolean,
-    ) {
-        if (restoreDatabases) {
-            val dbDir = context.getDatabasePath(LawnchairBackup.RESTORED_DB_FILE_NAME).parentFile
-            if (dbDir != null) {
-                val savedFiles = snapshot.dbBackupDir.listFiles().orEmpty()
-                val savedNames = savedFiles.mapTo(mutableSetOf()) { it.name }
-
-                // Copy saved files into place via a temp file before removing any extra files.
-                savedFiles.forEach { saved ->
-                    val target = File(dbDir, saved.name)
-                    val tempTarget = File(dbDir, "${saved.name}$RESTORING_SUFFIX")
-                    tempTarget.deleteRecursively()
-                    saved.copyTo(tempTarget, overwrite = true)
-                    if (!tempTarget.renameTo(target)) {
-                        tempTarget.delete()
-                        throw IOException("Failed to restore database file ${saved.name}")
-                    }
-                }
-
-                // Remove only extra targeted files that did not exist before the import.
-                dbDir.listFiles { file ->
-                    isTargetDbFile(file.name, snapshot.targetDbNames) && file.name !in savedNames
-                }.orEmpty().forEach { extra ->
-                    if (!extra.deleteRecursively() && extra.exists()) {
-                        throw IOException("Failed to remove extra database file ${extra.name}")
-                    }
-                }
-            }
-        }
-
-        InvariantDeviceProfile.INSTANCE.get(context).dbFile = snapshot.idpDbFile
-
-        val launcherSp =
-            context.getSharedPreferences(LauncherFiles.SHARED_PREFERENCES_KEY, Context.MODE_PRIVATE)
-        val launcherCommitted = launcherSp.edit().apply {
-            clear()
-            snapshot.launcherPrefs.forEach { (key, value) ->
-                when (value) {
-                    is Boolean -> putBoolean(key, value)
-                    is Int -> putInt(key, value)
-                    is Long -> putLong(key, value)
-                    is Float -> putFloat(key, value)
-                    is String -> putString(key, value)
-                    is Set<*> -> putStringSet(key, value.filterIsInstance<String>().toSet())
-                }
-            }
-        }.commit()
-        check(launcherCommitted) { "Failed to restore launcher SharedPreferences" }
-
-        val prefs = PreferenceManager.getInstance(context)
-        val lawnchairCommitted = prefs.sp.edit().apply {
-            snapshot.lawnchairPrefs.forEach { (key, value) ->
-                when (value) {
-                    null -> remove(key)
-                    is Int -> putInt(key, value)
-                    is String -> putString(key, value)
-                    is Boolean -> putBoolean(key, value)
-                    is Long -> putLong(key, value)
-                    is Float -> putFloat(key, value)
-                }
-            }
-        }.commit()
-        check(lawnchairCommitted) { "Failed to restore Lawnchair preferences" }
     }
 
     private fun resolveIconPackLabel(packageName: String): String = try {
@@ -386,8 +229,7 @@ class NovaBackupConverter(
                 NOVA_XML_KEY_ICON_PACK -> {
                     val parts = text.split(":")
                     if (parts.size >= NOVA_ICON_PACK_MIN_PARTS) {
-                        iconPackPackage =
-                            parts[NOVA_ICON_PACK_PACKAGE_INDEX]
+                        iconPackPackage = parts[NOVA_ICON_PACK_PACKAGE_INDEX]
                     }
                 }
             }
@@ -406,8 +248,7 @@ class NovaBackupConverter(
     }
 
     private fun countItems(dbFile: File): ItemCounts {
-        val db =
-            SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
+        val db = SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
         return db.use {
             it.rawQuery(
                 """SELECT $NOVA_COL_ITEM_TYPE, COUNT(*) FROM $NOVA_TABLE_FAVORITES
@@ -525,9 +366,7 @@ class NovaBackupConverter(
                 val screen = if (isHotseat) {
                     cellX
                 } else {
-                    cursor.getInt(
-                        cursor.getColumnIndexOrThrow(NOVA_COL_SCREEN),
-                    )
+                    cursor.getInt(cursor.getColumnIndexOrThrow(NOVA_COL_SCREEN))
                 }
                 val spanX = cursor.getDouble(cursor.getColumnIndexOrThrow(NOVA_COL_SPAN_X)).toInt()
                     .coerceAtLeast(1)
