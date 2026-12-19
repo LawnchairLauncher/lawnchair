@@ -65,12 +65,39 @@ fun CustomizeDialog(
     modifier: Modifier = Modifier,
     content: (@Composable () -> Unit)? = null,
 ) {
+    val iconPainter = rememberDrawablePainter(drawable = icon)
+    CustomizeDialog(
+        icon = {
+            Image(
+                painter = iconPainter,
+                contentDescription = null,
+                modifier = Modifier.size(54.dp),
+            )
+        },
+        title = title,
+        onTitleChange = onTitleChange,
+        defaultTitle = defaultTitle,
+        launchSelectIcon = launchSelectIcon,
+        modifier = modifier,
+        content = content,
+    )
+}
+
+@Composable
+fun CustomizeDialog(
+    icon: @Composable () -> Unit,
+    title: String,
+    onTitleChange: (String) -> Unit,
+    defaultTitle: String,
+    launchSelectIcon: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    content: (@Composable () -> Unit)? = null,
+) {
     Column(
         modifier = modifier
             .navigationBarsOrDisplayCutoutPadding()
             .fillMaxWidth(),
     ) {
-        val iconPainter = rememberDrawablePainter(drawable = icon)
         Box(
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
@@ -81,11 +108,7 @@ fun CustomizeDialog(
                 }
                 .padding(all = 8.dp),
         ) {
-            Image(
-                painter = iconPainter,
-                contentDescription = null,
-                modifier = Modifier.size(54.dp),
-            )
+            icon()
             if (launchSelectIcon != null) {
                 Box(
                     contentAlignment = Alignment.Center,
@@ -216,6 +239,35 @@ fun CustomizeAppDialog(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun CustomizeFolderDialog(
+    icon: @Composable () -> Unit,
+    title: String,
+    defaultTitle: String,
+    coverMode: Boolean,
+    onTitleChange: (String) -> Unit,
+    onCoverModeChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    CustomizeDialog(
+        icon = icon,
+        title = title,
+        onTitleChange = onTitleChange,
+        defaultTitle = defaultTitle,
+        launchSelectIcon = null,
+        modifier = modifier,
+    ) {
+        PreferenceGroup {
+            SwitchPreference(
+                checked = coverMode,
+                label = stringResource(id = R.string.enable_cover_mode),
+                description = stringResource(id = R.string.enable_cover_mode_description),
+                onCheckedChange = onCoverModeChange,
+            )
         }
     }
 }
