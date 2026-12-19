@@ -166,6 +166,8 @@ class FeedBridge(private val context: Context) {
             whitelist["amirz.aidlbridge"] = 0xb662cc2f
             whitelist["com.google.android.googlequicksearchbox"] = 0xe3ca78d8
             whitelist["com.google.android.apps.nexuslauncher"] = 0xb662cc2f
+            whitelist["app.lawnchair.lawnfeed"] =
+                context.resources.getInteger(R.integer.lawnfeed_signature_hash).toLong()
         }
 
         fun getAvailableProviders(context: Context) = context.packageManager

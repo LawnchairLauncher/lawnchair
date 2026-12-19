@@ -72,8 +72,29 @@ class SmartspacerView(context: Context, attrs: AttributeSet?) : BcSmartspaceView
 
     override fun onFinishInflate() {
         super.onFinishInflate()
+        clipChildren = false
+        clipToPadding = false
         viewPager = findViewById<ViewPager>(SmartspacerR.id.smartspace_card_pager)!!
-        viewPager.setLayoutParams(LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.UNSPECIFIED_GRAVITY))
+        viewPager.layoutParams = LayoutParams(
+            LayoutParams.MATCH_PARENT,
+            LayoutParams.MATCH_PARENT,
+        )
+        viewPager.clipChildren = false
+        viewPager.clipToPadding = false
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        val targetWidth = MeasureSpec.getSize(widthMeasureSpec)
+        val targetHeight = MeasureSpec.getSize(heightMeasureSpec)
+        if (targetHeight > 0 && (measuredHeight != targetHeight || scaleY != 1f)) {
+            scaleX = 1f
+            scaleY = 1f
+            pivotX = 0f
+            pivotY = 0f
+            measureChildren(widthMeasureSpec, heightMeasureSpec)
+            setMeasuredDimension(targetWidth, targetHeight)
+        }
     }
 
     override val config = SmartspaceConfig(
