@@ -47,6 +47,11 @@
     <uses-permission android:name="android.permission.ACCESS_CONTEXTUAL_SEARCH"
         tools:ignore="ProtectedPermissions" />
 
+    <queries>
+        <package android:name="app.revanced.android.googlequicksearchbox" />
+        <package android:name="com.google.android.googlequicksearchbox" />
+    </queries>
+
     <!--override minSdk declared in it-->
     <uses-sdk tools:overrideLibrary="com.kieronquinn.app.smartspacer.sdk" />
 
