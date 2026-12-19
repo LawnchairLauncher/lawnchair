@@ -150,6 +150,9 @@ class NovaBackupConverter(
             val stagedDbFile = File(tempDir, NOVA_WORKSPACE_DB)
             val importedDeepShortcuts = createRestoredDb(novaDbFile, stagedDbFile)
 
+            // Retire any queued Lawnchair restore before mutating live prefs or databases.
+            LawnchairBackup.clearPendingRestore(context)
+
             val columns = info.columns
             val rows = info.rows
             val hotseatCount = info.hotseatCount
@@ -181,7 +184,6 @@ class NovaBackupConverter(
             check(RestoreDbTask.performRestore(context, dbController)) {
                 "Restored Nova launcher database failed verification"
             }
-            LawnchairBackup.clearPendingRestore(context)
 
             pinImportedDeepShortcuts(importedDeepShortcuts)
         } finally {

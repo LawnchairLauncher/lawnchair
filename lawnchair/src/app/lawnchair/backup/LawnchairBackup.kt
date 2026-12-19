@@ -65,6 +65,13 @@ class LawnchairBackup(
         wallpaper = tmpWallpaper?.scaleDownToDisplaySize(context)
     }
 
+    /**
+     * Stages layout and settings for [applyPendingRestore] to apply on the next start before the
+     * process loads them into memory (SharedPreferences, DataStore, open databases).
+     *
+     * Extracts and validates into a temporary directory before promoting to [pendingRestoreDir]
+     * so a failed extraction or invalid archive never touches live files.
+     */
     suspend fun restore(selectedContents: Int) {
         val handlers = mutableMapOf<String, suspend (InputStream) -> Unit>()
         val contents = selectedContents and info.contents
@@ -101,8 +108,8 @@ class LawnchairBackup(
             if (tempStagingDir != null) {
                 withContext(Dispatchers.IO) {
                     val stagedLauncherDb = File(tempStagingDir, LAUNCHER_DB_FILE_NAME)
-                    if (!stagedLauncherDb.isFile || !opensAsLauncherDb(stagedLauncherDb)) {
-                        throw IllegalStateException("Backup is missing a readable launcher database")
+                    if (stagedLauncherDb.exists() && !opensAsLauncherDb(stagedLauncherDb)) {
+                        throw IllegalStateException("Backup launcher database can't be read")
                     }
                     File(tempStagingDir, INFO_FILE_NAME).outputStream().use { info.writeTo(it) }
                     // Written last so only a completely validated restore is ever applied.
@@ -157,6 +164,7 @@ class LawnchairBackup(
         private const val PENDING_RESTORE_DIR_NAME = "pending_restore"
         private const val PENDING_RESTORE_READY_FILE_NAME = "ready"
         private const val RESTORING_SUFFIX = ".restoring"
+        private val SQLITE_SIDE_FILE_SUFFIXES = listOf("-journal", "-wal", "-shm")
 
         const val INCLUDE_LAYOUT_AND_SETTINGS = 1 shl 0
         const val INCLUDE_WALLPAPER = 1 shl 1
@@ -198,8 +206,8 @@ class LawnchairBackup(
                     return null
                 }
                 val stagedLauncherDb = File(stagingDir, LAUNCHER_DB_FILE_NAME)
-                if (!stagedLauncherDb.isFile || !opensAsLauncherDb(stagedLauncherDb)) {
-                    Log.e(TAG, "Not restoring the backup: its launcher database is missing or can't be read")
+                if (stagedLauncherDb.exists() && !opensAsLauncherDb(stagedLauncherDb)) {
+                    Log.e(TAG, "Not restoring the backup: its launcher database can't be read")
                     showRestoreFailed(context)
                     return null
                 }
@@ -218,10 +226,25 @@ class LawnchairBackup(
                     staged.copyTo(copy, overwrite = true)
                 }
 
-                // Drop existing databases and stale SQLite sidecars (-wal/-shm/-journal).
-                databasesDir(context)
-                    .listFiles { file -> !file.name.endsWith(RESTORING_SUFFIX) }
-                    ?.forEach { it.deleteRecursively() }
+                // Drop only the databases being replaced (and their stale SQLite sidecars),
+                // preserving live databases omitted from the archive.
+                val databasesDir = databasesDir(context)
+                val replacedPaths = replacements.map { it.second }.toSet()
+                val replacingLauncherDb = File(databasesDir, RESTORED_DB_FILE_NAME) in replacedPaths
+                val replacingPrefsDb = File(databasesDir, PREFS_DB_FILE_NAME) in replacedPaths
+                databasesDir.listFiles { file ->
+                    if (file.name.endsWith(RESTORING_SUFFIX)) return@listFiles false
+                    when {
+                        file.name.startsWith("launcher") || file.name.startsWith(RESTORED_DB_FILE_NAME) ->
+                            replacingLauncherDb
+
+                        file.name == PREFS_DB_FILE_NAME ||
+                            SQLITE_SIDE_FILE_SUFFIXES.any { file.name == "$PREFS_DB_FILE_NAME$it" } ->
+                            replacingPrefsDb
+
+                        else -> false
+                    }
+                }?.forEach { it.deleteRecursively() }
 
                 replacements.forEach { (copy, destination) ->
                     // SharedPreferences would restore a leftover .bak file over the new XML.
@@ -251,9 +274,11 @@ class LawnchairBackup(
         fun finishPendingRestore(context: Context, info: BackupInfo) {
             try {
                 DeviceGridState(info.gridState).writeToPrefs(context, true)
-                // performRestore reports most failures by returning false rather than throwing.
-                check(RestoreDbTask.performRestore(context, ModelDbController(context))) {
-                    "The restored launcher database failed verification"
+                if (context.getDatabasePath(RESTORED_DB_FILE_NAME).isFile) {
+                    // performRestore reports most failures by returning false rather than throwing.
+                    check(RestoreDbTask.performRestore(context, ModelDbController(context))) {
+                        "The restored launcher database failed verification"
+                    }
                 }
             } catch (t: Throwable) {
                 Log.e(TAG, "Failed to finish restoring the backup; dropping the restored layout", t)
