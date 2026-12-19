@@ -51,6 +51,9 @@ import app.lawnchair.ui.popup.LawnchairShortcut
 import app.lawnchair.util.getThemedIconPacksInstalled
 import app.lawnchair.util.unsafeLazy
 import app.lawnchair.views.LawnchairFloatingSurfaceView
+import app.lawnchair.webapps.WebAppInfo
+import app.lawnchair.webapps.WebAppShortcuts
+import app.lawnchair.webapps.WebAppsHelper
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.BaseActivity
 import com.android.launcher3.BubbleTextView
@@ -167,6 +170,7 @@ class LawnchairLauncher : QuickstepLauncher() {
             defaultOverlay.setEnableFeed(enable)
         }.launchIn(scope = lifecycleScope)
         launcher.stateManager.addStateListener(clearSearchStateListener)
+        WebAppsHelper.registerCallback(this)
 
         if (prefs.autoLaunchRoot.get()) {
             lifecycleScope.launch {
@@ -281,12 +285,21 @@ class LawnchairLauncher : QuickstepLauncher() {
         }
     }
 
+    override fun startActivitySafely(v: View?, intent: Intent, item: ItemInfo?): RunnableList? = if (item is WebAppInfo) {
+        WebAppsHelper.startWebApp(this, v, item)
+    } else {
+        super.startActivitySafely(v, intent, item)
+    }
+
     override fun getSupportedShortcuts(container: Int): Stream<SystemShortcut.Factory<*>> = Stream.concat(
-        super.getSupportedShortcuts(container),
         Stream.concat(
-            Stream.of(LawnchairShortcut.UNINSTALL, LawnchairShortcut.CUSTOMIZE, LawnchairShortcut.OPEN_IN_STORE),
-            Stream.of(LawnchairShortcut.PAUSE_APPS),
-        ),
+            super.getSupportedShortcuts(container),
+            Stream.concat(
+                Stream.of(LawnchairShortcut.UNINSTALL, LawnchairShortcut.CUSTOMIZE, LawnchairShortcut.OPEN_IN_STORE),
+                Stream.of(LawnchairShortcut.PAUSE_APPS),
+            ),
+        ).map { WebAppShortcuts.hiddenForWebApps(it) },
+        Stream.of(WebAppShortcuts.REMOVE_WEB_APP),
     )
 
     fun updateTheme() {
