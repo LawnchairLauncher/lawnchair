@@ -16,11 +16,11 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.SystemClock
+import android.util.Log
 import android.view.Surface
-import android.widget.Toast
-import com.android.launcher3.PagedView
-import com.android.launcher3.R
 import app.lawnchair.preferences.PreferenceManager
+import com.android.launcher3.PagedView
+import com.android.launcher3.Utilities
 import kotlin.math.abs
 
 /**
@@ -38,7 +38,6 @@ class PanToMoveController(
     private val sensorManager = context.getSystemService(SensorManager::class.java)
     private val gyroscope = sensorManager?.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
     private val accelerometer = sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-    private val sensor = gyroscope ?: accelerometer
 
     private var filteredRate = 0f
     private var baselineTilt: Float? = null
@@ -47,7 +46,7 @@ class PanToMoveController(
 
     /** Returns whether a motion sensor and manager are available for this controller. */
     val isSupported: Boolean
-        get() = sensor != null && sensorManager != null
+        get() = sensorManager != null && (gyroscope != null || accelerometer != null)
 
     /**
      * Resets motion state and registers the preferred sensor for the duration of a drag.
@@ -56,25 +55,21 @@ class PanToMoveController(
      * its neutral tilt from the first reading.
      */
     fun onDragStarted() {
-        if (!preferences.panToMoveEnabled.get()) return
-        val manager = sensorManager ?: run {
-            Toast.makeText(context, R.string.pan_to_move_sensor_unavailable, Toast.LENGTH_SHORT).show()
-            return
-        }
+        if (!preferences.panToMoveEnabled.get() || sensorManager == null) return
 
         filteredRate = 0f
         baselineTilt = null
         tiltTriggered = false
         lastPageChangeMs = 0L
-        manager.unregisterListener(this)
+        sensorManager.unregisterListener(this)
 
         val registered = gyroscope?.let {
-            manager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
+            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
         } == true || accelerometer?.let {
-            manager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
+            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
         } == true
         if (!registered) {
-            Toast.makeText(context, R.string.pan_to_move_sensor_unavailable, Toast.LENGTH_SHORT).show()
+            Log.e("PanToMoveController", "Failed to register sensors")
         }
     }
 
@@ -122,10 +117,12 @@ class PanToMoveController(
         val now = SystemClock.elapsedRealtime()
         if (now - lastPageChangeMs < PAGE_CHANGE_COOLDOWN_MS) return
 
+        // Use natural tilting
+        val isRtl = Utilities.isRtl(context.resources)
         val moved = if (filteredRate > 0f) {
-            pager.scrollLeft()
+            if (isRtl) pager.scrollLeft() else pager.scrollRight()
         } else {
-            pager.scrollRight()
+            if (isRtl) pager.scrollRight() else pager.scrollLeft()
         }
         if (moved) {
             lastPageChangeMs = now
@@ -144,19 +141,15 @@ class PanToMoveController(
         val x = event.values[0]
         val y = event.values[1]
         return when (pager.display?.rotation ?: return null) {
-            Surface.ROTATION_90 -> if (isGyroscope) -x else y
-            Surface.ROTATION_180 -> if (isGyroscope) -y else -x
-            Surface.ROTATION_270 -> if (isGyroscope) x else -y
-            else -> if (isGyroscope) y else x
+            Surface.ROTATION_90 -> if (isGyroscope) -x else -y
+            Surface.ROTATION_180 -> if (isGyroscope) -y else x
+            Surface.ROTATION_270 -> if (isGyroscope) x else y
+            else -> if (isGyroscope) y else -x
         }
     }
 
     private companion object {
         const val FILTER_WEIGHT = 0.35f
-        const val MAX_RATE_THRESHOLD = 1.5f
-        const val MIN_RATE_THRESHOLD = 0.35f
-        const val MAX_TILT_THRESHOLD = 0.5f
-        const val MIN_TILT_THRESHOLD = 0.2f
         const val TILT_REARM_THRESHOLD = 0.1f
         const val PAGE_CHANGE_COOLDOWN_MS = 700L
     }
