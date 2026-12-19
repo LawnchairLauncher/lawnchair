@@ -82,7 +82,7 @@ class LawnchairApp : LauncherApplication() {
         registerActivityLifecycleCallbacks(activityHandler)
         // Framework crash workaround on Android 15 and below, see DecorReattachGuard.
         DecorReattachGuard.install(this)
-        scheduleBaselineProfileInstall()
+        scheduleBaselineProfileInstall(isMainProcess)
         if (isMainProcess) LawnchairBackup.finishPendingRestore(this)
     }
 
@@ -100,8 +100,8 @@ class LawnchairApp : LauncherApplication() {
      * ProfileInstallerInitializer, so this does its job the same way: main process only, a few
      * seconds after start, on a background thread. It is a no-op once written for this install.
      */
-    private fun scheduleBaselineProfileInstall() {
-        if (!isMainProcess()) return
+    private fun scheduleBaselineProfileInstall(isMainProcess: Boolean) {
+        if (!isMainProcess) return
         Executors.ORDERED_BG_EXECUTOR.handler.postDelayed(
             {
                 try {

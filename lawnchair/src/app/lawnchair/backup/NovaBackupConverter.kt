@@ -150,6 +150,13 @@ class NovaBackupConverter(
             val stagedDbFile = File(tempDir, NOVA_WORKSPACE_DB)
             val importedDeepShortcuts = createRestoredDb(novaDbFile, stagedDbFile)
 
+            check(!LawnchairBackup.hasUnresolvedRollback(context)) {
+                "Cannot import Nova backup while a previous Lawnchair restore rollback is pending!!"
+            }
+            check(LawnchairBackup.clearPendingRestore(context)) {
+                "Cannot clear pending Lawnchair restore state before importing Nova backup!!"
+            }
+
             val columns = info.columns
             val rows = info.rows
             val hotseatCount = info.hotseatCount
