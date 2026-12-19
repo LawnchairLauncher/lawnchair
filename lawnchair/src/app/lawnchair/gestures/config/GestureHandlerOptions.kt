@@ -11,6 +11,8 @@ val gestureHandlerOptions = listOf(
     GestureHandlerOption.OpenQuickSettings,
     GestureHandlerOption.OpenAppDrawer,
     GestureHandlerOption.OpenAppSearch,
+    GestureHandlerOption.OpenSideDrawer,
+    GestureHandlerOption.OpenFeed,
     GestureHandlerOption.OpenSearch,
     GestureHandlerOption.OpenApp,
     GestureHandlerOption.OpenAssistant,

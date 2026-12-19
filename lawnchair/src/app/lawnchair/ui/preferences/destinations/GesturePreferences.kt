@@ -8,9 +8,11 @@ import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.components.GestureHandlerPreference
+import app.lawnchair.ui.preferences.components.NavigationActionPreference
 import app.lawnchair.ui.preferences.components.controls.ListPreference
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
+import app.lawnchair.ui.preferences.navigation.GesturesSideDrawer
 import com.android.launcher3.R
 
 @Composable
@@ -43,6 +45,19 @@ fun GesturePreferences(
             GestureHandlerPreference(
                 adapter = prefs.twoFingerSwipeDownGestureHandler.getAdapter(),
                 label = stringResource(id = R.string.gesture_two_finger_swipe_down),
+            )
+            GestureHandlerPreference(
+                adapter = prefs.leftEdgeSwipeGestureHandler.getAdapter(),
+                label = stringResource(id = R.string.gesture_left_edge_swipe),
+            )
+            GestureHandlerPreference(
+                adapter = prefs.rightEdgeSwipeGestureHandler.getAdapter(),
+                label = stringResource(id = R.string.gesture_right_edge_swipe),
+            )
+            NavigationActionPreference(
+                label = stringResource(id = R.string.side_drawer_label),
+                destination = GesturesSideDrawer,
+                subtitle = stringResource(id = R.string.side_drawer_settings_description),
             )
             GestureHandlerPreference(
                 adapter = prefs.homePressGestureHandler.getAdapter(),
