@@ -14,6 +14,7 @@ import androidx.core.graphics.drawable.toBitmap
 import app.lawnchair.LawnchairProto.BackupInfo
 import app.lawnchair.data.AppDatabase
 import app.lawnchair.util.hasFlag
+import app.lawnchair.util.restartLauncher
 import app.lawnchair.util.scaleDownTo
 import app.lawnchair.util.scaleDownToDisplaySize
 import app.lawnchair.wallpaper.WallpaperColorsCompat
@@ -262,7 +263,7 @@ class LawnchairBackup(
             val swapState = try {
                 rollBackSwap(context)
             } catch (t: Throwable) {
-                Log.e(TAG, "Couldn't settle an earlier restore; trying again on the next start", t)
+                Log.e(TAG, "Couldn't settle an earlier restore, trying again on the next start", t)
                 SwapState.PENDING
             }
             val stagingDir = pendingRestoreDir(context)
@@ -271,7 +272,7 @@ class LawnchairBackup(
 
                 SwapState.SETTLED_PREFS_LOADED -> {
                     if (File(stagingDir, PENDING_RESTORE_READY_FILE_NAME).exists()) {
-                        Log.i(TAG, "Rollback loaded SharedPreferences; deferring the staged restore to the next start")
+                        Log.i(TAG, "Rollback loaded SharedPreferences, deferring the staged restore to the next start")
                     }
                     return
                 }
@@ -282,20 +283,20 @@ class LawnchairBackup(
             if (supersededFile.exists()) {
                 val supersededId = runCatching { supersededFile.readText().trim() }.getOrNull()
                 if (supersededId == null) {
-                    Log.e(TAG, "Couldn't read superseded restore marker; trying again on the next start")
+                    Log.e(TAG, "Couldn't read superseded restore marker, trying again on the next start")
                     return
                 }
                 when (val marker = readReadyMarker(stagingDir)) {
                     ReadyMarkerState.Absent -> Unit
 
                     is ReadyMarkerState.Unreadable -> {
-                        Log.e(TAG, "Couldn't read staged restore marker; trying again on the next start", marker.cause)
+                        Log.e(TAG, "Couldn't read staged restore marker, trying again on the next start", marker.cause)
                         return
                     }
 
                     is ReadyMarkerState.Present -> {
                         if (marker.id == supersededId && !retireStaging(stagingDir)) {
-                            Log.e(TAG, "Couldn't retire superseded staged restore; trying again on the next start")
+                            Log.e(TAG, "Couldn't retire superseded staged restore, trying again on the next start")
                             return
                         }
                     }
@@ -310,7 +311,7 @@ class LawnchairBackup(
                 }
 
                 is ReadyMarkerState.Unreadable -> {
-                    Log.e(TAG, "Couldn't read staged restore marker; trying again on the next start", marker.cause)
+                    Log.e(TAG, "Couldn't read staged restore marker, trying again on the next start", marker.cause)
                     return
                 }
 
@@ -320,7 +321,7 @@ class LawnchairBackup(
             // records must go first; otherwise they'd act on this one. Wait if they can't — keep
             // this check outside the try/finally below so staging isn't deleted before retrying.
             if (!clearFinishRecords(context)) {
-                Log.e(TAG, "Couldn't clear an earlier restore's records; trying again on the next start")
+                Log.e(TAG, "Couldn't clear an earlier restore's records, trying again on the next start")
                 return
             }
             val replacements = mutableListOf<Pair<File, File>>()
@@ -410,7 +411,12 @@ class LawnchairBackup(
             // A verified swap's cleanup cut short after its marker went (or a swap that stopped
             // before recording anything) leaves an empty directory: nothing to roll back, and the
             // finish record, if any, belongs to the installed restore.
-            if (swapDir.list().isNullOrEmpty()) {
+            val swapEntries = swapDir.list() ?: run {
+                runCatching { File(swapDir, SWAP_RETRY_FILE_NAME).createNewFile() }
+                Log.e(TAG, "Couldn't list restore swap, trying again on the next start")
+                return SwapState.PENDING
+            }
+            if (swapEntries.isEmpty()) {
                 return if (swapDir.delete()) SwapState.SETTLED else SwapState.PENDING
             }
             val pending = pendingFinishFile(context)
@@ -475,7 +481,7 @@ class LawnchairBackup(
             // start would "finish" that restore on the original files.
             if (!clearFinishRecords(context)) {
                 runCatching { retry.createNewFile() }
-                Log.e(TAG, "Couldn't clear the rolled-back restore's records; trying again on the next start")
+                Log.e(TAG, "Couldn't clear the rolled-back restore's records, trying again on the next start")
                 return SwapState.PENDING
             }
             val moved = File(swapDir, SWAP_MOVED_FILE_NAME)
@@ -486,13 +492,13 @@ class LawnchairBackup(
                     .all { !it.exists() || it.delete() }
                 if (!replacementsRemoved) {
                     runCatching { retry.createNewFile() }
-                    Log.e(TAG, "Couldn't remove replaced files during rollback; trying again on the next start")
+                    Log.e(TAG, "Couldn't remove replaced files during rollback, trying again on the next start")
                     return SwapState.PENDING
                 }
                 // Must be removed before restoring originals so a retry won't delete them again.
                 if (!moved.delete()) {
                     runCatching { retry.createNewFile() }
-                    Log.e(TAG, "Couldn't continue the rollback; trying again on the next start")
+                    Log.e(TAG, "Couldn't continue the rollback, trying again on the next start")
                     return SwapState.PENDING
                 }
             }
@@ -501,10 +507,18 @@ class LawnchairBackup(
             val originalDirs = (destinations.mapNotNull { it.parentFile } + databasesDir(context)).associateBy { it.name }
             val placed = mutableListOf<File>()
             var allBack = true
-            swapDir.listFiles { file -> file.isDirectory }.orEmpty().forEach { movedDir ->
+            val movedDirs = swapDir.listFiles { file -> file.isDirectory } ?: run {
+                allBack = false
+                emptyArray()
+            }
+            movedDirs.forEach { movedDir ->
                 val originalDir = originalDirs[movedDir.name] ?: return@forEach
-                val movedNames = movedDir.list().orEmpty().toSet()
-                movedDir.listFiles().orEmpty().forEach { aside ->
+                val movedFiles = movedDir.listFiles() ?: run {
+                    allBack = false
+                    return@forEach
+                }
+                val movedNames = movedFiles.map { it.name }.toSet()
+                movedFiles.forEach { aside ->
                     val target = File(originalDir, aside.name)
                     val sidecarsRemoved = if (isRetry) {
                         // Drop SQLite side files created while rollback waited.
@@ -527,12 +541,12 @@ class LawnchairBackup(
                 // Remove partial copies so the launcher doesn't start on a mix of files.
                 placed.forEach { it.deleteRecursively() }
                 runCatching { retry.createNewFile() }
-                Log.e(TAG, "Couldn't move every file back; trying again on the next start")
+                Log.e(TAG, "Couldn't move every file back, trying again on the next start")
                 return SwapState.PENDING
             }
             // Clear empty-DB flags written while rollback waited so the original layout isn't reset.
             if (isRetry && !clearEmptyDatabaseFlags(context)) {
-                Log.e(TAG, "Couldn't clear empty database flags; trying again on the next start")
+                Log.e(TAG, "Couldn't clear empty database flags, trying again on the next start")
                 return SwapState.PENDING
             }
             val returned = File(swapDir, SWAP_RETURNED_FILE_NAME)
@@ -570,18 +584,6 @@ class LawnchairBackup(
             if (!retireInstalledStaging(context, swapDir)) return false
             if (!retireStartedMarker(started)) return false
             return deleteWithMarkerLast(swapDir, SWAP_VERIFIED_FILE_NAME)
-        }
-
-        private fun rollbackCommittedSwap(context: Context, swapDir: File): SwapState {
-            if (!retireInstalledStaging(context, swapDir)) return SwapState.PENDING
-            // Remove any launcher DB files created or renamed by the failed verification before
-            // restoring the saved originals.
-            if (!discardRestoredLayout(context)) return SwapState.PENDING
-            val committed = File(swapDir, SWAP_COMMITTED_FILE_NAME)
-            if (committed.exists() && !committed.delete()) return SwapState.PENDING
-            return runCatching { rollBackSwap(context) }
-                .onFailure { Log.e(TAG, "Couldn't roll back the failed restore", it) }
-                .getOrDefault(SwapState.PENDING)
         }
 
         // Copies source over target through a temporary file next to it, so target is either the old
@@ -625,8 +627,8 @@ class LawnchairBackup(
 
         /**
          * Records the backup's grid and runs [RestoreDbTask.performRestore] after app setup.
-         * Rolls back to the retained original files if finishing fails, or drops the restored
-         * layout if no swap originals remain.
+         * Defers rollback of retained original files to a fresh process if finishing fails, or
+         * drops the restored layout if no swap originals remain.
          */
         fun finishPendingRestore(context: Context) {
             val pending = pendingFinishFile(context)
@@ -651,11 +653,10 @@ class LawnchairBackup(
                     Log.e(TAG, "The last attempt to finish the restore didn't complete; recovering previous layout")
                     showRestoreFailed(context)
                 }
-                val recovered = if (File(swapDir, SWAP_COMMITTED_FILE_NAME).exists()) {
-                    rollbackCommittedSwap(context, swapDir) != SwapState.PENDING
-                } else {
-                    discardRestoredLayout(context)
-                }
+                // applyPendingRestore already attempted this rollback before settings were loaded.
+                // If it could not complete, leave the records intact for the next process.
+                if (File(swapDir, SWAP_COMMITTED_FILE_NAME).exists()) return
+                val recovered = discardRestoredLayout(context)
                 if (recovered) {
                     pending.delete()
                     if (started.exists() && !started.delete()) runCatching { started.writeText(FINISH_DONE) }
@@ -666,6 +667,7 @@ class LawnchairBackup(
             }
             if (!pending.exists() || !pending.renameTo(started)) return
             var discardPending = false
+            var restartForRollback = false
             try {
                 val restoredDb = context.getDatabasePath(RESTORED_DB_FILE_NAME)
                 if (!restoredDb.isFile) {
@@ -691,7 +693,8 @@ class LawnchairBackup(
             } catch (t: Throwable) {
                 Log.e(TAG, "Failed to finish restoring the backup; rolling back to previous layout", t)
                 discardPending = if (File(swapDir, SWAP_COMMITTED_FILE_NAME).exists()) {
-                    rollbackCommittedSwap(context, swapDir) == SwapState.PENDING
+                    restartForRollback = true
+                    true
                 } else {
                     !discardRestoredLayout(context)
                 }
@@ -703,6 +706,8 @@ class LawnchairBackup(
                     runCatching { started.writeText(FINISH_DONE) }
                 }
             }
+            // Don't replace settings files while this process holds their cached values.
+            if (restartForRollback) restartLauncher(context)
         }
 
         internal fun hasUnresolvedRollback(context: Context): Boolean {
