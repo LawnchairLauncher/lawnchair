@@ -68,6 +68,7 @@ import com.google.android.msdl.data.model.MSDLToken;
 
 import app.lawnchair.preferences2.PreferenceManager2;
 import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
+import app.lawnchair.qsb.SharedQsbTransitionHelper;
 
 /**
  * Handles AllApps view transition.
@@ -192,6 +193,7 @@ public class AllAppsTransitionController
     private final MSDLPlayerWrapper mMSDLPlayerWrapper;
     // Indicates whether this transition should scale the allapps header in addition to its content.
     private boolean mShouldScaleHeader;
+    @Nullable private SharedQsbTransitionHelper mSharedQsbHelper;
 
     public AllAppsTransitionController(Launcher l) {
         mLauncher = l;
@@ -223,6 +225,9 @@ public class AllAppsTransitionController
         }
 
         mShouldShowAllAppsOnSheet = dp.shouldShowAllAppsOnSheet();
+        if (mSharedQsbHelper != null && !mLauncher.getStateManager().isInTransition()) {
+            mSharedQsbHelper.applyStableState(mLauncher.getStateManager().getState());
+        }
     }
 
     /**
@@ -239,7 +244,12 @@ public class AllAppsTransitionController
                 mLauncher.getStateManager().getCurrentStableState() == BACKGROUND_APP;
         // Allow apps panel to shift the full screen if coming from another app.
         float shiftRange = fromBackground ? mLauncher.getDeviceProfile().getDeviceProperties().getHeightPx() : mShiftRange;
-        getAppsViewProgressTranslationY().setValue(mProgress * shiftRange);
+        float appsProgressTranslationY = mProgress * shiftRange;
+        getAppsViewProgressTranslationY().setValue(appsProgressTranslationY);
+        if (mSharedQsbHelper != null) {
+            mSharedQsbHelper.updateProgress(
+                    mProgress, appsProgressTranslationY, shiftRange, mShouldShowAllAppsOnSheet);
+        }
         mLauncher.onAllAppsTransition(1 - progress);
 
         boolean hasScrim = progress < NAV_BAR_COLOR_FORCE_UPDATE_THRESHOLD
@@ -276,6 +286,9 @@ public class AllAppsTransitionController
     public void setState(LauncherState state) {
         setProgress(state.getVerticalProgress(mLauncher));
         setAlphas(state, new StateAnimationConfig(), NO_ANIM_PROPERTY_SETTER);
+        if (mSharedQsbHelper != null) {
+            mSharedQsbHelper.applyStableState(state);
+        }
     }
 
     @Override
@@ -371,6 +384,11 @@ public class AllAppsTransitionController
     @Override
     public void setStateWithAnimation(LauncherState toState,
             StateAnimationConfig config, PendingAnimation builder) {
+        LauncherState fromState = mLauncher.getStateManager().getState();
+        if (mSharedQsbHelper != null) {
+            mSharedQsbHelper.onStateTransitionStart(fromState, toState);
+        }
+
         if (mLauncher.isInState(ALL_APPS) && !ALL_APPS.equals(toState)) {
             builder.addEndListener(success -> {
                 // Reset pull back progress and alpha after switching states.
@@ -384,8 +402,19 @@ public class AllAppsTransitionController
         float targetProgress = toState.getVerticalProgress(mLauncher);
         if (Float.compare(mProgress, targetProgress) == 0) {
             setAlphas(toState, config, builder);
+            if (mSharedQsbHelper != null) {
+                mSharedQsbHelper.applyStableState(toState);
+            }
             // Fail fast
             return;
+        }
+
+        if (mSharedQsbHelper != null) {
+            builder.addEndListener(success -> {
+                if (success) {
+                    mSharedQsbHelper.applyStableState(toState);
+                }
+            });
         }
 
         // need to decide depending on the release velocity
@@ -458,6 +487,7 @@ public class AllAppsTransitionController
         mAppsViewAlpha.setUpdateVisibility(true);
         mAppsViewTranslationY = new MultiPropertyFactory<>(
                 mAppsView, VIEW_TRANSLATE_Y, APPS_VIEW_INDEX_COUNT, Float::sum);
+        mSharedQsbHelper = new SharedQsbTransitionHelper(mLauncher, mAppsView);
     }
 
     /**

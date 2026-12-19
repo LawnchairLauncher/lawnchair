@@ -28,6 +28,7 @@ import app.lawnchair.hotseat.LawnchairHotseat
 import app.lawnchair.preferences.PreferenceAdapter
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
+import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.qsb.LawnQsbLayout
 import app.lawnchair.qsb.LawnQsbUi
@@ -107,38 +108,13 @@ fun DockSearchPreference(
                                 ),
                             )
                         }
-                        PreferenceGroup(
-                            heading = stringResource(R.string.style),
-                        ) {
-                            SwitchPreference(
-                                adapter = themeQsbAdapter,
-                                label = stringResource(id = R.string.apply_accent_color_label),
-                            )
-                            SliderPreference(
-                                label = stringResource(id = R.string.corner_radius_label),
-                                adapter = qsbCornerAdapter,
-                                step = 0.05F,
-                                valueRange = 0F..1F,
-                                showAsPercentage = true,
-                            )
-                            SliderPreference(
-                                label = stringResource(id = R.string.qsb_hotseat_background_transparency),
-                                adapter = qsbAlphaAdapter,
-                                step = 5,
-                                valueRange = 0..100,
-                                showUnit = "%",
-                            )
-                            SliderPreference(
-                                label = stringResource(id = R.string.qsb_hotseat_stroke_width),
-                                adapter = qsbHotseatStrokeWidth,
-                                step = 1f,
-                                valueRange = 0f..10f,
-                                showUnit = "vw",
-                            )
-                            if (qsbHotseatStrokeWidth.state.value > 0f) {
-                                ColorPreference(preference = prefs2.strokeColorStyle)
-                            }
-                        }
+                        DockQsbStylePreferences(
+                            prefs2 = prefs2,
+                            themeQsbAdapter = themeQsbAdapter,
+                            qsbCornerAdapter = qsbCornerAdapter,
+                            qsbAlphaAdapter = qsbAlphaAdapter,
+                            qsbHotseatStrokeWidth = qsbHotseatStrokeWidth,
+                        )
                     }
                 }
             }
@@ -168,7 +144,51 @@ fun DockSearchPreference(
 }
 
 @Composable
-private fun DockSearchBarPreview(
+internal fun DockQsbStylePreferences(
+    prefs2: PreferenceManager2,
+    themeQsbAdapter: PreferenceAdapter<Boolean>,
+    qsbCornerAdapter: PreferenceAdapter<Float>,
+    qsbAlphaAdapter: PreferenceAdapter<Int>,
+    qsbHotseatStrokeWidth: PreferenceAdapter<Float>,
+    modifier: Modifier = Modifier,
+) {
+    PreferenceGroup(
+        heading = stringResource(R.string.style),
+        modifier = modifier,
+    ) {
+        SwitchPreference(
+            adapter = themeQsbAdapter,
+            label = stringResource(id = R.string.apply_accent_color_label),
+        )
+        SliderPreference(
+            label = stringResource(id = R.string.corner_radius_label),
+            adapter = qsbCornerAdapter,
+            step = 0.05F,
+            valueRange = 0F..1F,
+            showAsPercentage = true,
+        )
+        SliderPreference(
+            label = stringResource(id = R.string.qsb_hotseat_background_transparency),
+            adapter = qsbAlphaAdapter,
+            step = 5,
+            valueRange = 0..100,
+            showUnit = "%",
+        )
+        SliderPreference(
+            label = stringResource(id = R.string.qsb_hotseat_stroke_width),
+            adapter = qsbHotseatStrokeWidth,
+            step = 1f,
+            valueRange = 0f..10f,
+            showUnit = "vw",
+        )
+        if (qsbHotseatStrokeWidth.state.value > 0f) {
+            ColorPreference(preference = prefs2.strokeColorStyle)
+        }
+    }
+}
+
+@Composable
+internal fun DockSearchBarPreview(
     provider: QsbSearchProvider,
     themed: Boolean,
     cornerRadiusFactor: Float,
@@ -231,7 +251,7 @@ private fun DockSearchBarPreview(
 }
 
 @Composable
-private fun HotseatModePreference(
+internal fun HotseatModePreference(
     adapter: PreferenceAdapter<HotseatMode>,
     modifier: Modifier = Modifier,
 ) {

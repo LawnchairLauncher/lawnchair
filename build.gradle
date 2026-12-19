@@ -342,6 +342,11 @@ android {
             kotlin.directories.addAll('quickstep/src', 'quickstep/dagger', 'quickstep/recents_ui_overrides/src', 'quickstep/src_protolog')
             manifest.srcFile "quickstep/AndroidManifest.xml"
         }
+
+        test {
+            java.srcDirs = ['lawnchair/test/src']
+            kotlin.directories.addAll('lawnchair/test/src')
+        }
     }
 }
 
@@ -498,6 +503,8 @@ dependencies {
 
     debugImplementation libs.leakcanary.android
     debugImplementation libs.leakcanary.androidstudio
+
+    testImplementation libs.junit
 }
 
 ksp {
