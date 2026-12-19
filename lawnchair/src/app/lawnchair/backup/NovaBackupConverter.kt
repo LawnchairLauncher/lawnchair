@@ -153,9 +153,6 @@ class NovaBackupConverter(
             check(!LawnchairBackup.hasUnresolvedRollback(context)) {
                 "Cannot import Nova backup while a previous Lawnchair restore rollback is pending!!"
             }
-            check(LawnchairBackup.clearPendingRestore(context)) {
-                "Cannot clear pending Lawnchair restore state before importing Nova backup!!"
-            }
 
             val columns = info.columns
             val rows = info.rows
@@ -185,7 +182,11 @@ class NovaBackupConverter(
             stagedDbFile.copyTo(restoredDbFile, overwrite = true)
 
             val dbController = ModelDbController(context)
-            RestoreDbTask.performRestore(context, dbController)
+            if (RestoreDbTask.performRestore(context, dbController)) {
+                check(LawnchairBackup.clearPendingRestore(context)) {
+                    "Cannot clear pending Lawnchair restore state after importing Nova backup!!"
+                }
+            }
 
             pinImportedDeepShortcuts(importedDeepShortcuts)
         } finally {

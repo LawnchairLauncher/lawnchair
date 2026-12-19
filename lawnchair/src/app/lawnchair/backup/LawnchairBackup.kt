@@ -75,8 +75,12 @@ class LawnchairBackup(
         val stagingDir = pendingRestoreDir(context)
         if (stageLayout) {
             withContext(Dispatchers.IO) {
-                stagingDir.deleteRecursively()
-                stagingDir.mkdirs()
+                check(retireStaging(stagingDir) && !stagingDir.exists()) {
+                    "Couldn't clear previous staged restore"
+                }
+                check(stagingDir.mkdirs()) {
+                    "Couldn't create restore staging directory"
+                }
             }
             getFiles(context, forRestore = true).keys.forEach { name ->
                 handlers[name] = { input ->
@@ -138,6 +142,7 @@ class LawnchairBackup(
         private const val RESTORING_SUFFIX = ".restoring"
         private const val STARTED_SUFFIX = ".started"
         private const val FINISH_DONE = "done"
+        private const val FINISH_DISCARD_PENDING = "discard"
         private const val SWAP_DIR_NAME = "restore_swap"
         private const val SWAP_MOVED_FILE_NAME = "moved"
         private const val SWAP_COMMITTED_FILE_NAME = "committed"
@@ -219,6 +224,7 @@ class LawnchairBackup(
                 return
             }
             val replacements = mutableListOf<Pair<File, File>>()
+            var keepStaging = false
             try {
                 val stagedLauncherDb = File(stagingDir, LAUNCHER_DB_FILE_NAME)
                 if (stagedLauncherDb.exists() && !opensAsLauncherDb(stagedLauncherDb)) {
@@ -234,10 +240,29 @@ class LawnchairBackup(
                     replacements += copy to destination
                     staged.copyTo(copy, overwrite = true)
                 }
-                // Move all databases and replaced `.bak` files aside so stale SQLite side files or
-                // SharedPreferences backups aren't applied to the restored files.
+                // Move aside only databases being replaced (and their side files) plus replaced `.bak`
+                // files, leaving omitted databases untouched.
                 val databasesDir = databasesDir(context)
-                val current = databasesDir.listFiles { file -> !file.name.endsWith(RESTORING_SUFFIX) }.orEmpty().toList() +
+                val replacedPaths = replacements.map { it.second }.toSet()
+                val replacingLauncherDb = File(databasesDir, RESTORED_DB_FILE_NAME) in replacedPaths
+                val replacingPrefsDb = File(databasesDir, PREFS_DB_FILE_NAME) in replacedPaths
+                val currentDbs = databasesDir.listFiles { file ->
+                    if (file.name.endsWith(RESTORING_SUFFIX)) return@listFiles false
+                    when {
+                        file.name.startsWith("launcher") || file.name.startsWith(RESTORED_DB_FILE_NAME) -> replacingLauncherDb
+
+                        file.name == PREFS_DB_FILE_NAME ||
+                            SQLITE_SIDE_FILE_SUFFIXES.any { file.name == "$PREFS_DB_FILE_NAME$it" } -> replacingPrefsDb
+
+                        else ->
+                            file in replacedPaths ||
+                                SQLITE_SIDE_FILE_SUFFIXES.any {
+                                    file.name.endsWith(it) &&
+                                        File(databasesDir, file.name.removeSuffix(it)) in replacedPaths
+                                }
+                    }
+                }.orEmpty().toList()
+                val current = currentDbs +
                     replacements.map { it.second }
                         .filter { it.parentFile != databasesDir }
                         .flatMap { listOf(it, File(it.path + ".bak")) }
@@ -261,12 +286,14 @@ class LawnchairBackup(
                 if (retireStaging(stagingDir)) deleteWithMarkerLast(swapDir, SWAP_COMMITTED_FILE_NAME)
             } catch (t: Throwable) {
                 Log.e(TAG, "Failed to apply the restored backup", t)
-                runCatching { rollBackSwap(context) }.onFailure { Log.e(TAG, "Couldn't roll back the restore", it) }
+                val rollbackState = runCatching { rollBackSwap(context) }
+                    .onFailure { Log.e(TAG, "Couldn't roll back the restore", it) }
+                    .getOrDefault(SwapState.PENDING)
+                keepStaging = rollbackState == SwapState.PENDING
                 showRestoreFailed(context)
             } finally {
                 replacements.forEach { (copy, _) -> copy.delete() }
-                File(stagingDir, PENDING_RESTORE_READY_FILE_NAME).delete()
-                stagingDir.deleteRecursively()
+                if (!keepStaging) retireStaging(stagingDir)
             }
         }
 
@@ -311,9 +338,11 @@ class LawnchairBackup(
             Log.w(TAG, "Rolling back a restore that didn't complete")
             val destinations = getFiles(context, forRestore = true).values
             destinations.forEach { File(it.path + RESTORING_SUFFIX).delete() }
+            val retry = File(swapDir, SWAP_RETRY_FILE_NAME)
             // The finish record of the restore being rolled back must go with it, or the next
             // start would "finish" that restore on the original files.
             if (!clearFinishRecords(context)) {
+                runCatching { retry.createNewFile() }
                 Log.e(TAG, "Couldn't clear the rolled-back restore's records; trying again on the next start")
                 return SwapState.PENDING
             }
@@ -324,11 +353,11 @@ class LawnchairBackup(
                     .forEach { File(it).delete() }
                 // Must be removed before restoring originals so a retry won't delete them again.
                 if (!moved.delete()) {
+                    runCatching { retry.createNewFile() }
                     Log.e(TAG, "Couldn't continue the rollback; trying again on the next start")
                     return SwapState.PENDING
                 }
             }
-            val retry = File(swapDir, SWAP_RETRY_FILE_NAME)
             val isRetry = retry.exists()
             val swapStarted = File(swapDir, SWAP_REPLACED_FILE_NAME).takeIf { it.exists() }?.lastModified() ?: swapDir.lastModified()
             val originalDirs = (destinations.mapNotNull { it.parentFile } + databasesDir(context)).associateBy { it.name }
@@ -351,7 +380,7 @@ class LawnchairBackup(
             if (!allBack) {
                 // Remove partial copies so the launcher doesn't start on a mix of files.
                 placed.forEach { it.deleteRecursively() }
-                retry.createNewFile()
+                runCatching { retry.createNewFile() }
                 Log.e(TAG, "Couldn't move every file back; trying again on the next start")
                 return SwapState.PENDING
             }
@@ -420,18 +449,27 @@ class LawnchairBackup(
             val swapDir = swapDir(context)
             if (!swapDir.list().isNullOrEmpty() && !File(swapDir, SWAP_COMMITTED_FILE_NAME).exists()) return
             if (started.exists()) {
-                if (runCatching { started.readText().trim() }.getOrNull() == FINISH_DONE) {
+                val marker = runCatching { started.readText().trim() }.getOrNull()
+                if (marker == FINISH_DONE) {
                     started.delete()
                     return
                 }
-                Log.e(TAG, "The last attempt to finish the restore didn't complete; dropping the restored layout")
-                discardRestoredLayout(context)
-                showRestoreFailed(context)
-                started.delete()
-                pending.delete()
+                if (marker == FINISH_DISCARD_PENDING) {
+                    Log.w(TAG, "Retrying removal of a failed restored layout")
+                } else {
+                    Log.e(TAG, "The last attempt to finish the restore didn't complete; dropping the restored layout")
+                    showRestoreFailed(context)
+                }
+                if (discardRestoredLayout(context)) {
+                    pending.delete()
+                    if (!started.delete()) runCatching { started.writeText(FINISH_DONE) }
+                } else {
+                    runCatching { started.writeText(FINISH_DISCARD_PENDING) }
+                }
                 return
             }
             if (!pending.exists() || !pending.renameTo(started)) return
+            var discardPending = false
             try {
                 val info = started.inputStream().use { BackupInfo.parseFrom(it) }
                 DeviceGridState(info.gridState).writeToPrefs(context, true)
@@ -441,10 +479,14 @@ class LawnchairBackup(
                 }
             } catch (t: Throwable) {
                 Log.e(TAG, "Failed to finish restoring the backup; dropping the restored layout", t)
-                discardRestoredLayout(context)
+                discardPending = !discardRestoredLayout(context)
                 showRestoreFailed(context)
             } finally {
-                if (!started.delete()) runCatching { started.writeText(FINISH_DONE) }
+                if (discardPending) {
+                    runCatching { started.writeText(FINISH_DISCARD_PENDING) }
+                } else if (!started.delete()) {
+                    runCatching { started.writeText(FINISH_DONE) }
+                }
             }
         }
 
@@ -475,10 +517,13 @@ class LawnchairBackup(
             false
         }
 
-        private fun discardRestoredLayout(context: Context) {
-            context.getDatabasePath(LAUNCHER_DB_FILE_NAME).parentFile
-                ?.listFiles { file -> file.name.startsWith("launcher") || file.name.startsWith(RESTORED_DB_FILE_NAME) }
-                ?.forEach { it.delete() }
+        private fun discardRestoredLayout(context: Context): Boolean {
+            val dbDir = databasesDir(context)
+            if (!dbDir.exists()) return true
+            val layoutFiles = dbDir.listFiles { file ->
+                file.name.startsWith("launcher") || file.name.startsWith(RESTORED_DB_FILE_NAME)
+            } ?: return false
+            return layoutFiles.map { it.deleteRecursively() || !it.exists() }.all { it }
         }
 
         private fun pendingFinishFile(context: Context) = File(context.filesDir, PENDING_RESTORE_FINISH_FILE_NAME)
@@ -491,12 +536,17 @@ class LawnchairBackup(
 
         @SuppressLint("MissingPermission")
         suspend fun create(context: Context, contents: Int, screenshotBitmap: Bitmap, fileUri: Uri) {
-            check(!hasUnresolvedRollback(context)) {
-                "Cannot create backup while a previous restore rollback is pending"
+            val includeLayoutAndSettings = contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)
+            if (includeLayoutAndSettings) {
+                check(!hasUnresolvedRollback(context)) {
+                    "Cannot create backup while a previous restore rollback is pending"
+                }
+                // Room keeps recent changes (e.g. app drawer folders, icon overrides) in its
+                // write-ahead log until a checkpoint; write them into the database file it backs up.
+                check(AppDatabase.INSTANCE.get(context).checkpointWithRetry()) {
+                    "Couldn't checkpoint preferences database"
+                }
             }
-            // Room keeps recent changes (e.g. app drawer folders, icon overrides) in its
-            // write-ahead log until a checkpoint; write them into the database file it backs up.
-            AppDatabase.INSTANCE.get(context).checkpoint()
             val idp = LauncherAppState.getIDP(context)
             val createdAt = Timestamp.newBuilder()
                 .setSeconds(System.currentTimeMillis() / 1000)
@@ -528,15 +578,15 @@ class LawnchairBackup(
                                 wallpaperBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
                             }
                         }
-                        if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
+                        if (includeLayoutAndSettings) {
                             out.putNextEntry(ZipEntry(SCREENSHOT_FILE_NAME))
                             screenshotBitmap.compress(Bitmap.CompressFormat.PNG, 85, out)
-                        }
 
-                        getFiles(context, forRestore = false).entries.forEach {
-                            if (!it.value.exists()) return@forEach
-                            out.putNextEntry(ZipEntry(it.key))
-                            it.value.inputStream().use { input -> input.copyTo(out) }
+                            getFiles(context, forRestore = false).entries.forEach {
+                                if (!it.value.exists()) return@forEach
+                                out.putNextEntry(ZipEntry(it.key))
+                                it.value.inputStream().use { input -> input.copyTo(out) }
+                            }
                         }
                     }
                 }
