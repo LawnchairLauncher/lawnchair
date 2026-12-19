@@ -228,6 +228,30 @@ class LawnchairBackup(
             PENDING,
         }
 
+        private sealed class ReadyMarkerState {
+            data object Absent : ReadyMarkerState()
+            data class Present(val id: String) : ReadyMarkerState()
+            data class Unreadable(val cause: Throwable?) : ReadyMarkerState()
+        }
+
+        private fun readReadyMarker(stagingDir: File): ReadyMarkerState {
+            if (!stagingDir.exists()) return ReadyMarkerState.Absent
+            val entries = stagingDir.list()
+                ?: return ReadyMarkerState.Unreadable(IOException("Cannot list pending restore staging directory"))
+            if (PENDING_RESTORE_READY_FILE_NAME !in entries) return ReadyMarkerState.Absent
+            val ready = File(stagingDir, PENDING_RESTORE_READY_FILE_NAME)
+            return try {
+                val id = ready.readText().trim()
+                if (id.isEmpty()) {
+                    ReadyMarkerState.Unreadable(IOException("Pending restore ready marker is empty"))
+                } else {
+                    ReadyMarkerState.Present(id)
+                }
+            } catch (t: Throwable) {
+                ReadyMarkerState.Unreadable(t)
+            }
+        }
+
         /**
          * Moves a restore staged by [restore] into place before anything reads settings or
          * databases, then [finishPendingRestore] completes and verifies it after app setup.
@@ -261,24 +285,36 @@ class LawnchairBackup(
                     Log.e(TAG, "Couldn't read superseded restore marker; trying again on the next start")
                     return
                 }
-                val stagedReady = File(stagingDir, PENDING_RESTORE_READY_FILE_NAME)
-                if (stagedReady.isFile) {
-                    val stagedId = runCatching { stagedReady.readText().trim() }.getOrNull()
-                    if (stagedId == null) {
-                        Log.e(TAG, "Couldn't read staged restore marker; trying again on the next start")
+                when (val marker = readReadyMarker(stagingDir)) {
+                    ReadyMarkerState.Absent -> Unit
+
+                    is ReadyMarkerState.Unreadable -> {
+                        Log.e(TAG, "Couldn't read staged restore marker; trying again on the next start", marker.cause)
                         return
                     }
-                    if (stagedId == supersededId && !retireStaging(stagingDir)) {
-                        Log.e(TAG, "Couldn't retire superseded staged restore; trying again on the next start")
-                        return
+
+                    is ReadyMarkerState.Present -> {
+                        if (marker.id == supersededId && !retireStaging(stagingDir)) {
+                            Log.e(TAG, "Couldn't retire superseded staged restore; trying again on the next start")
+                            return
+                        }
                     }
                 }
                 supersededFile.delete()
             }
             if (!stagingDir.exists()) return
-            if (!File(stagingDir, PENDING_RESTORE_READY_FILE_NAME).exists()) {
-                stagingDir.deleteRecursively()
-                return
+            when (val marker = readReadyMarker(stagingDir)) {
+                ReadyMarkerState.Absent -> {
+                    stagingDir.deleteRecursively()
+                    return
+                }
+
+                is ReadyMarkerState.Unreadable -> {
+                    Log.e(TAG, "Couldn't read staged restore marker; trying again on the next start", marker.cause)
+                    return
+                }
+
+                is ReadyMarkerState.Present -> Unit
             }
             // This restore replaces whatever an earlier one installed, so that one's finishing
             // records must go first; otherwise they'd act on this one. Wait if they can't — keep
@@ -377,9 +413,10 @@ class LawnchairBackup(
             if (swapDir.list().isNullOrEmpty()) {
                 return if (swapDir.delete()) SwapState.SETTLED else SwapState.PENDING
             }
+            val pending = pendingFinishFile(context)
+            val started = File(pending.path + STARTED_SUFFIX)
             if (File(swapDir, SWAP_VERIFIED_FILE_NAME).exists()) {
-                if (!retireInstalledStaging(context, swapDir)) return SwapState.PENDING
-                return if (deleteWithMarkerLast(swapDir, SWAP_VERIFIED_FILE_NAME)) {
+                return if (finishVerifiedSwapCleanup(context, swapDir, started)) {
                     SwapState.SETTLED
                 } else {
                     SwapState.PENDING
@@ -388,8 +425,6 @@ class LawnchairBackup(
             val committed = File(swapDir, SWAP_COMMITTED_FILE_NAME)
             if (committed.exists()) {
                 if (!retireInstalledStaging(context, swapDir)) return SwapState.PENDING
-                val pending = pendingFinishFile(context)
-                val started = File(pending.path + STARTED_SUFFIX)
                 if (started.exists()) {
                     val marker = runCatching { started.readText().trim() }.getOrNull()
                     if (marker == FINISH_DONE) {
@@ -397,8 +432,7 @@ class LawnchairBackup(
                         val verified = File(swapDir, SWAP_VERIFIED_FILE_NAME)
                         verified.createNewFile()
                         if (!verified.exists()) return SwapState.PENDING
-                        started.delete()
-                        return if (deleteWithMarkerLast(swapDir, SWAP_VERIFIED_FILE_NAME)) {
+                        return if (finishVerifiedSwapCleanup(context, swapDir, started)) {
                             SwapState.SETTLED
                         } else {
                             SwapState.PENDING
@@ -511,14 +545,31 @@ class LawnchairBackup(
         }
 
         private fun retireInstalledStaging(context: Context, swapDir: File): Boolean {
-            val installedId = File(swapDir, SWAP_STAGING_ID_FILE_NAME).takeIf { it.exists() }?.readText()?.trim()
+            val stagingIdFile = File(swapDir, SWAP_STAGING_ID_FILE_NAME)
+            if (!stagingIdFile.exists()) return true
+            val installedId = runCatching { stagingIdFile.readText().trim() }.getOrNull() ?: return false
             val stagingDir = pendingRestoreDir(context)
-            val stagedReady = File(stagingDir, PENDING_RESTORE_READY_FILE_NAME)
-            if (installedId != null && stagedReady.isFile) {
-                val stagedId = runCatching { stagedReady.readText().trim() }.getOrNull() ?: return false
-                if (stagedId == installedId) return retireStaging(stagingDir)
+            return when (val marker = readReadyMarker(stagingDir)) {
+                ReadyMarkerState.Absent -> true
+                is ReadyMarkerState.Unreadable -> false
+                is ReadyMarkerState.Present -> if (marker.id == installedId) retireStaging(stagingDir) else true
             }
-            return true
+        }
+
+        private fun retireStartedMarker(started: File): Boolean {
+            if (!started.exists()) return true
+            if (started.delete() || !started.exists()) return true
+            if (runCatching { started.readText().trim() }.getOrNull() == FINISH_DONE) return true
+            return runCatching {
+                started.writeText(FINISH_DONE)
+                started.readText().trim() == FINISH_DONE
+            }.getOrDefault(false)
+        }
+
+        private fun finishVerifiedSwapCleanup(context: Context, swapDir: File, started: File): Boolean {
+            if (!retireInstalledStaging(context, swapDir)) return false
+            if (!retireStartedMarker(started)) return false
+            return deleteWithMarkerLast(swapDir, SWAP_VERIFIED_FILE_NAME)
         }
 
         private fun rollbackCommittedSwap(context: Context, swapDir: File): SwapState {
@@ -582,8 +633,7 @@ class LawnchairBackup(
             val started = File(pending.path + STARTED_SUFFIX)
             val swapDir = swapDir(context)
             if (File(swapDir, SWAP_VERIFIED_FILE_NAME).exists()) {
-                deleteWithMarkerLast(swapDir, SWAP_VERIFIED_FILE_NAME)
-                started.delete()
+                finishVerifiedSwapCleanup(context, swapDir, started)
                 return
             }
             // Only a committed swap leaves something to finish; while one is still being rolled
@@ -635,7 +685,7 @@ class LawnchairBackup(
                     val verified = File(swapDir, SWAP_VERIFIED_FILE_NAME)
                     verified.createNewFile()
                     if (verified.exists()) {
-                        deleteWithMarkerLast(swapDir, SWAP_VERIFIED_FILE_NAME)
+                        finishVerifiedSwapCleanup(context, swapDir, started)
                     }
                 }
             } catch (t: Throwable) {
@@ -672,9 +722,15 @@ class LawnchairBackup(
             return marker != FINISH_DONE
         }
 
-        internal fun pendingStagingId(context: Context): String? {
-            val ready = File(pendingRestoreDir(context), PENDING_RESTORE_READY_FILE_NAME)
-            return if (ready.isFile) runCatching { ready.readText().trim() }.getOrNull() else null
+        internal fun pendingStagingId(context: Context): String? = when (val state = readReadyMarker(pendingRestoreDir(context))) {
+            ReadyMarkerState.Absent -> null
+
+            is ReadyMarkerState.Present -> state.id
+
+            is ReadyMarkerState.Unreadable -> throw IOException(
+                "Cannot read pending restore ready marker",
+                state.cause,
+            )
         }
 
         internal fun retirePendingRestore(context: Context, supersededStagingId: String?): Boolean {
@@ -685,15 +741,20 @@ class LawnchairBackup(
             }
             if (supersededStagingId == null) return true
             val stagingDir = pendingRestoreDir(context)
-            val stagedReady = File(stagingDir, PENDING_RESTORE_READY_FILE_NAME)
             // Only retire the exact staging instance that was queued before the superseding import.
             // If a newer Lawnchair restore has since been staged, leave it untouched.
-            if (!stagedReady.isFile) return true
-            val currentId = runCatching { stagedReady.readText().trim() }.getOrNull()
-            if (currentId != null && currentId != supersededStagingId) return true
-            if (currentId == supersededStagingId && retireStaging(stagingDir)) {
-                pendingSupersededFile(context).delete()
-                return true
+            when (val marker = readReadyMarker(stagingDir)) {
+                ReadyMarkerState.Absent -> return true
+
+                is ReadyMarkerState.Present -> {
+                    if (marker.id != supersededStagingId) return true
+                    if (retireStaging(stagingDir)) {
+                        pendingSupersededFile(context).delete()
+                        return true
+                    }
+                }
+
+                is ReadyMarkerState.Unreadable -> Unit
             }
             // If stagedReady couldn't be read or couldn't be retired immediately, record supersession
             // so applyPendingRestore resolves it safely on the next start.
@@ -755,6 +816,9 @@ class LawnchairBackup(
             } catch (e: SQLiteException) {
                 snapshotFile.delete()
                 Log.w(TAG, "VACUUM INTO unavailable; falling back to locked checkpoint copy", e)
+            } catch (t: Throwable) {
+                snapshotFile.delete()
+                throw t
             }
             check(appDb.checkpointWithRetry()) {
                 "Couldn't checkpoint preferences database"
@@ -763,6 +827,9 @@ class LawnchairBackup(
             db.beginTransaction()
             try {
                 prefsDbFile(context).copyTo(snapshotFile, overwrite = true)
+            } catch (t: Throwable) {
+                snapshotFile.delete()
+                throw t
             } finally {
                 db.endTransaction()
             }
