@@ -150,6 +150,9 @@ class NovaBackupConverter(
             val stagedDbFile = File(tempDir, NOVA_WORKSPACE_DB)
             val importedDeepShortcuts = createRestoredDb(novaDbFile, stagedDbFile)
 
+            // Retire any queued Lawnchair restore before mutating live prefs or databases.
+            LawnchairBackup.clearPendingRestore(context)
+
             val columns = info.columns
             val rows = info.rows
             val hotseatCount = info.hotseatCount
@@ -178,7 +181,9 @@ class NovaBackupConverter(
             stagedDbFile.copyTo(restoredDbFile, overwrite = true)
 
             val dbController = ModelDbController(context)
-            RestoreDbTask.performRestore(context, dbController)
+            check(RestoreDbTask.performRestore(context, dbController)) {
+                "Restored Nova launcher database failed verification"
+            }
 
             pinImportedDeepShortcuts(importedDeepShortcuts)
         } finally {
@@ -225,7 +230,9 @@ class NovaBackupConverter(
 
                 NOVA_XML_KEY_ICON_PACK -> {
                     val parts = text.split(":")
-                    if (parts.size >= NOVA_ICON_PACK_MIN_PARTS) iconPackPackage = parts[NOVA_ICON_PACK_PACKAGE_INDEX]
+                    if (parts.size >= NOVA_ICON_PACK_MIN_PARTS) {
+                        iconPackPackage = parts[NOVA_ICON_PACK_PACKAGE_INDEX]
+                    }
                 }
             }
         }
@@ -234,7 +241,8 @@ class NovaBackupConverter(
         for (i in 0 until intNodes.length) {
             val node = intNodes.item(i)
             val name = node.attributes.getNamedItem(NOVA_XML_ATTR_NAME)?.nodeValue ?: continue
-            val value = node.attributes.getNamedItem(NOVA_XML_ATTR_VALUE)?.nodeValue?.toIntOrNull() ?: continue
+            val value = node.attributes.getNamedItem(NOVA_XML_ATTR_VALUE)?.nodeValue?.toIntOrNull()
+                ?: continue
             if (name == NOVA_XML_KEY_DOCK_COLS) dockCols = value
         }
 
@@ -357,9 +365,15 @@ class NovaBackupConverter(
                 val intent = importedDeepShortcut?.toLauncherIntentUri() ?: rawIntent
                 val cellX = cursor.getDouble(cursor.getColumnIndexOrThrow(NOVA_COL_CELL_X)).toInt()
                 val cellY = cursor.getDouble(cursor.getColumnIndexOrThrow(NOVA_COL_CELL_Y)).toInt()
-                val screen = if (isHotseat) cellX else cursor.getInt(cursor.getColumnIndexOrThrow(NOVA_COL_SCREEN))
-                val spanX = cursor.getDouble(cursor.getColumnIndexOrThrow(NOVA_COL_SPAN_X)).toInt().coerceAtLeast(1)
-                val spanY = cursor.getDouble(cursor.getColumnIndexOrThrow(NOVA_COL_SPAN_Y)).toInt().coerceAtLeast(1)
+                val screen = if (isHotseat) {
+                    cellX
+                } else {
+                    cursor.getInt(cursor.getColumnIndexOrThrow(NOVA_COL_SCREEN))
+                }
+                val spanX = cursor.getDouble(cursor.getColumnIndexOrThrow(NOVA_COL_SPAN_X)).toInt()
+                    .coerceAtLeast(1)
+                val spanY = cursor.getDouble(cursor.getColumnIndexOrThrow(NOVA_COL_SPAN_Y)).toInt()
+                    .coerceAtLeast(1)
                 val icon = getBlobOrNull(cursor, NOVA_COL_ICON)
                 val appWidgetProvider = getStringOrNull(cursor, NOVA_COL_APP_WIDGET_PROVIDER)
                 val rank = when {

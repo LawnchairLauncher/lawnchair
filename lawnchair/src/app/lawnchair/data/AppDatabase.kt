@@ -5,7 +5,6 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
-import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteDatabase
 import app.lawnchair.data.folder.FolderInfoEntity
 import app.lawnchair.data.folder.FolderItemEntity
@@ -15,7 +14,10 @@ import app.lawnchair.data.iconoverride.IconOverrideDao
 import app.lawnchair.data.wallpaper.Wallpaper
 import app.lawnchair.data.wallpaper.service.WallpaperDao
 import app.lawnchair.util.MainThreadInitializedObject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 
 @Database(entities = [IconOverride::class, Wallpaper::class, FolderInfoEntity::class, FolderItemEntity::class], version = 3)
 @TypeConverters(Converters::class)
@@ -26,9 +28,23 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun folderDao(): FolderDao
 
     suspend fun checkpoint() {
-        iconOverrideDao().checkpoint(SimpleSQLiteQuery("pragma wal_checkpoint(full)"))
-        wallpaperDao().checkpoint(SimpleSQLiteQuery("pragma wal_checkpoint(full)"))
-        folderDao().checkpoint(SimpleSQLiteQuery("pragma wal_checkpoint(full)"))
+        checkpointWithRetry()
+    }
+
+    suspend fun checkpointWithRetry(maxAttempts: Int = 3): Boolean = withContext(Dispatchers.IO) {
+        val db = openHelper.writableDatabase
+        repeat(maxAttempts) { attempt ->
+            val complete = db.query("PRAGMA wal_checkpoint(FULL)").use { cursor ->
+                if (!cursor.moveToFirst() || cursor.columnCount < 3) return@use false
+                val busy = cursor.getInt(0)
+                val log = cursor.getInt(1)
+                val checkpointed = cursor.getInt(2)
+                busy == 0 && (log < 0 || checkpointed >= log)
+            }
+            if (complete) return@withContext true
+            if (attempt < maxAttempts - 1) delay(50L)
+        }
+        false
     }
 
     fun checkpointSync() {
