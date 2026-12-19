@@ -144,7 +144,9 @@ fun CustomizeAppDialog(
     val preferenceManager2 = preferenceManager2()
     val showComponentNames by preferenceManager2.showComponentNames.asState()
     val hiddenApps by preferenceManager2.hiddenApps.asState()
-    val adapter = preferenceManager2.hiddenApps.getAdapter()
+    val hiddenAppsAdapter = preferenceManager2.hiddenApps.getAdapter()
+    val appsWithoutBadges by preferenceManager2.appsWithoutBadges.asState()
+    val appsWithoutBadgesAdapter = preferenceManager2.appsWithoutBadges.getAdapter()
     val context = LocalContext.current
     var title by remember {
         mutableStateOf(prefs.customAppName[componentKey] ?: defaultTitle)
@@ -197,7 +199,16 @@ fun CustomizeAppDialog(
                 onCheckedChange = { newValue ->
                     val newSet = hiddenApps.toMutableSet()
                     if (newValue) newSet.add(stringKey) else newSet.remove(stringKey)
-                    adapter.onChange(newSet)
+                    hiddenAppsAdapter.onChange(newSet)
+                },
+            )
+            SwitchPreference(
+                checked = appsWithoutBadges.contains(stringKey),
+                label = stringResource(id = R.string.hide_badge),
+                onCheckedChange = { newValue ->
+                    val newSet = appsWithoutBadges.toMutableSet()
+                    if (newValue) newSet.add(stringKey) else newSet.remove(stringKey)
+                    appsWithoutBadgesAdapter.onChange(newSet)
                 },
             )
         }
