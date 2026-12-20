@@ -7,7 +7,7 @@ androidx-room = "2.8.5"
 androidx-lifecycle = "2.11.1"
 accompanist = "0.37.3"
 opto = "1.0.18"
-protobuf = "4.37.0"
+protobuf = "4.37.1"
 retrofit = "3.0.0"
 dagger = "2.61"
 libsu = "6.0.0"
@@ -39,12 +39,12 @@ diffplug-spotless = "com.diffplug.spotless:8.12.0"
 
 [libraries]
 # AndroidX
-androidx-activity-compose = "androidx.activity:activity-compose:1.13.0"
+androidx-activity-compose = "androidx.activity:activity-compose:1.13.1"
 androidx-benchmark-macro-junit4 = "androidx.benchmark:benchmark-macro-junit4:1.5.0"
 androidx-concurrent-futures = "androidx.concurrent:concurrent-futures:1.3.0"
 androidx-constraintlayout = "androidx.constraintlayout:constraintlayout:2.2.2"
 androidx-core-animation = "androidx.core:core-animation:1.0.0"
-androidx-core-ktx = "androidx.core:core-ktx:1.19.1"
+androidx-core-ktx = "androidx.core:core-ktx:1.20.0"
 androidx-datastore-preferences = "androidx.datastore:datastore-preferences:1.3.0"
 androidx-dynamicanimation = "androidx.dynamicanimation:dynamicanimation:1.1.0"
 androidx-espresso-core = "androidx.test.espresso:espresso-core:3.7.0"
@@ -140,7 +140,7 @@ rikka-annotation-processor = { module = "dev.rikka.tools.refine:annotation-proce
 rikka-refine-runtime = { group = "dev.rikka.tools.refine", name = "runtime", version.ref = "refine" }
 smartspacer-sdk = "com.kieronquinn.smartspacer:sdk-client:1.3"
 xdrop-fuzzywuzzy = "me.xdrop:fuzzywuzzy:1.4.0"
-errorprone-annotations = "com.google.errorprone:error_prone_annotations:2.53.0"
+errorprone-annotations = "com.google.errorprone:error_prone_annotations:2.54.0"
 # Dummy to get renovate updates, the version is used in rootProject build.gradle with spotless.
 ktlint = "com.pinterest.ktlint:ktlint-cli:1.8.0"
 composeRules = "io.nlopez.compose.rules:ktlint:0.6.10"
