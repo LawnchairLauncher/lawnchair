@@ -327,18 +327,19 @@
     <!-- Icon pack settings -->
     <string name="icon_pack">Gói biểu tượng</string>
     <string name="get_more_icon_packs">Get more icons</string>
-    <string name="fallback_icon_source_title">Fallback icon source</string>
+    <string name="themed_icons_system">Icons from supported apps</string>
+    <string name="themed_icons_source_title">Themed icon pack</string>
+    <string name="what_to_apply_first">What to apply first</string>
     <string name="system_icons">Biểu tượng từ hệ thống</string>
     <string name="force_monochrome_label">Buộc đơn sắc</string>
     <string name="force_monochrome_description">Tô màu lại các ứng dụng không được hỗ trợ bằng màu nhấn hiện tại.</string>
     <string name="enforce_themed_icons_title">Enforce themed icons</string>
-    <string name="enforce_themed_icons_description">Even to unsupported apps (not recommended)</string>
+    <string name="enforce_themed_icons_description">Restyle unsupported apps to match themed icons</string>
     <string name="themed_icon_title">Biểu tượng theo chủ đề</string>
-    <string name="themed_icons_description">Adapt supported app icons to match your device\'s theme and color scheme. These icons are applied on top of your existing icon packs.</string>
+    <string name="themed_icons_description">Themes supported app icons to match your color scheme</string>
     <string name="themed_icons_off_label">Tắt</string>
     <string name="themed_icons_home_label">Trang chủ</string>
     <string name="themed_icons_home_and_drawer_label">Màn hình chính và ngăn chứa ứng dụng</string>
-    <string name="themed_icons_no_fallback">No fallback</string>
     <string name="lawnicons_not_installed_description">Gói biểu tượng không tương thích hoặc không được hỗ trợ</string>
     <string name="advanced_icon_settings_title">Advanced icon settings</string>
     <string name="reshape_unthemed_icons_title">Reshape unthemed icons</string>
@@ -580,10 +581,9 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">Xoay màn hình chính</string>
     <string name="home_screen_rotation_description">Cho phép xoay màn hình chính khi thiết bị được xoay</string>
-    <string name="pan_to_move_icon_label">Tilt to swipe pages</string>
-    <string name="pan_to_move_icon_description">Tilt your phone left or right to move between pages during rearrangement of apps/widgets</string>
+    <string name="pan_to_move_icon_label">Tilt to switch pages</string>
+    <string name="pan_to_move_icon_description">When moving items, tilt left for the previous page or right for the next page</string>
     <string name="pan_to_move_sensitivity_label">Tilt sensitivity</string>
-    <string name="pan_to_move_sensor_unavailable">Pan to move is unavailable because no motion sensor could be registered.</string>
     <string name="auto_updater_label">Tự động kiểm tra cập nhật</string>
     <string name="auto_updater_description">Kiểm tra các bản cập nhật hàng đêm khi mở màn hình Giới thiệu</string>
     <string name="live_information_label">Thông tin trực tiếp</string>
