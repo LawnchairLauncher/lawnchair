@@ -522,6 +522,8 @@ class WorkspaceItemProcessor(
         collection.spanY = 1
         if (collection is FolderInfo) {
             collection.options = c.options
+            // LC: a folder's custom icon is kept in its row, see FolderInfo.customIcon.
+            collection.customIcon = c.appWidgetProvider
         } else {
             // An app pair may be inside another folder, so it needs to preserve rank information.
             collection.rank = c.rank
