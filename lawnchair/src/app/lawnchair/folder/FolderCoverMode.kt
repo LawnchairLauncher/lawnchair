@@ -54,7 +54,7 @@ object FolderCoverMode {
         previewOffsetX: Int,
         previewOffsetY: Int,
     ): CoverOpenAnimationParams {
-        val initialScale = 1f / folderScale
+        val initialScale = 1f
         val iconOffsetX = (cellWidth - baseIconSize.toInt()) / 2
 
         val posX = ((scaledRadius + previewOffsetX) / folderScale - iconOffsetX - baseIconSize / 2f).toInt()

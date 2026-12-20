@@ -143,7 +143,8 @@ data class IconAnimationData(
                             .toInt()
                 }
 
-                val effectiveInitialScale = coverMorph?.endScale ?: initialIconScale
+                val effectiveInitialScale = if (isOpening) initialIconScale else coverMorph?.endScale ?: initialIconScale
+
                 val xDistance = coverMorph?.endTranslationX ?: (iconPositionX - iconLayoutParams.x).toFloat()
                 val yDistance = coverMorph?.endTranslationY ?: (iconPositionY - iconLayoutParams.y).toFloat()
                 val effectiveIconDelay = if (coverMorph != null) 0 else iconDelay
