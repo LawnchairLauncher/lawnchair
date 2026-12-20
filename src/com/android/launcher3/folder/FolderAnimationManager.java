@@ -28,6 +28,7 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
 import android.animation.TimeInterpolator;
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.res.Resources;
 import android.graphics.Rect;
@@ -167,6 +168,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
         mFolder.mContent.setScaleY(scale);
         mFolder.mContent.setPivotX(0);
         mFolder.mContent.setPivotY(0);
+        updateCoverCounterScale();
         mFolder.mFooter.setScaleX(scale);
         mFolder.mFooter.setScaleY(scale);
         mFolder.mFooter.setPivotX(0);
@@ -225,7 +227,11 @@ public class FolderAnimationManager implements FolderAnimationCreator {
         play(a, mBgColorAnimator);
         play(a, getAnimator(mFolder, View.TRANSLATION_X, xDistance, 0f));
         play(a, getAnimator(mFolder, View.TRANSLATION_Y, yDistance, 0f));
-        play(a, getAnimator(mFolder.mContent, SCALE_PROPERTY, initialScale, finalScale));
+        Animator contentScaleAnimator = getAnimator(mFolder.mContent, SCALE_PROPERTY, initialScale, finalScale);
+        if (contentScaleAnimator instanceof ValueAnimator) {
+            ((ValueAnimator) contentScaleAnimator).addUpdateListener(animation -> updateCoverCounterScale());
+        }
+        play(a, contentScaleAnimator);
         play(a, getAnimator(mFolder.mFooter, SCALE_PROPERTY, initialScale, finalScale));
 
         final int footerAlphaDuration;
@@ -438,8 +444,15 @@ public class FolderAnimationManager implements FolderAnimationCreator {
             final boolean isCoverIcon = isCoverMode && isOnFirstPage && i == 0;
             final float finalScale = 1f;
             float scale = mIsOpening ? initialScale : finalScale;
-            v.setScaleX(scale);
-            v.setScaleY(scale);
+            if (isCoverIcon) {
+                float s = mContent.getScaleX();
+                float counterScale = s > 0f ? 1f / s : scale;
+                v.setScaleX(counterScale);
+                v.setScaleY(counterScale);
+            } else {
+                v.setScaleX(scale);
+                v.setScaleY(scale);
+            }
 
             final float xDistance = previewPosX - vLp.x;
             final float yDistance = previewPosY - vLp.y;
@@ -452,9 +465,12 @@ public class FolderAnimationManager implements FolderAnimationCreator {
             translationY.setInterpolator(previewItemInterpolator);
             play(animatorSet, translationY);
 
-            Animator scaleAnimator = getAnimator(v, isCoverIcon ? counterScaleProperty(mFolder.mContent) : SCALE_PROPERTY, initialScale, finalScale);
-            scaleAnimator.setInterpolator(previewItemInterpolator);
-            play(animatorSet, scaleAnimator);
+            Animator scaleAnimator = null;
+            if (!isCoverIcon) {
+                scaleAnimator = getAnimator(v, SCALE_PROPERTY, initialScale, finalScale);
+                scaleAnimator.setInterpolator(previewItemInterpolator);
+                play(animatorSet, scaleAnimator);
+            }
 
             if (mFolder.getItemCount() > MAX_NUM_ITEMS_IN_PREVIEW) {
                 // These delays allows the preview items to move as part of the Folder's motion,
@@ -463,11 +479,15 @@ public class FolderAnimationManager implements FolderAnimationCreator {
                 if (mIsOpening) {
                     translationX.setStartDelay(delay);
                     translationY.setStartDelay(delay);
-                    scaleAnimator.setStartDelay(delay);
+                    if (scaleAnimator != null) {
+                        scaleAnimator.setStartDelay(delay);
+                    }
                 }
                 translationX.setDuration(translationX.getDuration() - delay);
                 translationY.setDuration(translationY.getDuration() - delay);
-                scaleAnimator.setDuration(scaleAnimator.getDuration() - delay);
+                if (scaleAnimator != null) {
+                    scaleAnimator.setDuration(scaleAnimator.getDuration() - delay);
+                }
             }
 
             // LC-Note: Fade non-first items in cover mode closing
@@ -493,8 +513,15 @@ public class FolderAnimationManager implements FolderAnimationCreator {
                     if (mIsOpening) {
                         v.setTranslationX(xDistance);
                         v.setTranslationY(yDistance);
-                        v.setScaleX(initialScale);
-                        v.setScaleY(initialScale);
+                        if (isCoverIcon) {
+                            float s = mContent.getScaleX();
+                            float counterScale = s > 0f ? 1f / s : initialScale;
+                            v.setScaleX(counterScale);
+                            v.setScaleY(counterScale);
+                        } else {
+                            v.setScaleX(initialScale);
+                            v.setScaleY(initialScale);
+                        }
                         if (!itemsInPreview.contains(v) || isSecondaryCoverItem) {
                             v.setAlpha(0f);
                         }
@@ -519,23 +546,23 @@ public class FolderAnimationManager implements FolderAnimationCreator {
             });
         }
     }
-    
-    // LC-Note: Make cover icon scale constant
-    private static Property<View, Float> counterScaleProperty(View container) {
-        return new Property<>(Float.class, "counterScale") {
-            @Override
-            public Float get(View v) {
-                return v.getScaleX();
-            }
 
-            @Override
-            public void set(View v, Float value) {
-                float s = container.getScaleX();
-                float counter = s > 0f ? 1f / s : value;
-                v.setScaleX(counter);
-                v.setScaleY(counter);
-            }
-        };
+    // LC-Note: Drive cover counter-scaling from content scale updates
+    private void updateCoverCounterScale() {
+        boolean isOnFirstPage = mContent.getCurrentPage() == 0;
+        if (!FolderCoverMode.INSTANCE.isEnabled(mFolderIcon.mInfo) || !isOnFirstPage) {
+            return;
+        }
+        List<View> itemsInPreview = getPreviewIconsOnPage(0);
+        if (itemsInPreview.isEmpty()) {
+            return;
+        }
+        View coverIcon = itemsInPreview.get(0);
+        float s = mContent.getScaleX();
+        if (s > 0f) {
+            coverIcon.setScaleX(1f / s);
+            coverIcon.setScaleY(1f / s);
+        }
     }
 
     private void play(AnimatorSet as, Animator a) {

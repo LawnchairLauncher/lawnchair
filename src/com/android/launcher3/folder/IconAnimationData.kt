@@ -56,7 +56,7 @@ data class IconAnimationData(
          * delayed one by one from top left to bottom right.
          */
         fun Folder.getIconAnimationDataList(
-            folderAnimationData: FolderAnimationData
+            folderAnimationData: FolderAnimationData,
         ): List<IconAnimationData> {
             val isOpening = folderAnimationData.isOpening
             // current page data
@@ -70,7 +70,7 @@ data class IconAnimationData(
             val layoutRule = folderIcon.layoutRule
 
             // LC-Note: Cover mode
-            val isCoverMode = FolderCoverMode.isEnabled(folderIcon.mInfo)
+            val isCoverMode = FolderCoverMode.getCoverItem(folderIcon) != null
             val coverMorphData = folderAnimationData.coverMorphData
 
             // We delay the animation of each icon from top left to bottom right
@@ -167,7 +167,7 @@ data class IconAnimationData(
                         counterScaleContainer = if (isCoverIcon) content else null,
                         isCoverIcon = isCoverIcon,
                         isSecondaryCoverItem = isCoverMode && page == 0 && i > 0 && !folderAnimationData.isOpening,
-                    )
+                    ),
                 )
                 if (isOpening) {
                     iconDelay += ICON_DELAY_INCREMENT

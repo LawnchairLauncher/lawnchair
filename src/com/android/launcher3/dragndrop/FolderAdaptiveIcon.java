@@ -165,8 +165,8 @@ public class FolderAdaptiveIcon extends AdaptiveIconDrawable {
         foregroundCanvas.save();
         foregroundCanvas.translate(previewShiftX, previewShiftY);
 
-        // LC-Note: Don't draw preview or background in cover mode
-        if (FolderCoverMode.INSTANCE.isEnabled(icon.mInfo)) {
+        // LC-Note: Don't draw preview or background in cover mode if cover icon is available
+        if (FolderCoverMode.INSTANCE.getCoverItem(icon) != null) {
             icon.drawCoverIcon(foregroundCanvas);
         } else {
             icon.getPreviewItemManager().draw(foregroundCanvas);

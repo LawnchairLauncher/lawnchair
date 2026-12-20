@@ -144,7 +144,7 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
             val animator =
                 animatorBuilder.build(view, property).apply {
                     setStartDelay(startDelay.toLong())
-                    onUpdate?.let { addUpdateListener { it() } }
+                    onUpdate?.let { callback -> addUpdateListener { callback() } }
                 }
             animatorSet.play(animator)
         }
@@ -219,8 +219,13 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                         val container = data.counterScaleContainer ?: return@forEach
 
                         if (container.scaleX != 0f && container.scaleY != 0f) {
-                            data.icon.scaleX = 1f / container.scaleX
-                            data.icon.scaleY = 1f / container.scaleY
+                            val ratio = if (!data.isOpening) {
+                                data.initialIconScale * animationData.initialFolderScale
+                            } else {
+                                1f
+                            }
+                            data.icon.scaleX = ratio / container.scaleX
+                            data.icon.scaleY = ratio / container.scaleY
                         }
                     }
                 },

@@ -71,10 +71,9 @@ object FolderLongPress {
 
                         DisposableEffect(Unit) {
                             onDispose {
-                                val newTitle = title.ifEmpty { null }
-                                if (newTitle != folderInfo.title?.toString()) {
-                                    folderInfo.setTitle(newTitle, launcher.modelWriter)
-                                    folderIcon.onTitleChanged(newTitle ?: "")
+                                if (title != folderInfo.title?.toString()) {
+                                    folderInfo.setTitle(title, launcher.modelWriter)
+                                    folderIcon.onTitleChanged(title)
                                     folderIcon.folder?.reapplyItemInfo()
                                 }
                             }
