@@ -227,6 +227,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
         play(a, mBgColorAnimator);
         play(a, getAnimator(mFolder, View.TRANSLATION_X, xDistance, 0f));
         play(a, getAnimator(mFolder, View.TRANSLATION_Y, yDistance, 0f));
+        // LC-Note: Fix cover icon scale
         Animator contentScaleAnimator = getAnimator(mFolder.mContent, SCALE_PROPERTY, initialScale, finalScale);
         if (contentScaleAnimator instanceof ValueAnimator) {
             ((ValueAnimator) contentScaleAnimator).addUpdateListener(animation ->
@@ -413,7 +414,12 @@ public class FolderAnimationManager implements FolderAnimationCreator {
             if (isCoverMode && isOnFirstPage && i == 0) {
                 BubbleTextView btv = getBubbleTextView(v);
                 Rect iconBounds = new Rect();
-                btv.getIconBounds(iconBounds);
+                if (mIsOpening) {
+                    iconBounds.set(0, 0, (int) baseIconSize, (int) baseIconSize);
+                    iconBounds.offset((vLp.width - (int) baseIconSize) / 2, v.getPaddingTop());
+                } else {
+                    btv.getIconBounds(iconBounds);
+                }
                 CoverOpenAnimationParams params = FolderCoverMode.getDefaultCoverOpenAnimationParams(
                         mPreviewBackground.getScaledRadius(),
                         btv.getPivotX(),
@@ -557,6 +563,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
         updateCoverCounterScale(mContent.getScaleX());
     }
 
+    // LC-Note: see above
     private void updateCoverCounterScale(float scale) {
         boolean isOnFirstPage = mContent.getCurrentPage() == 0;
         if (FolderCoverMode.INSTANCE.getCoverItem(mFolderIcon) == null || !isOnFirstPage) {

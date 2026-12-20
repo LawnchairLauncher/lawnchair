@@ -98,7 +98,15 @@ data class IconAnimationData(
 
                 if (isCoverIcon) {
                     val btv = getBubbleTextView(currentIcon)
-                    val iconBounds = Rect().apply { btv.getIconBounds(this) }
+                    // LC-Note: fix icon bounds
+                    val iconBounds = Rect().apply {
+                        if (isOpening) {
+                            set(0, 0, baseIconSize.toInt(), baseIconSize.toInt())
+                            offset((iconLayoutParams.width - baseIconSize.toInt()) / 2, btv.paddingTop)
+                        } else {
+                            btv.getIconBounds(this)
+                        }
+                    }
                     val coverParams = FolderCoverMode.getDefaultCoverOpenAnimationParams(
                         scaledRadius = folderIcon.mBackground.scaledRadius,
                         pivotX = btv.pivotX,
