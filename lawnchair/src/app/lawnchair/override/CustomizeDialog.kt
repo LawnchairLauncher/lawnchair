@@ -45,6 +45,7 @@ import app.lawnchair.ui.preferences.components.AppGesturePreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.layout.ClickableIcon
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
+import app.lawnchair.ui.preferences.navigation.SelectFolderIcon
 import app.lawnchair.ui.preferences.navigation.SelectIcon
 import app.lawnchair.ui.util.addIfNotNull
 import app.lawnchair.util.navigationBarsOrDisplayCutoutPadding
@@ -218,4 +219,40 @@ fun CustomizeAppDialog(
             }
         }
     }
+}
+
+/**
+ * LC: name and icon of a pinned shortcut on the home screen (e.g. a chat or a contact). The name
+ * is saved when the sheet closes; the icon comes from an icon pack.
+ */
+@Composable
+fun CustomizeShortcutDialog(
+    icon: Drawable,
+    defaultTitle: String,
+    customTitle: String?,
+    itemId: Int,
+    modifier: Modifier = Modifier,
+    onClose: () -> Unit,
+) {
+    val context = LocalContext.current
+    var title by remember { mutableStateOf(customTitle ?: defaultTitle) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            val newTitle = title.takeIf { it.isNotEmpty() && it != defaultTitle }
+            if (newTitle != customTitle) ShortcutOverrides.setTitle(context, itemId, newTitle)
+        }
+    }
+
+    CustomizeDialog(
+        icon = icon,
+        title = title,
+        onTitleChange = { title = it },
+        defaultTitle = defaultTitle,
+        launchSelectIcon = {
+            context.startActivity(PreferenceActivity.createIntent(context, SelectFolderIcon(itemId, title)))
+            onClose()
+        },
+        modifier = modifier,
+    )
 }

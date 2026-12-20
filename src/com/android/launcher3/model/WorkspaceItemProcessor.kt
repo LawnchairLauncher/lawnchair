@@ -180,6 +180,8 @@ class WorkspaceItemProcessor(
             info.runtimeStatusFlags =
                 info.runtimeStatusFlags or ItemInfoWithIcon.FLAG_DISABLED_SAFEMODE
         }
+        // LC: a pinned shortcut's own name and icon are kept in its row.
+        info.customization = c.appWidgetProvider
         c.checkAndAddItem(info, loadedItems, memoryLogger)
     }
 
@@ -473,6 +475,10 @@ class WorkspaceItemProcessor(
             } catch (t: Throwable) {
                 Log.e(TAG, "Error loading icon", t)
             }
+            // LC: a pinned shortcut's own name and icon are kept in its row.
+            if (c.itemType != Favorites.ITEM_TYPE_APPLICATION) {
+                info.customization = c.appWidgetProvider
+            }
             c.checkAndAddItem(info, loadedItems, memoryLogger)
         } else {
             throw RuntimeException("Unexpected null WorkspaceItemInfo")
@@ -522,6 +528,8 @@ class WorkspaceItemProcessor(
         collection.spanY = 1
         if (collection is FolderInfo) {
             collection.options = c.options
+            // LC: a folder's custom icon is kept in its row, see FolderInfo.customIcon.
+            collection.customIcon = c.appWidgetProvider
         } else {
             // An app pair may be inside another folder, so it needs to preserve rank information.
             collection.rank = c.rank
