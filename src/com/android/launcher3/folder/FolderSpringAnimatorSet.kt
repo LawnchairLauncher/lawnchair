@@ -219,8 +219,15 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                         val container = data.counterScaleContainer ?: return@forEach
 
                         if (container.scaleX != 0f && container.scaleY != 0f) {
+                            val targetRatio = data.initialIconScale * animationData.initialFolderScale
                             val ratio = if (!data.isOpening) {
-                                data.initialIconScale * animationData.initialFolderScale
+                                if (targetRatio == 1f) {
+                                    1f
+                                } else {
+                                    val startScale = animationData.initialFolderScale
+                                    val progress = if (1f != startScale) (container.scaleX - startScale) / (1f - startScale) else 1f
+                                    1f + (targetRatio - 1f) * progress.coerceIn(0f, 1f)
+                                }
                             } else {
                                 1f
                             }

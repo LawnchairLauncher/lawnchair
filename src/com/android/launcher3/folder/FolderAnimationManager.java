@@ -229,7 +229,8 @@ public class FolderAnimationManager implements FolderAnimationCreator {
         play(a, getAnimator(mFolder, View.TRANSLATION_Y, yDistance, 0f));
         Animator contentScaleAnimator = getAnimator(mFolder.mContent, SCALE_PROPERTY, initialScale, finalScale);
         if (contentScaleAnimator instanceof ValueAnimator) {
-            ((ValueAnimator) contentScaleAnimator).addUpdateListener(animation -> updateCoverCounterScale());
+            ((ValueAnimator) contentScaleAnimator).addUpdateListener(animation ->
+                    updateCoverCounterScale((Float) animation.getAnimatedValue()));
         }
         play(a, contentScaleAnimator);
         play(a, getAnimator(mFolder.mFooter, SCALE_PROPERTY, initialScale, finalScale));
@@ -549,6 +550,10 @@ public class FolderAnimationManager implements FolderAnimationCreator {
 
     // LC-Note: Drive cover counter-scaling from content scale updates
     private void updateCoverCounterScale() {
+        updateCoverCounterScale(mContent.getScaleX());
+    }
+
+    private void updateCoverCounterScale(float scale) {
         boolean isOnFirstPage = mContent.getCurrentPage() == 0;
         if (!FolderCoverMode.INSTANCE.isEnabled(mFolderIcon.mInfo) || !isOnFirstPage) {
             return;
@@ -558,10 +563,9 @@ public class FolderAnimationManager implements FolderAnimationCreator {
             return;
         }
         View coverIcon = itemsInPreview.get(0);
-        float s = mContent.getScaleX();
-        if (s > 0f) {
-            coverIcon.setScaleX(1f / s);
-            coverIcon.setScaleY(1f / s);
+        if (scale > 0f) {
+            coverIcon.setScaleX(1f / scale);
+            coverIcon.setScaleY(1f / scale);
         }
     }
 
