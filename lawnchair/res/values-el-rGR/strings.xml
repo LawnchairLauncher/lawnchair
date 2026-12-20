@@ -333,18 +333,19 @@
     <!-- Icon pack settings -->
     <string name="icon_pack">Πακέτα εικονιδίων</string>
     <string name="get_more_icon_packs">Πάρτε περισσότερα εικονίδια</string>
-    <string name="fallback_icon_source_title">Πηγή εικονιδίου εναλλακτικής λύσης</string>
+    <string name="themed_icons_system">Icons from supported apps</string>
+    <string name="themed_icons_source_title">Themed icon pack</string>
+    <string name="what_to_apply_first">What to apply first</string>
     <string name="system_icons">Εικονίδια συστήματος</string>
     <string name="force_monochrome_label">Εξαναγκασμός μονόχρωμου</string>
     <string name="force_monochrome_description">Αλλάξτε το χρώμα στις μη υποστηριζόμενες εφαρμογές με το τρέχον χρώμα έμφασης.</string>
     <string name="enforce_themed_icons_title">Επιβολή θεματικών εικονιδίων</string>
-    <string name="enforce_themed_icons_description">Ακόμη και σε μη υποστηριζόμενες εφαρμογές (δεν συνιστάται)</string>
+    <string name="enforce_themed_icons_description">Restyle unsupported apps to match themed icons</string>
     <string name="themed_icon_title">Θεματοποιημένα εικονίδια</string>
-    <string name="themed_icons_description">Προσαρμόστε τα εικονίδια των υποστηριζόμενων εφαρμογών ώστε να ταιριάζουν με το θέμα και τον χρωματικό συνδυασμό της συσκευής σας. Τα εικονίδια αυτά εφαρμόζονται πάνω από τα πακέτα εικονιδίων που ήδη χρησιμοποιείτε.</string>
+    <string name="themed_icons_description">Themes supported app icons to match your color scheme</string>
     <string name="themed_icons_off_label">Ανενεργό</string>
     <string name="themed_icons_home_label">Αρχική οθόνη</string>
     <string name="themed_icons_home_and_drawer_label">Αρχική οθόνη &amp; συρτάρι εφαρμογών</string>
-    <string name="themed_icons_no_fallback">Καμία εναλλακτική λύση</string>
     <string name="lawnicons_not_installed_description">Χωρίς υποστηριζόμενα πακέτα εικονιδίων</string>
     <string name="advanced_icon_settings_title">Προηγμένες ρυθμίσεις εικονιδίων</string>
     <string name="reshape_unthemed_icons_title">Αλλαγή σχήματος μη θεματικών εικονιδίων</string>
@@ -586,10 +587,9 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">Περιστροφή αρχικής οθόνης</string>
     <string name="home_screen_rotation_description">Να επιτρέπεται η περιστροφή της αρχικής οθόνης κατά την περιστροφή της συσκευής</string>
-    <string name="pan_to_move_icon_label">Κλίση για σάρωση σελίδων</string>
-    <string name="pan_to_move_icon_description">Κλίση του τηλεφώνου σας αριστερά ή δεξιά για μετακίνηση μεταξύ των σελίδων κατά την αναδιάταξη των εφαρμογών/widgets</string>
+    <string name="pan_to_move_icon_label">Tilt to switch pages</string>
+    <string name="pan_to_move_icon_description">When moving items, tilt left for the previous page or right for the next page</string>
     <string name="pan_to_move_sensitivity_label">Ευαισθησία κλίσης</string>
-    <string name="pan_to_move_sensor_unavailable">Η μετακίνηση με μετατόπιση δεν είναι διαθέσιμη, καθώς δεν κατέστη δυνατή η καταχώριση αισθητήρα κίνησης.</string>
     <string name="auto_updater_label">Αυτόματος έλεγχος για ενημερώσεις</string>
     <string name="auto_updater_description">Ελέγχει για πρώιμες ενημερώσεις κατά το άνοιγμα της οθόνης \"Πληροφορίες\"</string>
     <string name="live_information_label">Πληροφορίες ζωντανά</string>
