@@ -1,4 +1,4 @@
-package app.lawnchair.folder
+package app.lawnchair.gestures.folder
 
 import app.lawnchair.gestures.AnimatedDirectionalGestureListener
 import app.lawnchair.gestures.type.GestureType

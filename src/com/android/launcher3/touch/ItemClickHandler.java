@@ -81,7 +81,7 @@ import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
-import app.lawnchair.folder.FolderCoverMode;
+import app.lawnchair.gestures.folder.FolderCoverMode;
 
 /**
  * Class for handling clicks on workspace and all-apps items

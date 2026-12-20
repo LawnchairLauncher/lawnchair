@@ -54,8 +54,8 @@ import com.android.launcher3.views.BaseDragLayer;
 
 import java.util.List;
 
-import app.lawnchair.folder.CoverOpenAnimationParams;
-import app.lawnchair.folder.FolderCoverMode;
+import app.lawnchair.gestures.folder.CoverOpenAnimationParams;
+import app.lawnchair.gestures.folder.FolderCoverMode;
 import app.lawnchair.util.LawnchairUtilsKt;
 
 /**

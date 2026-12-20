@@ -17,7 +17,7 @@
 package com.android.launcher3.folder
 
 import android.view.View
-import app.lawnchair.folder.FolderCoverMode
+import app.lawnchair.gestures.folder.FolderCoverMode
 import com.android.launcher3.celllayout.CellLayoutLayoutParams
 import com.android.launcher3.folder.ClippedFolderIconLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW
 import com.android.launcher3.folder.FolderAnimationSpringBuilderManager.Companion.getBubbleTextView

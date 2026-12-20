@@ -1,4 +1,4 @@
-package app.lawnchair.folder
+package app.lawnchair.gestures.folder
 
 import android.graphics.Rect
 import android.graphics.RectF

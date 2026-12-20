@@ -23,8 +23,8 @@ import com.android.launcher3.folder.FolderAnimationSpringBuilderManager.Companio
 import com.android.launcher3.folder.FolderAnimationSpringBuilderManager.Companion.getPreviewIconsOnPage
 import com.android.launcher3.views.BaseDragLayer
 
-import app.lawnchair.folder.CoverCloseMorphData
-import app.lawnchair.folder.FolderCoverMode
+import app.lawnchair.gestures.folder.CoverCloseMorphData
+import app.lawnchair.gestures.folder.FolderCoverMode
 import app.lawnchair.util.getFolderAnimDuration
 
 /** Position and Scale values for animating opened/closed [Folder] */
