@@ -54,6 +54,8 @@ import com.android.launcher3.views.BaseDragLayer;
 
 import java.util.List;
 
+import app.lawnchair.folder.CoverOpenAnimationParams;
+import app.lawnchair.folder.FolderCoverMode;
 import app.lawnchair.util.LawnchairUtilsKt;
 
 /**
@@ -382,6 +384,10 @@ public class FolderAnimationManager implements FolderAnimationCreator {
         TimeInterpolator previewItemInterpolator = getPreviewItemInterpolator();
 
         ShortcutAndWidgetContainer cwc = mContent.getPageAt(0).getShortcutsAndWidgets();
+        
+        // LC-Note: For cover mode
+        boolean isCoverMode = FolderCoverMode.INSTANCE.isEnabled(mFolderIcon.mInfo);
+        
         for (int i = 0; i < numItemsInPreview; ++i) {
             final View v = itemsInPreview.get(i);
             CellLayoutLayoutParams vLp = (CellLayoutLayoutParams) v.getLayoutParams();
@@ -390,29 +396,50 @@ public class FolderAnimationManager implements FolderAnimationCreator {
             vLp.isLockedToGrid = true;
             cwc.setupLp(v);
 
-            // Match scale of icons in the preview of the items on the first page.
-            float previewScale = rule.scaleForItem(numItemsInFirstPagePreview, 0);
-            float previewSize = rule.getIconSize() * previewScale;
             float baseIconSize = getBubbleTextView(v).getIconSize();
-            float iconScale = previewSize / baseIconSize;
 
-            final float initialScale = iconScale / folderScale;
+            final float initialScale;
+            final int previewPosX;
+            final int previewPosY;
+
+            // LC-Note: Animate cover mode icon
+            if (isCoverMode && isOnFirstPage && i == 0) {
+                CoverOpenAnimationParams params = FolderCoverMode.getDefaultCoverOpenAnimationParams(
+                        mPreviewBackground.getScaledRadius(),
+                        baseIconSize,
+                        vLp.width,
+                        v.getPaddingTop(),
+                        folderScale,
+                        previewItemOffsetX,
+                        previewItemOffsetY
+                );
+                initialScale = params.initialScale;
+                previewPosX = params.posX;
+                previewPosY = params.posY;
+            } else {
+                // Match scale of icons in the preview of the items on the first page.
+                float previewScale = rule.scaleForItem(numItemsInFirstPagePreview, 0);
+                float previewSize = rule.getIconSize() * previewScale;
+                float iconScale = previewSize / baseIconSize;
+
+                initialScale = iconScale / folderScale;
+
+                // Match positions of the icons in the folder with their positions in the preview
+                rule.computePreviewItemDrawingParams(i, numItemsInFirstPagePreview, mTmpParams);
+                // The PreviewLayoutRule assumes that the icon size takes up the entire width so we
+                // offset by the actual size.
+                int iconOffsetX = (int) ((vLp.width - baseIconSize) * iconScale) / 2;
+
+                previewPosX = (int) ((mTmpParams.transX - iconOffsetX + previewItemOffsetX) / folderScale);
+                float paddingTop = v.getPaddingTop() * iconScale;
+                previewPosY = (int) ((mTmpParams.transY + previewItemOffsetY - paddingTop) / folderScale);
+            }
+
+            final boolean isCoverIcon = isCoverMode && isOnFirstPage && i == 0;
             final float finalScale = 1f;
             float scale = mIsOpening ? initialScale : finalScale;
             v.setScaleX(scale);
             v.setScaleY(scale);
-
-            // Match positions of the icons in the folder with their positions in the preview
-            rule.computePreviewItemDrawingParams(i, numItemsInFirstPagePreview, mTmpParams);
-            // The PreviewLayoutRule assumes that the icon size takes up the entire width so we
-            // offset by the actual size.
-            int iconOffsetX = (int) ((vLp.width - baseIconSize) * iconScale) / 2;
-
-            final int previewPosX =
-                    (int) ((mTmpParams.transX - iconOffsetX + previewItemOffsetX) / folderScale);
-            final float paddingTop = v.getPaddingTop() * iconScale;
-            final int previewPosY = (int) ((mTmpParams.transY + previewItemOffsetY - paddingTop)
-                    / folderScale);
 
             final float xDistance = previewPosX - vLp.x;
             final float yDistance = previewPosY - vLp.y;
@@ -425,7 +452,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
             translationY.setInterpolator(previewItemInterpolator);
             play(animatorSet, translationY);
 
-            Animator scaleAnimator = getAnimator(v, SCALE_PROPERTY, initialScale, finalScale);
+            Animator scaleAnimator = getAnimator(v, isCoverIcon ? counterScaleProperty(mFolder.mContent) : SCALE_PROPERTY, initialScale, finalScale);
             scaleAnimator.setInterpolator(previewItemInterpolator);
             play(animatorSet, scaleAnimator);
 
@@ -443,16 +470,34 @@ public class FolderAnimationManager implements FolderAnimationCreator {
                 scaleAnimator.setDuration(scaleAnimator.getDuration() - delay);
             }
 
+            // LC-Note: Fade non-first items in cover mode closing
+            final boolean isSecondaryCoverItem = isCoverMode && isOnFirstPage && i > 0 && !mIsOpening;
+
+            if (!itemsInPreview.contains(v) || isSecondaryCoverItem) {
+                v.setAlpha(mIsOpening ? 0f : 1f);
+                Animator alphaAnimator = getAnimator(v, View.ALPHA, 0f, 1f);
+                alphaAnimator.setInterpolator(previewItemInterpolator);
+                play(animatorSet, alphaAnimator);
+            }
+
+
             animatorSet.addListener(new AnimatorListenerAdapter() {
                 @Override
                 public void onAnimationStart(Animator animation) {
                     super.onAnimationStart(animation);
+                    // LC-Note: Elevate cover icon on top during animation
+                    if (isCoverIcon) {
+                        v.setTranslationZ(100f);
+                    }
                     // Necessary to initialize values here because of the start delay.
                     if (mIsOpening) {
                         v.setTranslationX(xDistance);
                         v.setTranslationY(yDistance);
                         v.setScaleX(initialScale);
                         v.setScaleY(initialScale);
+                        if (!itemsInPreview.contains(v) || isSecondaryCoverItem) {
+                            v.setAlpha(0f);
+                        }
                     }
                 }
 
@@ -463,9 +508,34 @@ public class FolderAnimationManager implements FolderAnimationCreator {
                     v.setTranslationY(0.0f);
                     v.setScaleX(1f);
                     v.setScaleY(1f);
+                    // LC-Note: Reset cover icon elevation on end
+                    if (isCoverIcon) {
+                        v.setTranslationZ(0.0f);
+                    }
+                    if (!itemsInPreview.contains(v) || isSecondaryCoverItem) {
+                        v.setAlpha(1f);
+                    }
                 }
             });
         }
+    }
+    
+    // LC-Note: Make cover icon scale constant
+    private static Property<View, Float> counterScaleProperty(View container) {
+        return new Property<>(Float.class, "counterScale") {
+            @Override
+            public Float get(View v) {
+                return v.getScaleX();
+            }
+
+            @Override
+            public void set(View v, Float value) {
+                float s = container.getScaleX();
+                float counter = s > 0f ? 1f / s : value;
+                v.setScaleX(counter);
+                v.setScaleY(counter);
+            }
+        };
     }
 
     private void play(AnimatorSet as, Animator a) {

@@ -475,7 +475,7 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                     property = BubbleTextView.TEXT_ALPHA_PROPERTY,
                     view = titleText,
                 )
-                if (!itemsInPreview.contains(icon)) {
+                if (!itemsInPreview.contains(icon) || isSecondaryCoverItem) {
                     playSpringAnimation(
                         context = context,
                         animatorSet = animatorSet,
@@ -537,6 +537,8 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                         initialScale = initialIconScale,
                         itemsInPreview = itemsInPreview,
                         isOpening = isOpening,
+                        isCoverIcon = isCoverIcon,
+                        isSecondaryCoverItem = isSecondaryCoverItem,
                     )
                 )
             }
@@ -549,17 +551,23 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
             initialScale: Float,
             itemsInPreview: List<View>,
             isOpening: Boolean,
+            isCoverIcon: Boolean,
+            isSecondaryCoverItem: Boolean,
         ) =
             object : AnimatorListenerAdapter() {
                 override fun onAnimationStart(animation: Animator) {
                     super.onAnimationStart(animation)
+                    // LC-Note: Elevate cover icon on top during animation
+                    if (isCoverIcon) {
+                        icon.translationZ = 100f
+                    }
                     // Necessary to initialize values here because of the start delay.
                     if (isOpening) {
                         icon.translationX = xDistance
                         icon.translationY = yDistance
                         icon.scaleX = initialScale
                         icon.scaleY = initialScale
-                        if (!itemsInPreview.contains(icon)) {
+                        if (!itemsInPreview.contains(icon) || isSecondaryCoverItem) {
                             icon.alpha = 0f
                         }
                     }
@@ -571,8 +579,12 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                     icon.translationY = 0.0f
                     icon.scaleX = 1f
                     icon.scaleY = 1f
-                    if (!itemsInPreview.contains(icon)) {
+                    if (!itemsInPreview.contains(icon) || isSecondaryCoverItem) {
                         icon.alpha = 1f
+                    }
+                    // LC-Note: Reset cover icon elevation on end
+                    if (isCoverIcon) {
+                        icon.translationZ = 0f
                     }
                 }
             }
