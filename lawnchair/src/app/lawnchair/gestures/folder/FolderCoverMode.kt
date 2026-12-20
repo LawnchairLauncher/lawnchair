@@ -47,18 +47,31 @@ object FolderCoverMode {
     @JvmStatic
     fun getDefaultCoverOpenAnimationParams(
         scaledRadius: Int,
-        baseIconSize: Float,
-        cellWidth: Int,
-        paddingTop: Int,
+        pivotX: Float,
+        pivotY: Float,
+        iconBounds: Rect,
+        scale: Float,
         folderScale: Float,
         previewOffsetX: Int,
         previewOffsetY: Int,
     ): CoverOpenAnimationParams {
-        val initialScale = 1f
-        val iconOffsetX = (cellWidth - baseIconSize.toInt()) / 2
+        val initialScale = scale
+        val targetX = (scaledRadius + previewOffsetX) / folderScale
+        val targetY = (scaledRadius + previewOffsetY) / folderScale
 
-        val posX = ((scaledRadius + previewOffsetX) / folderScale - iconOffsetX - baseIconSize / 2f).toInt()
-        val posY = ((scaledRadius + previewOffsetY) / folderScale - paddingTop - baseIconSize / 2f).toInt()
+        val posX =
+            if (scale == 1f) {
+                (targetX - iconBounds.centerX()).toInt()
+            } else {
+                (targetX - pivotX - scale * (iconBounds.centerX() - pivotX)).toInt()
+            }
+
+        val posY =
+            if (scale == 1f) {
+                (targetY - iconBounds.centerY()).toInt()
+            } else {
+                (targetY - pivotY - scale * (iconBounds.centerY() - pivotY)).toInt()
+            }
 
         return CoverOpenAnimationParams(
             initialScale = initialScale,

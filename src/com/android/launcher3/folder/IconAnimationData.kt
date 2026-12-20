@@ -16,6 +16,7 @@
 
 package com.android.launcher3.folder
 
+import android.graphics.Rect
 import android.view.View
 import app.lawnchair.gestures.folder.FolderCoverMode
 import com.android.launcher3.celllayout.CellLayoutLayoutParams
@@ -92,15 +93,18 @@ data class IconAnimationData(
                 val iconPositionX: Int
                 val iconPositionY: Int
 
-                val isCoverIcon = isCoverMode && page == 0 && i == 0
+                val isCoverIcon = isCoverMode && page == 0 && currentIcon.tag === coverItem
                 val coverMorph = coverMorphData?.takeIf { it.coverItem === currentIcon.tag }
 
                 if (isCoverIcon) {
+                    val btv = getBubbleTextView(currentIcon)
+                    val iconBounds = Rect().apply { btv.getIconBounds(this) }
                     val coverParams = FolderCoverMode.getDefaultCoverOpenAnimationParams(
                         scaledRadius = folderIcon.mBackground.scaledRadius,
-                        baseIconSize = baseIconSize,
-                        cellWidth = iconLayoutParams.width,
-                        paddingTop = currentIcon.paddingTop,
+                        pivotX = btv.pivotX,
+                        pivotY = btv.pivotY,
+                        iconBounds = iconBounds,
+                        scale = coverMorph?.endScale ?: 1f,
                         folderScale = folderAnimationData.folderScale,
                         previewOffsetX = folderAnimationData.scaledPreviewOffsetX,
                         previewOffsetY = folderAnimationData.folderRadiusDifference,
@@ -167,7 +171,7 @@ data class IconAnimationData(
                         isOpening = isOpening,
                         counterScaleContainer = if (isCoverIcon) content else null,
                         isCoverIcon = isCoverIcon,
-                        isSecondaryCoverItem = isCoverMode && page == 0 && i > 0 && !folderAnimationData.isOpening,
+                        isSecondaryCoverItem = isCoverMode && page == 0 && currentIcon.tag !== coverItem && !folderAnimationData.isOpening,
                     ),
                 )
                 if (isOpening) {

@@ -393,7 +393,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
         ShortcutAndWidgetContainer cwc = mContent.getPageAt(0).getShortcutsAndWidgets();
         
         // LC-Note: For cover mode
-        boolean isCoverMode = FolderCoverMode.INSTANCE.isEnabled(mFolderIcon.mInfo);
+        boolean isCoverMode = FolderCoverMode.INSTANCE.getCoverItem(mFolderIcon) != null;
         
         for (int i = 0; i < numItemsInPreview; ++i) {
             final View v = itemsInPreview.get(i);
@@ -411,11 +411,15 @@ public class FolderAnimationManager implements FolderAnimationCreator {
 
             // LC-Note: Animate cover mode icon
             if (isCoverMode && isOnFirstPage && i == 0) {
+                BubbleTextView btv = getBubbleTextView(v);
+                Rect iconBounds = new Rect();
+                btv.getIconBounds(iconBounds);
                 CoverOpenAnimationParams params = FolderCoverMode.getDefaultCoverOpenAnimationParams(
                         mPreviewBackground.getScaledRadius(),
-                        baseIconSize,
-                        vLp.width,
-                        v.getPaddingTop(),
+                        btv.getPivotX(),
+                        btv.getPivotY(),
+                        iconBounds,
+                        1f,
                         folderScale,
                         previewItemOffsetX,
                         previewItemOffsetY
@@ -555,7 +559,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
 
     private void updateCoverCounterScale(float scale) {
         boolean isOnFirstPage = mContent.getCurrentPage() == 0;
-        if (!FolderCoverMode.INSTANCE.isEnabled(mFolderIcon.mInfo) || !isOnFirstPage) {
+        if (FolderCoverMode.INSTANCE.getCoverItem(mFolderIcon) == null || !isOnFirstPage) {
             return;
         }
         List<View> itemsInPreview = getPreviewIconsOnPage(0);
