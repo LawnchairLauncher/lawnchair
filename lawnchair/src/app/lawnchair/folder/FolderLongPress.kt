@@ -61,6 +61,7 @@ object FolderLongPress {
                             val folderSize = launcher.deviceProfile.folderIconSizePx
                             val outObj = Array<Any?>(1) { null }
                             if (coverMode) {
+                                // render differently for instant preview
                                 val coverItem = folderIcon.mInfo.getContents().firstOrNull() as? WorkspaceItemInfo
                                 coverItem?.newIcon(launcher)
                             } else {

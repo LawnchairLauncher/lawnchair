@@ -44,7 +44,6 @@ import com.android.launcher3.util.Preconditions;
 import com.android.launcher3.views.ActivityContext;
 
 import app.lawnchair.folder.FolderCoverMode;
-import app.lawnchair.icons.CustomAdaptiveIconDrawable;
 
 /**
  * {@link AdaptiveIconDrawable} representation of a {@link FolderIcon}
@@ -166,6 +165,7 @@ public class FolderAdaptiveIcon extends AdaptiveIconDrawable {
         foregroundCanvas.save();
         foregroundCanvas.translate(previewShiftX, previewShiftY);
 
+        // LC-Note: Don't draw preview or background in cover mode
         if (FolderCoverMode.INSTANCE.isEnabled(icon.mInfo)) {
             icon.drawCoverIcon(foregroundCanvas);
         } else {
