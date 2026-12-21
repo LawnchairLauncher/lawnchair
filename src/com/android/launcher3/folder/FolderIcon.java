@@ -41,7 +41,6 @@ import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.os.Looper;
 import android.util.AttributeSet;
-import android.util.Log;
 import android.util.Property;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
@@ -100,8 +99,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
 
-import app.lawnchair.folder.FolderCoverMode;
-import app.lawnchair.folder.FolderLongPress;
+import app.lawnchair.gestures.folder.FolderCoverMode;
+import app.lawnchair.gestures.folder.FolderLongPress;
 
 /**
  * An icon that can appear on in the workspace representing an {@link Folder}.
@@ -839,10 +838,13 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     /**
      * Lawnchair: Draws the cover app's icon in place of the folder's grid preview.
      */
-    private void drawCoverIcon(Canvas canvas) {
+    public void drawCoverIcon(Canvas canvas) {
+        if (mCoverDrawable == null) return;
+
         int iconSize = mActivity.getDeviceProfile().iconSizePx;
         int left = (getWidth() - iconSize) / 2;
         int top = getPaddingTop();
+
         mCoverDrawable.setBounds(left, top, left + iconSize, top + iconSize);
         mCoverDrawable.draw(canvas);
     }
