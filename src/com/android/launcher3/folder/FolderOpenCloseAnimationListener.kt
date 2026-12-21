@@ -29,6 +29,11 @@ class FolderOpenCloseAnimationListener(val folder: Folder, val isOpening: Boolea
     // {@link #onAnimationEnd} before B reads new UI state from {@link #onAnimationStart}.
 
     private var cellLayout: CellLayout? = null
+    // LC-Note: The page's ShortcutAndWidgetContainer clips by default (allow-widget-overlap
+    // off), via clipToOutline; the cover-mode morph counter-scales the icon past the page, so
+    // lift it like the rest of the chain below, or the icon's bottom is cut right before the
+    // hand-off.
+    private var swClipToOutline = false
     private var folderClipChildren = false
     private var folderClipToPadding = false
     private var contentClipChildren = false
@@ -46,6 +51,7 @@ class FolderOpenCloseAnimationListener(val folder: Folder, val isOpening: Boolea
             cellLayout = content.currentCellLayout
             cellLayoutClipChildren = cellLayout?.clipChildren ?: false
             cellLayoutClipPadding = cellLayout?.clipToPadding ?: false
+            swClipToOutline = cellLayout?.shortcutsAndWidgets?.clipToOutline ?: false
 
             clipChildren = false
             clipToPadding = false
@@ -53,6 +59,7 @@ class FolderOpenCloseAnimationListener(val folder: Folder, val isOpening: Boolea
             content.clipToPadding = false
             cellLayout?.clipChildren = false
             cellLayout?.clipToPadding = false
+            cellLayout?.shortcutsAndWidgets?.clipToOutline = false
         }
     }
 
@@ -77,6 +84,7 @@ class FolderOpenCloseAnimationListener(val folder: Folder, val isOpening: Boolea
             content.clipToPadding = contentClipToPadding
             cellLayout?.clipChildren = cellLayoutClipChildren
             cellLayout?.clipToPadding = cellLayoutClipPadding
+            cellLayout?.shortcutsAndWidgets?.clipToOutline = swClipToOutline
         }
     }
 }

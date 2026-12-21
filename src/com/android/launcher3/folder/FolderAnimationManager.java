@@ -309,6 +309,12 @@ public class FolderAnimationManager implements FolderAnimationCreator {
             private boolean mCellLayoutClipChildren;
             private boolean mCellLayoutClipPadding;
 
+            // LC-Note: The page's ShortcutAndWidgetContainer clips by default
+            // (allow-widget-overlap off), via clipToOutline; the cover-mode morph
+            // counter-scales the icon past the page, so lift it like the rest of
+            // the chain below, or the icon's bottom is cut right before the hand-off.
+            private boolean mSwClipToOutline;
+
             @Override
             public void onAnimationStart(Animator animator) {
                 super.onAnimationStart(animator);
@@ -319,6 +325,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
                 mContentClipToPadding = mContent.getClipToPadding();
                 mCellLayoutClipChildren = mCellLayout.getClipChildren();
                 mCellLayoutClipPadding = mCellLayout.getClipToPadding();
+                mSwClipToOutline = mCellLayout.getShortcutsAndWidgets().getClipToOutline();
 
                 mFolder.setClipChildren(false);
                 mFolder.setClipToPadding(false);
@@ -326,6 +333,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
                 mContent.setClipToPadding(false);
                 mCellLayout.setClipChildren(false);
                 mCellLayout.setClipToPadding(false);
+                mCellLayout.getShortcutsAndWidgets().setClipToOutline(false);
             }
 
             @Override
@@ -347,6 +355,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
                 mContent.setClipToPadding(mContentClipToPadding);
                 mCellLayout.setClipChildren(mCellLayoutClipChildren);
                 mCellLayout.setClipToPadding(mCellLayoutClipPadding);
+                mCellLayout.getShortcutsAndWidgets().setClipToOutline(mSwClipToOutline);
             }
         });
 
