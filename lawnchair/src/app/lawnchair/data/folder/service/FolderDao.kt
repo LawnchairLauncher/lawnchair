@@ -37,6 +37,9 @@ interface FolderDao {
     @Query("UPDATE FolderItems SET item_info = :newKey WHERE folderId = :folderId AND item_info = :oldKey")
     suspend fun updateItemKey(folderId: Int, oldKey: String, newKey: String)
 
+    @Query("DELETE FROM FolderItems WHERE folderId = :folderId AND item_info = :key")
+    suspend fun deleteItemKey(folderId: Int, key: String)
+
     @Query("UPDATE Folders SET title = :title, timestamp = :timestamp WHERE id = :id")
     suspend fun updateFolderTitle(id: Int, title: String, timestamp: Long = System.currentTimeMillis())
 

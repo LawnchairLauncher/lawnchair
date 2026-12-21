@@ -50,6 +50,10 @@ class FolderService @Inject constructor(
         folderDao.updateItemKey(folderId, oldKey, newKey)
     }
 
+    suspend fun deleteItemKey(folderId: Int, key: String) = withContext(Dispatchers.IO) {
+        folderDao.deleteItemKey(folderId, key)
+    }
+
     suspend fun saveFolderInfo(title: String) = withContext(Dispatchers.IO) {
         val rank = (folderDao.getMaxFolderRank() ?: -1) + 1
         folderDao.insertFolder(FolderInfoEntity(title = title, rank = rank))

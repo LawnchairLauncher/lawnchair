@@ -69,6 +69,12 @@ class FolderViewModel(
         }
     }
 
+    fun deleteItemKey(folderId: Int, key: String) {
+        viewModelScope.launch {
+            repository.deleteItemKey(folderId, key)
+        }
+    }
+
     fun createFolder(title: String) {
         viewModelScope.launch {
             repository.saveFolderInfo(title)
