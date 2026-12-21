@@ -46,12 +46,8 @@ class FolderService @Inject constructor(
         folderDao.replaceFolderItems(folderInfoId, title, items)
     }
 
-    suspend fun updateItemKey(folderId: Int, oldKey: String, newKey: String) = withContext(Dispatchers.IO) {
-        folderDao.updateItemKey(folderId, oldKey, newKey)
-    }
-
-    suspend fun deleteItemKey(folderId: Int, key: String) = withContext(Dispatchers.IO) {
-        folderDao.deleteItemKey(folderId, key)
+    suspend fun replaceStaleKey(folderId: Int, oldKey: String, newKey: String) = withContext(Dispatchers.IO) {
+        folderDao.replaceStaleKey(folderId, oldKey, newKey)
     }
 
     suspend fun saveFolderInfo(title: String) = withContext(Dispatchers.IO) {

@@ -111,18 +111,11 @@ class LawnchairAlphabeticalAppsList<T>(
             }
         } else {
             folderList.forEach { folderEntry ->
-                val assignedKeys = folderEntry.itemComponentKeys.toMutableSet()
                 val resolvedApps = folderEntry.itemComponentKeys.mapNotNull { keyString ->
                     val componentKey = ComponentKey.fromString(keyString) ?: return@mapNotNull null
                     appsStore.getApp(componentKey) ?: findReplacement(componentKey)?.also { app ->
-                        val newKey = app.toComponentKey().toString()
-                        val isFirst = assignedKeys.add(newKey)
                         if (pendingKeyUpdates.add("${folderEntry.id}/$keyString")) {
-                            if (isFirst) {
-                                viewModel.updateItemKey(folderEntry.id, keyString, newKey)
-                            } else {
-                                viewModel.deleteItemKey(folderEntry.id, keyString)
-                            }
+                            viewModel.replaceStaleKey(folderEntry.id, keyString, app.toComponentKey().toString())
                         }
                     }
                 }.distinct()

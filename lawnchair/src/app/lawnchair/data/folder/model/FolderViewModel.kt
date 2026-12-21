@@ -63,15 +63,9 @@ class FolderViewModel(
         }
     }
 
-    fun updateItemKey(folderId: Int, oldKey: String, newKey: String) {
+    fun replaceStaleKey(folderId: Int, oldKey: String, newKey: String) {
         viewModelScope.launch {
-            repository.updateItemKey(folderId, oldKey, newKey)
-        }
-    }
-
-    fun deleteItemKey(folderId: Int, key: String) {
-        viewModelScope.launch {
-            repository.deleteItemKey(folderId, key)
+            repository.replaceStaleKey(folderId, oldKey, newKey)
         }
     }
 

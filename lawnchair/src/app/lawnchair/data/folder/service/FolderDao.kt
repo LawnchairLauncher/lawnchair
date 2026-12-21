@@ -40,6 +40,18 @@ interface FolderDao {
     @Query("DELETE FROM FolderItems WHERE folderId = :folderId AND item_info = :key")
     suspend fun deleteItemKey(folderId: Int, key: String)
 
+    @Query("SELECT EXISTS(SELECT 1 FROM FolderItems WHERE folderId = :folderId AND item_info = :key)")
+    suspend fun hasItemKey(folderId: Int, key: String): Boolean
+
+    @Transaction
+    suspend fun replaceStaleKey(folderId: Int, oldKey: String, newKey: String) {
+        if (hasItemKey(folderId, newKey)) {
+            deleteItemKey(folderId, oldKey)
+        } else {
+            updateItemKey(folderId, oldKey, newKey)
+        }
+    }
+
     @Query("UPDATE Folders SET title = :title, timestamp = :timestamp WHERE id = :id")
     suspend fun updateFolderTitle(id: Int, title: String, timestamp: Long = System.currentTimeMillis())
 
