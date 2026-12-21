@@ -153,6 +153,9 @@ class LawnchairBackup(
 
         // ModelDbController's record that it created an empty launcher database.
         private const val EMPTY_DATABASE_FLAG = "EMPTY_DATABASE_CREATED"
+        private const val WORKSPACE_COLUMNS_PREF = "pref_workspaceColumns"
+        private const val WORKSPACE_ROWS_PREF = "pref_workspaceRows"
+        private const val HOTSEAT_COLUMNS_PREF = "pref_hotseatColumns"
 
         const val INCLUDE_LAYOUT_AND_SETTINGS = 1 shl 0
         const val INCLUDE_WALLPAPER = 1 shl 1
@@ -250,6 +253,7 @@ class LawnchairBackup(
                     if (!copy.renameTo(destination)) throw IOException("Can't move $copy into place")
                 }
                 replacements.clear()
+                restoreGridPreferences(context, File(stagingDir, INFO_FILE_NAME))
                 File(stagingDir, INFO_FILE_NAME).copyTo(pendingFinishFile(context), overwrite = true)
                 // Which restore this swap installed, so it's never applied again (see rollBackSwap).
                 File(stagingDir, PENDING_RESTORE_READY_FILE_NAME).copyTo(File(swapDir, SWAP_STAGING_ID_FILE_NAME), overwrite = true)
@@ -477,6 +481,34 @@ class LawnchairBackup(
         }
 
         private fun pendingFinishFile(context: Context) = File(context.filesDir, PENDING_RESTORE_FINISH_FILE_NAME)
+
+        /**
+         * IMPORTANT!!!
+         *
+         * Apply this instead of relying on Lawnchair pref value.
+         *
+         * Backups may have the grid only in info.pb, without the corresponding Lawnchair pref
+         * values in the preferences file. This keep the visible grid in sync with the dimensions
+         * that will be used to restore the launcher database.
+         *
+         * This can happen when we are trying to restore a backup of older Lawnchair version whose
+         * default value of the grid spec differs from current version of Lawnchair so the pref
+         * value will not be produced inside preferences file as it assumed the default value hasn't
+         * changed.
+         */
+        private fun restoreGridPreferences(context: Context, infoFile: File) {
+            val info = infoFile.inputStream().use { BackupInfo.parseFrom(it) }
+            val dimensions = info.gridState.gridSize.split(',')
+            val columns = dimensions.getOrNull(0)?.toIntOrNull()?.takeIf { it > 0 } ?: return
+            val rows = dimensions.getOrNull(1)?.toIntOrNull()?.takeIf { it > 0 } ?: return
+            val editor = context.getSharedPreferences(LauncherFiles.SHARED_PREFERENCES_KEY, Context.MODE_PRIVATE)
+                .edit()
+                .putInt(WORKSPACE_COLUMNS_PREF, columns)
+                .putInt(WORKSPACE_ROWS_PREF, rows)
+            info.gridState.hotseatCount.takeIf { it > 0 }?.let { editor.putInt(HOTSEAT_COLUMNS_PREF, it) }
+            val updated = editor.commit()
+            if (!updated) throw IOException("Couldn't restore the backup's grid preferences")
+        }
 
         private fun swapDir(context: Context) = File(context.filesDir, SWAP_DIR_NAME)
 
