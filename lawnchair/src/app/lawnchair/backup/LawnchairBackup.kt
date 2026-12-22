@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Log
+import android.util.Xml
 import android.widget.Toast
 import androidx.core.graphics.drawable.toBitmap
 import app.lawnchair.LawnchairProto.BackupInfo
@@ -40,6 +41,8 @@ import java.util.zip.ZipOutputStream
 import kotlin.math.max
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.xmlpull.v1.XmlPullParser
+import org.xmlpull.v1.XmlSerializer
 
 class LawnchairBackup(
     private val context: Context,
@@ -221,13 +224,29 @@ class LawnchairBackup(
                     showRestoreFailed(context)
                     return
                 }
+                val infoFile = File(stagingDir, INFO_FILE_NAME)
+                val gridPrefs = gridPreferences(infoFile)
                 getFiles(context, forRestore = true).forEach { (name, destination) ->
                     val staged = File(stagingDir, name)
-                    if (!staged.exists()) return@forEach
+                    val updateGrid = name == PREFS_FILE_NAME && gridPrefs.isNotEmpty()
+                    if (!staged.exists() && !updateGrid) return@forEach
                     destination.parentFile?.mkdirs()
                     val copy = File(destination.path + RESTORING_SUFFIX)
                     replacements += copy to destination
-                    staged.copyTo(copy, overwrite = true)
+                    if (updateGrid) {
+                        // With no preferences in the archive, retain the current settings.
+                        val source = staged.takeIf { it.exists() } ?: readablePrefsFile(destination)
+                        rewritePreferences(source, copy, { it in gridPrefs.keys }) {
+                            gridPrefs.forEach { (key, value) ->
+                                startTag(null, "int")
+                                attribute(null, "name", key)
+                                attribute(null, "value", value.toString())
+                                endTag(null, "int")
+                            }
+                        }
+                    } else {
+                        staged.copyTo(copy, overwrite = true)
+                    }
                 }
                 // Move the current files aside: every database, as the restore has always started
                 // from clean databases (this also drops stale -wal/-shm/-journal files that SQLite
@@ -253,8 +272,7 @@ class LawnchairBackup(
                     if (!copy.renameTo(destination)) throw IOException("Can't move $copy into place")
                 }
                 replacements.clear()
-                restoreGridPreferences(context, File(stagingDir, INFO_FILE_NAME))
-                File(stagingDir, INFO_FILE_NAME).copyTo(pendingFinishFile(context), overwrite = true)
+                infoFile.copyTo(pendingFinishFile(context), overwrite = true)
                 // Which restore this swap installed, so it's never applied again (see rollBackSwap).
                 File(stagingDir, PENDING_RESTORE_READY_FILE_NAME).copyTo(File(swapDir, SWAP_STAGING_ID_FILE_NAME), overwrite = true)
                 File(swapDir, SWAP_COMMITTED_FILE_NAME).createNewFile()
@@ -383,10 +401,17 @@ class LawnchairBackup(
         }
 
         private fun clearEmptyDatabaseFlags(context: Context) {
-            val prefs = context.getSharedPreferences(LauncherFiles.SHARED_PREFERENCES_KEY, Context.MODE_PRIVATE)
-            val flags = prefs.all.keys.filter { it == EMPTY_DATABASE_FLAG || it.startsWith("$EMPTY_DATABASE_FLAG@") }
-            if (flags.isNotEmpty()) prefs.edit().apply { flags.forEach { remove(it) } }.commit()
+            val source = readablePrefsFile(prefsFile(context)) ?: return
+            val copy = File(source.path + RESTORING_SUFFIX)
+            try {
+                rewritePreferences(source, copy, { it == EMPTY_DATABASE_FLAG || it.startsWith("$EMPTY_DATABASE_FLAG@") })
+                if (!copy.renameTo(source)) throw IOException("Can't replace $source")
+            } finally {
+                copy.delete()
+            }
         }
+
+        private fun readablePrefsFile(file: File): File? = File(file.path + ".bak").takeIf { it.exists() } ?: file.takeIf { it.exists() }
 
         // Removes a staged restore, its "ready" marker first so a partly deleted one is never applied.
         private fun retireStaging(stagingDir: File): Boolean {
@@ -496,18 +521,66 @@ class LawnchairBackup(
          * value will not be produced inside preferences file as it assumed the default value hasn't
          * changed.
          */
-        private fun restoreGridPreferences(context: Context, infoFile: File) {
+        private fun gridPreferences(infoFile: File): Map<String, Int> {
             val info = infoFile.inputStream().use { BackupInfo.parseFrom(it) }
             val dimensions = info.gridState.gridSize.split(',')
-            val columns = dimensions.getOrNull(0)?.toIntOrNull()?.takeIf { it > 0 } ?: return
-            val rows = dimensions.getOrNull(1)?.toIntOrNull()?.takeIf { it > 0 } ?: return
-            val editor = context.getSharedPreferences(LauncherFiles.SHARED_PREFERENCES_KEY, Context.MODE_PRIVATE)
-                .edit()
-                .putInt(WORKSPACE_COLUMNS_PREF, columns)
-                .putInt(WORKSPACE_ROWS_PREF, rows)
-            info.gridState.hotseatCount.takeIf { it > 0 }?.let { editor.putInt(HOTSEAT_COLUMNS_PREF, it) }
-            val updated = editor.commit()
-            if (!updated) throw IOException("Couldn't restore the backup's grid preferences")
+            val columns = dimensions.getOrNull(0)?.toIntOrNull()?.takeIf { it > 0 } ?: return emptyMap()
+            val rows = dimensions.getOrNull(1)?.toIntOrNull()?.takeIf { it > 0 } ?: return emptyMap()
+            return buildMap {
+                put(WORKSPACE_COLUMNS_PREF, columns)
+                put(WORKSPACE_ROWS_PREF, rows)
+                info.gridState.hotseatCount.takeIf { it > 0 }?.let { put(HOTSEAT_COLUMNS_PREF, it) }
+            }
+        }
+
+        // Edit the on-disk copy without populating Android's live SharedPreferences cache.
+        private fun rewritePreferences(
+            source: File?,
+            destination: File,
+            removeKey: (String) -> Boolean,
+            append: XmlSerializer.() -> Unit = {},
+        ) {
+            destination.outputStream().use { output ->
+                val writer = Xml.newSerializer()
+                writer.setOutput(output, Charsets.UTF_8.name())
+                writer.startDocument(Charsets.UTF_8.name(), true)
+                writer.startTag(null, "map")
+                source?.inputStream()?.use { input ->
+                    val reader = Xml.newPullParser()
+                    reader.setInput(input, null)
+                    reader.nextTag()
+                    reader.require(XmlPullParser.START_TAG, null, "map")
+                    while (reader.next() != XmlPullParser.END_DOCUMENT) {
+                        if (reader.eventType == XmlPullParser.END_TAG && reader.depth == 1) break
+                        when (reader.eventType) {
+                            XmlPullParser.START_TAG -> {
+                                val key = reader.getAttributeValue(null, "name")
+                                if (reader.depth == 2 && key != null && removeKey(key)) {
+                                    while (reader.next() != XmlPullParser.END_DOCUMENT &&
+                                        (reader.eventType != XmlPullParser.END_TAG || reader.depth != 2)
+                                    ) {
+                                        // Skip the entire old value, including any nested entries.
+                                    }
+                                } else {
+                                    writer.startTag(null, reader.name)
+                                    for (index in 0 until reader.attributeCount) {
+                                        writer.attribute(null, reader.getAttributeName(index), reader.getAttributeValue(index))
+                                    }
+                                }
+                            }
+
+                            XmlPullParser.END_TAG -> writer.endTag(null, reader.name)
+
+                            XmlPullParser.TEXT -> writer.text(reader.text)
+                        }
+                    }
+                    reader.require(XmlPullParser.END_TAG, null, "map")
+                    if (reader.next() != XmlPullParser.END_DOCUMENT) throw IOException("Invalid preferences XML")
+                }
+                writer.append()
+                writer.endTag(null, "map")
+                writer.endDocument()
+            }
         }
 
         private fun swapDir(context: Context) = File(context.filesDir, SWAP_DIR_NAME)
