@@ -78,17 +78,26 @@ class WorkspacePageReorderTest {
     fun shouldPreserveEmptyScreenWhenStripping_skipsPersistedNonExtraScreens() {
         val persisted = IntSet.wrap(0, 1, 2)
         assertThat(
-            Workspace.shouldPreserveEmptyScreenWhenStripping(2, persisted, false),
+            Workspace.shouldPreserveEmptyScreenWhenStripping(2, persisted, false, false),
         ).isTrue()
         assertThat(
             Workspace.shouldPreserveEmptyScreenWhenStripping(
                 Workspace.EXTRA_EMPTY_SCREEN_ID,
                 persisted,
                 true,
+                false,
             ),
         ).isFalse()
         assertThat(
-            Workspace.shouldPreserveEmptyScreenWhenStripping(3, persisted, false),
+            Workspace.shouldPreserveEmptyScreenWhenStripping(3, persisted, false, false),
+        ).isFalse()
+    }
+
+    @Test
+    fun shouldPreserveEmptyScreenWhenStripping_removesScreenEmptiedByRemoval() {
+        val persisted = IntSet.wrap(0, 1, 2)
+        assertThat(
+            Workspace.shouldPreserveEmptyScreenWhenStripping(2, persisted, false, true),
         ).isFalse()
     }
 

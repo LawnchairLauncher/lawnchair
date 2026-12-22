@@ -251,6 +251,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     boolean mChildrenLayersEnabled = true;
 
     private boolean mStripScreensOnPageStopMoving = false;
+    private final IntSet mScreensEmptiedByRemoval = new IntSet();
 
     private boolean mDeferStripEmptyScreensForScreenRemap = false;
     public boolean mHasOnLayoutBeenCalled = false;
@@ -325,6 +326,9 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                 public void onStateTransitionComplete(LauncherState finalState) {
                     if (finalState == NORMAL) {
                         performAccessibilityActionOnViewTree(Workspace.this);
+                        if (!mScreensEmptiedByRemoval.isEmpty()) {
+                            stripEmptyScreens();
+                        }
                     }
                 }
             };
@@ -1127,8 +1131,12 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             int id = mWorkspaceScreens.keyAt(i);
             CellLayout cl = mWorkspaceScreens.valueAt(i);
             // FIRST_SCREEN_ID can never be removed.
+            boolean emptiedByRemoval = id != FIRST_SCREEN_ID
+                    && (mScreensEmptiedByRemoval.contains(id)
+                    || (isTwoPanelEnabled()
+                    && mScreensEmptiedByRemoval.contains(getScreenPair(id))));
             if (shouldPreserveEmptyScreenWhenStripping(
-                    id, persistedScreenIds, isExtraEmptyScreen(id))) {
+                    id, persistedScreenIds, isExtraEmptyScreen(id), emptiedByRemoval)) {
                 continue;
             }
             if ((!PreferenceCacheExtensionsKt.firstCached(PreferenceManager2.INSTANCE.get(getContext()).getEnableSmartspace(), PreferenceManager2.INSTANCE.get(getContext())) || id > FIRST_SCREEN_ID)
@@ -1198,6 +1206,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         if (getChildCount() > 0 && storedDefault >= getChildCount()) {
             setDefaultPage(DEFAULT_PAGE);
         }
+        mScreensEmptiedByRemoval.clear();
         persistCurrentScreenOrderSync();
     }
 
@@ -3609,12 +3618,16 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
 
     @VisibleForTesting
     static boolean shouldPreserveEmptyScreenWhenStripping(
-            int screenId, IntSet persistedScreenIds, boolean isExtraEmptyScreen) {
-        return persistedScreenIds.contains(screenId) && !isExtraEmptyScreen;
+            int screenId, IntSet persistedScreenIds, boolean isExtraEmptyScreen,
+            boolean emptiedByRemoval) {
+        return persistedScreenIds.contains(screenId) && !isExtraEmptyScreen && !emptiedByRemoval;
     }
 
     private void onWorkspaceScreenRemapFinished() {
         mDeferStripEmptyScreensForScreenRemap = false;
+        if (!mScreensEmptiedByRemoval.isEmpty()) {
+            stripEmptyScreens();
+        }
     }
 
     private void persistCurrentScreenOrderSync() {
@@ -3859,6 +3872,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     public void removeItemsByMatcher(final Predicate<ItemInfo> matcher, boolean persistChanges) {
         for (CellLayout layout : getWorkspaceAndHotseatCellLayouts()) {
             ShortcutAndWidgetContainer container = layout.getShortcutsAndWidgets();
+            int originalChildCount = container.getChildCount();
             // Iterate in reverse order as we are removing items
             for (int i = container.getChildCount() - 1; i >= 0; i--) {
                 View child = container.getChildAt(i);
@@ -3885,6 +3899,12 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                     if (api.anyMatch(matcher)) {
                         mLauncher.removeItem(child, info, persistChanges);
                     }
+                }
+            }
+            if (persistChanges && originalChildCount > 0 && container.getChildCount() == 0) {
+                int screenId = getCellLayoutId(layout);
+                if (mWorkspaceScreens.get(screenId) == layout) {
+                    mScreensEmptiedByRemoval.add(screenId);
                 }
             }
         }
