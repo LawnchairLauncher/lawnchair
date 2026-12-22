@@ -268,13 +268,18 @@ open class SystemApiWrapper @Inject constructor(@ApplicationContext context: Con
         shortcutInfo.hasIconFile() || (Utilities.ATLEAST_U && shortcutInfo.hasIconUri())
 
     override fun captureSnapshot(host: SurfaceControlViewHost, width: Int, height: Int): Bitmap =
-        ScreenCapture.captureLayers(
-                ScreenCapture.LayerCaptureArgs.Builder(host.surfacePackage!!.surfaceControl)
-                    .setSourceCrop(Rect(0, 0, width, height))
-                    .setAllowProtected(true)
-                    .setHintForSeamlessTransition(true)
-                    .build()
-            )
-            .asBitmap()
-            .copy(Bitmap.Config.ARGB_8888, true)
+        if (Utilities.ATLEAST_CINNAMON_BUN) {
+            // LC-Note: ScreenCapture.captureLayers was removed in Android 17 (API 37).
+            super.captureSnapshot(host, width, height)
+        } else {
+            ScreenCapture.captureLayers(
+                    ScreenCapture.LayerCaptureArgs.Builder(host.surfacePackage!!.surfaceControl)
+                        .setSourceCrop(Rect(0, 0, width, height))
+                        .setAllowProtected(true)
+                        .setHintForSeamlessTransition(true)
+                        .build()
+                )
+                .asBitmap()
+                .copy(Bitmap.Config.ARGB_8888, true)
+        }
 }

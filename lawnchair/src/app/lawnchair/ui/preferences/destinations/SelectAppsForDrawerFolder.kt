@@ -52,12 +52,12 @@ fun SelectAppsForDrawerFolder(
 
     val apps by appsState()
     val folderEntry by viewModel.getFolderFlowForId(folderInfoId).collectAsStateWithLifecycle(null)
-    val allFolderPackages by viewModel.allFolderPackages.collectAsStateWithLifecycle()
+    val allFolderItemKeys by viewModel.allFolderItemKeys.collectAsStateWithLifecycle()
 
     SelectAppsForDrawerFolder(
         folderEntry = folderEntry,
         apps = apps,
-        allFolderPackages = allFolderPackages,
+        allFolderItemKeys = allFolderItemKeys,
         onUpdate = { title, componentKeys ->
             viewModel.updateFolderItems(folderInfoId, title, componentKeys)
         },
@@ -69,7 +69,7 @@ fun SelectAppsForDrawerFolder(
 fun SelectAppsForDrawerFolder(
     folderEntry: FolderEntry?,
     apps: List<App>,
-    allFolderPackages: Set<String>?,
+    allFolderItemKeys: Set<String>?,
     onUpdate: (title: String, componentKeys: List<String>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -79,12 +79,13 @@ fun SelectAppsForDrawerFolder(
         folderEntry?.itemComponentKeys ?: emptyList()
     }
 
-    val (positionalItems, activeCount) = remember(apps, activeIds, filterNonUniqueItems, allFolderPackages) {
+    val (positionalItems, activeCount) = remember(apps, activeIds, filterNonUniqueItems, allFolderItemKeys) {
         val filtered = apps.filter { app ->
             if (filterNonUniqueItems) {
-                val packages = allFolderPackages ?: emptySet()
-                !packages.contains(app.key.componentName.packageName) ||
-                    activeIds.contains(app.key.toString())
+                // Full component keys include the user, so the same app in another
+                // profile (work, dual apps) stays available.
+                val key = app.key.toString()
+                allFolderItemKeys?.contains(key) != true || activeIds.contains(key)
             } else {
                 true
             }

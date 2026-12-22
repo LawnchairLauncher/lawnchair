@@ -33,6 +33,7 @@ import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APPLICATION
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_TASK
 import com.android.launcher3.R
+import com.android.launcher3.SecondaryDropTarget
 import com.android.launcher3.Utilities
 import com.android.launcher3.folder.FolderIcon
 import com.android.launcher3.graphics.ThemeManager
@@ -46,7 +47,6 @@ import com.android.launcher3.util.ComponentKey
 import com.android.launcher3.util.PackageManagerHelper
 import com.android.launcher3.views.ActivityContext
 import com.android.launcher3.views.OptionsPopupView
-import java.net.URISyntaxException
 
 class LawnchairShortcut {
 
@@ -319,35 +319,12 @@ class LawnchairShortcut {
         }
 
         override fun onClick(view: View) {
-            val cn = getUninstallTarget(itemInfo, view.context)
-            if (cn == null) {
-                // System applications cannot be installed. For now, show a toast explaining that.
-                // We may give them the option of disabling apps this way.
-                Toast.makeText(
-                    view.context,
-                    R.string.uninstall_system_app_text,
-                    Toast.LENGTH_SHORT,
-                ).show()
+            val info = itemInfo ?: return
+            val cn = getUninstallTarget(info, view.context)
+            if (SecondaryDropTarget.performUninstall(view.context, cn, info) == null) {
                 return
             }
-            try {
-                val intent = Intent.parseUri(
-                    view.context.getString(R.string.delete_package_intent),
-                    0,
-                )
-                    .setData(
-                        Uri.fromParts(
-                            "package",
-                            itemInfo?.targetComponent?.packageName,
-                            itemInfo?.targetComponent?.className,
-                        ),
-                    )
-                    .putExtra(Intent.EXTRA_USER, itemInfo?.user)
-                target?.startActivitySafely(view, intent, itemInfo)
-                AbstractFloatingView.closeAllOpenViews(target)
-            } catch (e: URISyntaxException) {
-                // Do nothing.
-            }
+            AbstractFloatingView.closeAllOpenViews(target)
         }
     }
 

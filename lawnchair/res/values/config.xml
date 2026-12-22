@@ -132,6 +132,7 @@
     <bool name="config_default_show_scrollbar">true</bool>
     <bool name="config_default_show_top_shadow">true</bool>
     <bool name="config_default_lock_home_screen">false</bool>
+    <bool name="config_default_always_use_default_home_page">false</bool>
     <bool name="config_default_lock_home_screen_on_popup">false</bool>
     <bool name="config_default_edit_home_screen_on_popup">false</bool>
     <bool name="config_default_show_system_settings_entry_on_popup">false</bool>

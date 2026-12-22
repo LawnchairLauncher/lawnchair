@@ -39,6 +39,9 @@ class PipFlags {
         } catch (e: Exception) {
             Log.d("LC-PipFlags", "Failed to get ENABLE_DESKTOP_WINDOWING_PIP flag, defaulting to false", e)
             false
+        } catch (e: LinkageError) {
+            Log.d("LC-PipFlags", "Failed to get ENABLE_DESKTOP_WINDOWING_PIP flag, defaulting to false", e)
+            false
         }
 
 

@@ -67,6 +67,7 @@ import android.graphics.Point;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.hardware.display.DisplayManager;
+import android.os.Build;
 import android.os.IRemoteCallback;
 import android.os.Process;
 import android.os.Trace;
@@ -1707,7 +1708,8 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
                 mControllers.taskbarRecentAppsController.getRunningAppState(taskId);
         Log.d(TAG, "Task id=" + taskId + ", Running app state=" + runningAppState);
         return runningAppState == RunningAppState.MINIMIZED
-                && DesktopModeFlags.ENABLE_DESKTOP_APP_LAUNCH_ALTTAB_TRANSITIONS_BUGFIX.isTrue();
+                // LC-Ignored: Intentional, all Android desktop flags are disabled
+                && false;
     }
 
     private RemoteTransition createDesktopAppLaunchRemoteTransition(
@@ -1859,18 +1861,26 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     }
 
     private boolean shouldLaunchInDesktop(int displayId, ItemInfo info) {
-        if (!DesktopModeFlags.ENABLE_DESKTOP_APP_LAUNCH_TRANSITIONS_BUGFIX.isTrue()) {
-            return false;
-        }
-        if (DesktopExperienceFlags.ENABLE_DESKTOP_FIRST_FULLSCREEN_REFOCUS_BUGFIX.isTrue()
-                && DisplayController.isInDesktopFirstMode(this)
-                && mControllers.taskbarRecentAppsController.hasSingleTask(info)) {
-            // Keep the fullscreen mode in desktop-first mode.
-            return false;
-        }
-        // Always launch in freeform if in external display.
-        return (DesktopExperienceFlags.ENABLE_FREEFORM_DISPLAY_LAUNCH_PARAMS.isTrue()
-                && isExternalDisplay(displayId)) || isTaskbarShowingDesktopTasks();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            // LC-Note: Requires Android 16 QPR1, only.
+            try {
+                if (!DesktopModeFlags.ENABLE_DESKTOP_APP_LAUNCH_TRANSITIONS_BUGFIX.isTrue()) {
+                    return false;
+                }
+                if (DesktopExperienceFlags.ENABLE_DESKTOP_FIRST_FULLSCREEN_REFOCUS_BUGFIX.isTrue()
+                        && DisplayController.isInDesktopFirstMode(this)
+                        && mControllers.taskbarRecentAppsController.hasSingleTask(info)) {
+                    // Keep the fullscreen mode in desktop-first mode.
+                    return false;
+                }
+                // Always launch in freeform if in external display.
+                return (DesktopExperienceFlags.ENABLE_FREEFORM_DISPLAY_LAUNCH_PARAMS.isTrue()
+                        && isExternalDisplay(displayId)) || isTaskbarShowingDesktopTasks();
+            } catch (NoSuchFieldError e) {
+                Log.w("LC-TaskbarActivityContext", "DesktopExperienceFlag for multiple flags isn't available", e);
+                return false;
+            }
+        } else return false;
     }
 
     private void launchDesktopApp(Intent intent, ItemInfo info, int displayId) {
@@ -1891,7 +1901,8 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
         }
         // There is no task associated with this launch - launch a new task through an intent
         ActivityOptionsWrapper opts = getActivityLaunchDesktopOptions();
-        if (DesktopModeFlags.ENABLE_START_LAUNCH_TRANSITION_FROM_TASKBAR_BUGFIX.isTrue()) {
+        // LC-Ignored: Intentional, all Android desktop flags are disabled
+        if (false) {
             mSysUiProxy.startLaunchIntentTransition(intent, opts.options.toBundle(), displayId);
         } else {
             startActivity(intent, opts.options.toBundle());

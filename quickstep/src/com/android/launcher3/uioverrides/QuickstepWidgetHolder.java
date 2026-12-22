@@ -276,7 +276,14 @@ public final class QuickstepWidgetHolder extends LauncherWidgetHolder {
         @Nullable
         @Override
         public AppWidgetEvent collectWidgetEvent() {
-            if (!android.appwidget.flags.Flags.engagementMetrics()) return null;
+            // LC-Note: Platform aconfig Flags class is not exposed at runtime on Android 17.
+            boolean engagementMetrics = false;
+            try {
+                engagementMetrics = android.appwidget.flags.Flags.engagementMetrics();
+            } catch (LinkageError ignored) {
+                // Default to false when platform Flags class is unavailable.
+            }
+            if (!engagementMetrics) return null;
 
             CompletableFuture<AppWidgetEvent> future = new CompletableFuture<>();
             MAIN_EXECUTOR.execute(() -> {

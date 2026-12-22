@@ -95,6 +95,9 @@ A huge thank you to our Core Backers ($5+):
 
 ## Contribute
 
+> [!IMPORTANT]
+> Reviews of PRs will resume in January.
+
 Visit the [Lawnchair contributing guidelines](CONTRIBUTING.md) for information and tips on contributing to Lawnchair.
 
 ## Quick links

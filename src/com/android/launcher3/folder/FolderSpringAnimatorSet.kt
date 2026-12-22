@@ -20,6 +20,7 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -46,6 +47,8 @@ import com.android.launcher3.apppairs.AppPairIcon
 import com.android.launcher3.folder.ClippedFolderIconLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW
 import com.android.launcher3.util.MultiPropertyFactory
 import com.android.launcher3.util.MultiPropertyFactory.MULTI_PROPERTY_VALUE
+
+import app.lawnchair.util.getFolderAnimDurationDelta
 
 /** Holder for Animators created from [FolderAnimationSpringBuilderManager] */
 class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
@@ -78,8 +81,9 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
             iconAnimData: List<IconAnimationData>,
         ): FolderSpringAnimatorSet {
             val animatorSet = AnimatorSet()
+            val counterScaledIcons = iconAnimData.filter { it.counterScaleContainer != null }
             setupFolder(folder, folderAnimData)
-            addFolderScaleAndTranslateAnimators(folder, animatorSet, folderAnimData)
+            addFolderScaleAndTranslateAnimators(folder, animatorSet, folderAnimData, counterScaledIcons)
             addClipRevealAnimators(folder, animatorSet, clipRevealData)
             addAlphaAndColorAnimators(folder, animatorSet, folderAnimData)
             addWorkspaceAnimators(
@@ -92,7 +96,27 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                 addWallpaperZoomAnimator(folder.context, animatorSet, folderAnimData.isOpening, it)
             }
             iconAnimData.forEach { addContentIconAnimators(folder.context, animatorSet, it) }
+
+            // LC-Note: Custom folder animation duration
+            val delta = getFolderAnimDurationDelta(folder.context)
+            if (delta != 0) {
+                adjustAnimatorDurations(animatorSet, delta)
+            }
+
             return FolderSpringAnimatorSet(animatorSet)
+        }
+
+        /**
+         * Adjust duration of the animator based on delta
+         *
+         * LC-Note: Custom folder animation duration
+         */
+        private fun adjustAnimatorDurations(animator: Animator, delta: Int) {
+            if (animator is AnimatorSet) {
+                animator.childAnimations.forEach { adjustAnimatorDurations(it, delta) }
+            } else if (animator !is ObjectAnimator) {
+                animator.duration = (animator.duration + delta).coerceAtLeast(1L)
+            }
         }
 
         private fun <T : Any> playSpringAnimation(
@@ -107,6 +131,7 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
             minVisibleChange: Float,
             property: FloatProperty<T>,
             view: T,
+            onUpdate: (() -> Unit)? = null,
         ) {
             val animatorBuilder =
                 SpringAnimationBuilder(context)
@@ -119,6 +144,7 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
             val animator =
                 animatorBuilder.build(view, property).apply {
                     setStartDelay(startDelay.toLong())
+                    onUpdate?.let { callback -> addUpdateListener { callback() } }
                 }
             animatorSet.play(animator)
         }
@@ -147,6 +173,7 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
             folder: Folder,
             animatorSet: AnimatorSet,
             animationData: FolderAnimationData,
+            counterScaledIcons: List<IconAnimationData>,
         ) {
             val isOpening = animationData.isOpening
             playSpringAnimation(
@@ -187,6 +214,28 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                 minVisibleChange = MIN_VISIBLE_CHANGE_SCALE,
                 property = SCALE_PROPERTY,
                 view = folder.content,
+                onUpdate = {
+                    counterScaledIcons.forEach { data ->
+                        val container = data.counterScaleContainer ?: return@forEach
+
+                        if (container.scaleX != 0f && container.scaleY != 0f) {
+                            val targetRatio = data.initialIconScale * animationData.initialFolderScale
+                            val ratio = if (!data.isOpening) {
+                                if (targetRatio == 1f) {
+                                    1f
+                                } else {
+                                    val startScale = animationData.initialFolderScale
+                                    val progress = if (1f != startScale) (1f - container.scaleX) / (1f - startScale) else 1f
+                                    1f + (targetRatio - 1f) * progress.coerceIn(0f, 1f)
+                                }
+                            } else {
+                                1f
+                            }
+                            data.icon.scaleX = ratio / container.scaleX
+                            data.icon.scaleY = ratio / container.scaleY
+                        }
+                    }
+                },
             )
             playSpringAnimation(
                 context = folder.context,
@@ -289,7 +338,10 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                     if (isOpening) {
                         folder.mFooter.alpha = 0f
                         footerAlphaDuration = LARGE_FOLDER_FOOTER_DURATION
-                        footerStartDelay = animationData.defaultDuration - footerAlphaDuration
+                        footerStartDelay =
+                            animationData.defaultDuration -
+                                footerAlphaDuration -
+                                getFolderAnimDurationDelta(folder.context)
                     }
                 }
 
@@ -450,7 +502,7 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                     property = BubbleTextView.TEXT_ALPHA_PROPERTY,
                     view = titleText,
                 )
-                if (!itemsInPreview.contains(icon)) {
+                if (!itemsInPreview.contains(icon) || isSecondaryCoverItem) {
                     playSpringAnimation(
                         context = context,
                         animatorSet = animatorSet,
@@ -491,19 +543,21 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                     property = VIEW_TRANSLATE_Y,
                     view = icon,
                 )
-                playSpringAnimation(
-                    context = context,
-                    animatorSet = animatorSet,
-                    isOpening = isOpening,
-                    startDelay = iconDelay,
-                    stiffness = STIFFNESS_SHAPE_POSITION,
-                    damping = DAMPING_SHAPE_POSITION,
-                    startValue = initialIconScale,
-                    endValue = 1f,
-                    minVisibleChange = MIN_VISIBLE_CHANGE_SCALE,
-                    property = SCALE_PROPERTY,
-                    view = icon,
-                )
+                if (counterScaleContainer == null) {
+                    playSpringAnimation(
+                        context = context,
+                        animatorSet = animatorSet,
+                        isOpening = isOpening,
+                        startDelay = iconDelay,
+                        stiffness = STIFFNESS_SHAPE_POSITION,
+                        damping = DAMPING_SHAPE_POSITION,
+                        startValue = initialIconScale,
+                        endValue = 1f,
+                        minVisibleChange = MIN_VISIBLE_CHANGE_SCALE,
+                        property = SCALE_PROPERTY,
+                        view = icon,
+                    )
+                }
                 animatorSet.addListener(
                     getIconAnimatorListener(
                         icon = icon,
@@ -512,6 +566,9 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                         initialScale = initialIconScale,
                         itemsInPreview = itemsInPreview,
                         isOpening = isOpening,
+                        isCoverIcon = isCoverIcon,
+                        isSecondaryCoverItem = isSecondaryCoverItem,
+                        counterScaleContainer = counterScaleContainer,
                     )
                 )
             }
@@ -524,17 +581,35 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
             initialScale: Float,
             itemsInPreview: List<View>,
             isOpening: Boolean,
+            isCoverIcon: Boolean,
+            isSecondaryCoverItem: Boolean,
+            counterScaleContainer: View?,
         ) =
             object : AnimatorListenerAdapter() {
                 override fun onAnimationStart(animation: Animator) {
                     super.onAnimationStart(animation)
+                    if (isCoverIcon) {
+                        icon.translationZ = 100f
+                    }
                     // Necessary to initialize values here because of the start delay.
                     if (isOpening) {
                         icon.translationX = xDistance
                         icon.translationY = yDistance
-                        icon.scaleX = initialScale
-                        icon.scaleY = initialScale
-                        if (!itemsInPreview.contains(icon)) {
+
+                        if (counterScaleContainer != null) {
+                            val scaleX = counterScaleContainer.scaleX
+                            val scaleY = counterScaleContainer.scaleY
+
+                            if (scaleX != 0f && scaleY != 0f) {
+                                icon.scaleX = 1f / scaleX
+                                icon.scaleY = 1f / scaleY
+                            }
+                        } else {
+                            icon.scaleX = initialScale
+                            icon.scaleY = initialScale
+                        }
+
+                        if (!itemsInPreview.contains(icon) || isSecondaryCoverItem) {
                             icon.alpha = 0f
                         }
                     }
@@ -546,8 +621,11 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                     icon.translationY = 0.0f
                     icon.scaleX = 1f
                     icon.scaleY = 1f
-                    if (!itemsInPreview.contains(icon)) {
+                    if (!itemsInPreview.contains(icon) || isSecondaryCoverItem) {
                         icon.alpha = 1f
+                    }
+                    if (isCoverIcon) {
+                        icon.translationZ = 0f
                     }
                 }
             }

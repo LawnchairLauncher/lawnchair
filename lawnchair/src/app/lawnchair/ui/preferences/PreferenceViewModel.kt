@@ -87,7 +87,7 @@ class PreferenceViewModel(private val app: Application) :
         )
         var defaultIconPack = listOf(
             IconPackInfo(
-                name = app.getString(R.string.themed_icons_no_fallback),
+                name = app.getString(R.string.themed_icons_off_label),
                 packageName = "",
                 icon = lawnchairIcon,
             ),

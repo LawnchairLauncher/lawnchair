@@ -145,7 +145,7 @@ final def versionDisplayName = "${version}.${isReleaseBuild ? releaseName : devR
 final def majorVersion = versionDisplayName.split("\\.")[0]
 
 final def quickstepMinSdk = "35"
-final def quickstepMaxSdk = "36"
+final def quickstepMaxSdk = "37"
 
 android {
     namespace "com.android.launcher3"
