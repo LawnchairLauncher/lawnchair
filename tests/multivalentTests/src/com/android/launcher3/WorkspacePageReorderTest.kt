@@ -101,6 +101,49 @@ class WorkspacePageReorderTest {
         ).isFalse()
     }
 
+    @Test
+    fun pageIndexAfterRemoval_keepsCurrentScreenWhenPagesOnBothSidesAreRemoved() {
+        val original = IntArray.wrap(0, 1, 2, 3, 4)
+        val remaining = IntArray.wrap(0, 3)
+        assertThat(Workspace.pageIndexAfterRemoval(original, remaining, 3)).isEqualTo(1)
+    }
+
+    @Test
+    fun pageIndexAfterRemoval_selectsNextPageOrLastPageWhenCurrentIsRemoved() {
+        val original = IntArray.wrap(0, 1, 2, 3)
+        assertThat(Workspace.pageIndexAfterRemoval(original, IntArray.wrap(0, 2, 3), 1))
+            .isEqualTo(1)
+        assertThat(Workspace.pageIndexAfterRemoval(original, IntArray.wrap(0, 1), 3))
+            .isEqualTo(1)
+    }
+
+    @Test
+    fun defaultPageAfterRemoval_preservesSelectedScreenOrFallsBack() {
+        val original = IntArray.wrap(0, 1, 2, 3)
+        assertThat(Workspace.defaultPageAfterRemoval(original, IntArray.wrap(0, 2, 3), 2))
+            .isEqualTo(1)
+        assertThat(Workspace.defaultPageAfterRemoval(original, IntArray.wrap(0, 1, 3), 2))
+            .isEqualTo(Workspace.DEFAULT_PAGE)
+    }
+
+    @Test
+    fun remapPendingScreens_tracksSwappedScreensWithoutDroppingUnchangedOnes() {
+        val pending = IntSet.wrap(2, 4)
+        val swap = Workspace.createPageGroupSwapMap(IntArray.wrap(0, 1, 2, 3, 4), 2, 3, 1)
+        val remapped = Workspace.remapPendingScreens(pending, swap)
+        assertThat(remapped.array.toArray().asList()).containsExactly(3, 4).inOrder()
+    }
+
+    @Test
+    fun remapPendingScreens_appliesSuccessiveSwaps() {
+        val pending = IntSet.wrap(2)
+        val order = IntArray.wrap(0, 1, 2, 3, 4)
+        val first = Workspace.createPageGroupSwapMap(order, 2, 3, 1)
+        val second = Workspace.createPageGroupSwapMap(order, 3, 4, 1)
+        val result = Workspace.remapPendingScreens(Workspace.remapPendingScreens(pending, first), second)
+        assertThat(result.array.toArray().asList()).containsExactly(4)
+    }
+
     private fun assertSwap(map: SparseIntArray, from: Int, to: Int) {
         assertThat(map.indexOfKey(from)).isAtLeast(0)
         assertThat(map.get(from)).isEqualTo(to)
