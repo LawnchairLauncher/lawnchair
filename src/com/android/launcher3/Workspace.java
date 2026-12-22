@@ -254,6 +254,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     private final IntSet mScreensEmptiedByRemoval = new IntSet();
 
     private int mPendingScreenRemaps = 0;
+    private int mWorkspaceBindGeneration = 0;
     public boolean mHasOnLayoutBeenCalled = false;
 
     private boolean mWorkspaceFadeInAdjacentScreens;
@@ -717,6 +718,10 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         if (mFirstPagePinnedItem != null) {
             ((ViewGroup) mFirstPagePinnedItem.getParent()).removeView(mFirstPagePinnedItem);
         }
+
+        // Old remap callbacks must not affect the new binding.
+        mWorkspaceBindGeneration++;
+        mPendingScreenRemaps = 0;
 
         // Remove the pages and clear the screen models
         removeAllViews();
@@ -3499,8 +3504,10 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         if (screenSwapMap.size() > 0) {
             mLauncher.getModelWriter().persistWorkspaceScreenOrderSync(getPersistableScreenOrder());
             mPendingScreenRemaps++;
+            int bindGeneration = mWorkspaceBindGeneration;
             mLauncher.getModelWriter().moveWorkspaceScreensInDatabase(
-                    screenSwapMap, () -> onWorkspaceScreenRemapFinished(screenSwapMap));
+                    screenSwapMap, success -> onWorkspaceScreenRemapFinished(
+                            screenSwapMap, bindGeneration, success));
         }
         int remappedDefaultPage = mScreenOrder.indexOf(defaultScreenId);
         if (remappedDefaultPage >= 0 && remappedDefaultPage != defaultPage) {
@@ -3647,16 +3654,34 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     }
 
     @VisibleForTesting
-    static IntSet remapPendingScreens(IntSet pendingScreens, SparseIntArray screenMap) {
+    static IntSet remapPendingScreens(IntSet pendingScreens, SparseIntArray screenMap,
+            IntSet occupiedScreens, boolean success) {
         IntSet remapped = new IntSet();
         for (int screenId : pendingScreens) {
-            remapped.add(screenMap.get(screenId, screenId));
+            int mappedId = screenMap.get(screenId, screenId);
+            if (success && occupiedScreens.contains(screenId)
+                    && !occupiedScreens.contains(mappedId)) {
+                remapped.add(mappedId);
+            } else {
+                remapped.add(screenId);
+            }
         }
         return remapped;
     }
 
-    private void onWorkspaceScreenRemapFinished(SparseIntArray screenMap) {
-        mScreensEmptiedByRemoval.copyFrom(remapPendingScreens(mScreensEmptiedByRemoval, screenMap));
+    private void onWorkspaceScreenRemapFinished(
+            SparseIntArray screenMap, int bindGeneration, boolean success) {
+        if (bindGeneration != mWorkspaceBindGeneration) {
+            return;
+        }
+        IntSet occupiedScreens = new IntSet();
+        for (int i = 0; i < mWorkspaceScreens.size(); i++) {
+            if (mWorkspaceScreens.valueAt(i).getShortcutsAndWidgets().getChildCount() > 0) {
+                occupiedScreens.add(mWorkspaceScreens.keyAt(i));
+            }
+        }
+        mScreensEmptiedByRemoval.copyFrom(remapPendingScreens(
+                mScreensEmptiedByRemoval, screenMap, occupiedScreens, success));
         mPendingScreenRemaps--;
         if (mPendingScreenRemaps == 0 && !mScreensEmptiedByRemoval.isEmpty()) {
             stripEmptyScreens();

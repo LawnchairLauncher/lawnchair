@@ -127,21 +127,35 @@ class WorkspacePageReorderTest {
     }
 
     @Test
-    fun remapPendingScreens_tracksSwappedScreensWithoutDroppingUnchangedOnes() {
-        val pending = IntSet.wrap(2, 4)
-        val swap = Workspace.createPageGroupSwapMap(IntArray.wrap(0, 1, 2, 3, 4), 2, 3, 1)
-        val remapped = Workspace.remapPendingScreens(pending, swap)
-        assertThat(remapped.array.toArray().asList()).containsExactly(3, 4).inOrder()
+    fun remapPendingScreens_preservesLayoutWhenBothPagesRemainEmpty() {
+        val pending = IntSet.wrap(2)
+        val swap = Workspace.createPageGroupSwapMap(IntArray.wrap(0, 1, 2, 3), 2, 3, 1)
+        val result = Workspace.remapPendingScreens(pending, swap, IntSet(), true)
+        assertThat(result.array.toArray().asList()).containsExactly(2)
     }
 
     @Test
-    fun remapPendingScreens_appliesSuccessiveSwaps() {
+    fun remapPendingScreens_tracksEmptyPageAfterOccupiedPageIsRebound() {
         val pending = IntSet.wrap(2)
-        val order = IntArray.wrap(0, 1, 2, 3, 4)
-        val first = Workspace.createPageGroupSwapMap(order, 2, 3, 1)
-        val second = Workspace.createPageGroupSwapMap(order, 3, 4, 1)
-        val result = Workspace.remapPendingScreens(Workspace.remapPendingScreens(pending, first), second)
-        assertThat(result.array.toArray().asList()).containsExactly(4)
+        val swap = Workspace.createPageGroupSwapMap(IntArray.wrap(0, 1, 2, 3), 2, 3, 1)
+        val result = Workspace.remapPendingScreens(pending, swap, IntSet.wrap(2), true)
+        assertThat(result.array.toArray().asList()).containsExactly(3)
+    }
+
+    @Test
+    fun remapPendingScreens_keepsOriginalIdentityWhenRemapFails() {
+        val pending = IntSet.wrap(2)
+        val swap = Workspace.createPageGroupSwapMap(IntArray.wrap(0, 1, 2, 3), 2, 3, 1)
+        val result = Workspace.remapPendingScreens(pending, swap, IntSet.wrap(2), false)
+        assertThat(result.array.toArray().asList()).containsExactly(2)
+    }
+
+    @Test
+    fun remapPendingScreens_keepsOriginalIdentityWhenBothPagesAreOccupied() {
+        val pending = IntSet.wrap(2)
+        val swap = Workspace.createPageGroupSwapMap(IntArray.wrap(0, 1, 2, 3), 2, 3, 1)
+        val result = Workspace.remapPendingScreens(pending, swap, IntSet.wrap(2, 3), true)
+        assertThat(result.array.toArray().asList()).containsExactly(2)
     }
 
     private fun assertSwap(map: SparseIntArray, from: Int, to: Int) {

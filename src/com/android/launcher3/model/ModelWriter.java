@@ -231,13 +231,14 @@ public class ModelWriter {
     /**
      * Remaps workspace screen ids for all desktop items using the provided mapping.
      *
-     * @param onComplete optional runnable executed on the main thread after item callbacks are
-     *                   dispatched (always runs, including when there are no item updates).
+     * @param onComplete optional callback executed on the main thread after item callbacks are
+     *                   dispatched, with whether the database remap succeeded.
      */
-    public void moveWorkspaceScreensInDatabase(SparseIntArray screenIdMap, Runnable onComplete) {
+    public void moveWorkspaceScreensInDatabase(SparseIntArray screenIdMap,
+            java.util.function.Consumer<Boolean> onComplete) {
         if (screenIdMap == null || screenIdMap.size() == 0) {
             if (onComplete != null) {
-                mUiExecutor.execute(onComplete);
+                mUiExecutor.execute(() -> onComplete.accept(true));
             }
             return;
         }
@@ -272,7 +273,7 @@ public class ModelWriter {
             } catch (Exception e) {
                 Log.e(TAG, "Failed to remap workspace screens", e);
                 if (onComplete != null) {
-                    mUiExecutor.execute(onComplete);
+                    mUiExecutor.execute(() -> onComplete.accept(false));
                 }
                 return;
             }
@@ -303,7 +304,7 @@ public class ModelWriter {
                     notifyOtherCallbacks(c -> c.bindItemsUpdated(updates));
                 }
                 if (onComplete != null) {
-                    onComplete.run();
+                    onComplete.accept(true);
                 }
             });
         }));
