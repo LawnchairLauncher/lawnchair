@@ -2,6 +2,8 @@ package app.lawnchair.backup
 
 import android.annotation.SuppressLint
 import android.app.WallpaperManager
+import android.appwidget.AppWidgetManager
+import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.graphics.Bitmap
@@ -25,6 +27,7 @@ import com.android.launcher3.LauncherSettings
 import com.android.launcher3.R
 import com.android.launcher3.model.DeviceGridState
 import com.android.launcher3.model.ModelDbController
+import com.android.launcher3.model.data.LauncherAppWidgetInfo
 import com.android.launcher3.provider.RestoreDbTask
 import com.google.protobuf.Timestamp
 import java.io.File
@@ -142,6 +145,7 @@ class LawnchairBackup(
         private const val PENDING_RESTORE_DIR_NAME = "pending_restore"
         private const val PENDING_RESTORE_READY_FILE_NAME = "ready"
         private const val PENDING_RESTORE_FINISH_FILE_NAME = "pending_restore_finish.pb"
+        private const val BACKUP_INSTALLATION_ID_FILE_NAME = "backup_installation_id"
         private const val RESTORING_SUFFIX = ".restoring"
         private const val STARTED_SUFFIX = ".started"
         private const val FINISH_DONE = "done"
@@ -469,8 +473,14 @@ class LawnchairBackup(
                 val info = started.inputStream().use { BackupInfo.parseFrom(it) }
                 DeviceGridState(info.gridState).writeToPrefs(context, true)
                 // performRestore reports most failures by returning false rather than throwing.
-                check(RestoreDbTask.performRestore(context, ModelDbController(context))) {
+                val dbController = ModelDbController(context)
+                check(RestoreDbTask.performRestore(context, dbController)) {
                     "The restored launcher database failed verification"
+                }
+                val isSameInstallation = info.sourceInstallId.isNotBlank() &&
+                    info.sourceInstallId == getBackupInstallationId(context)
+                if (isSameInstallation) {
+                    restoreExistingWidgetBindings(context, dbController)
                 }
             } catch (t: Throwable) {
                 Log.e(TAG, "Failed to finish restoring the backup; dropping the restored layout", t)
@@ -583,6 +593,66 @@ class LawnchairBackup(
             }
         }
 
+        /**
+         * A backup can still refer to live AppWidget IDs. Keep those IDs only when Android
+         * confirms they remain bound to the same provider, other restores need the normal
+         * reconfiguration.
+         *
+         * @since Lawnchair 16
+         */
+        private fun restoreExistingWidgetBindings(context: Context, controller: ModelDbController) {
+            val appWidgetManager = AppWidgetManager.getInstance(context)
+            val db = controller.db
+            val rows = mutableListOf<Long>()
+            db.query(
+                LauncherSettings.Favorites.TABLE_NAME,
+                arrayOf(
+                    LauncherSettings.Favorites._ID,
+                    LauncherSettings.Favorites.APPWIDGET_ID,
+                    LauncherSettings.Favorites.APPWIDGET_PROVIDER,
+                ),
+                "itemType = ?",
+                arrayOf(LauncherSettings.Favorites.ITEM_TYPE_APPWIDGET.toString()),
+                null,
+                null,
+                null,
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    val itemId = cursor.getLong(0)
+                    val appWidgetId = cursor.getInt(1)
+                    val savedProvider = cursor.getString(2) ?: continue
+                    val currentProvider = runCatching {
+                        appWidgetManager.getAppWidgetInfo(appWidgetId)?.provider?.flattenToString()
+                    }.getOrNull()
+                    if (savedProvider == currentProvider) rows += itemId
+                }
+            }
+
+            val values = ContentValues().apply {
+                put(LauncherSettings.Favorites.RESTORED, LauncherAppWidgetInfo.RESTORE_COMPLETED)
+            }
+            rows.forEach { itemId ->
+                db.update(
+                    LauncherSettings.Favorites.TABLE_NAME,
+                    values,
+                    "_id = ?",
+                    arrayOf(itemId.toString()),
+                )
+            }
+        }
+
+        private fun getBackupInstallationId(context: Context): String {
+            val idFile = File(context.noBackupFilesDir, BACKUP_INSTALLATION_ID_FILE_NAME)
+            val existingId = runCatching {
+                idFile.takeIf { it.isFile }?.readText()?.trim()
+            }.getOrNull()
+            if (!existingId.isNullOrBlank()) return existingId
+            val newId = UUID.randomUUID().toString()
+            idFile.parentFile?.mkdirs()
+            idFile.writeText(newId)
+            return newId
+        }
+
         private fun swapDir(context: Context) = File(context.filesDir, SWAP_DIR_NAME)
 
         private fun databasesDir(context: Context) = context.getDatabasePath(LAUNCHER_DB_FILE_NAME).parentFile!!
@@ -605,6 +675,7 @@ class LawnchairBackup(
                 .setCreatedAt(createdAt)
                 .setContents(contents)
                 .setGridState(DeviceGridState(idp).toProtoMessage())
+                .setSourceInstallId(getBackupInstallationId(context))
                 .setPreviewWidth(screenshotBitmap.width)
                 .setPreviewHeight(screenshotBitmap.height)
                 .setPreviewDarkText(wallpaperSupportsDarkText)
