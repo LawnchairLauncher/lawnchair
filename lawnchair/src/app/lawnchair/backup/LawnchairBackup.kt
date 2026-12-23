@@ -589,7 +589,9 @@ class LawnchairBackup(
          */
         fun isRollbackPending(context: Context): Boolean {
             val swapDir = swapDir(context)
-            if (swapDir.list().isNullOrEmpty()) return false
+            // A directory that can't be listed may still hold files to put back.
+            val entries = swapDir.list() ?: return swapDir.exists()
+            if (entries.isEmpty()) return false
             return !File(swapDir, SWAP_COMMITTED_FILE_NAME).exists() && !File(swapDir, SWAP_RETURNED_FILE_NAME).exists()
         }
 

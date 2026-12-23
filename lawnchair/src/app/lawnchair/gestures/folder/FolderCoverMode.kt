@@ -137,12 +137,16 @@ object FolderCoverMode {
 
     /**
      * The folder ids in the layouts Lawn Deck keeps aside (see
-     * [LawndeckManager.savedLayoutDatabases]), or null when one of them can't be read, so nothing
-     * is pruned that time.
+     * [LawndeckManager.savedLayoutDatabases]), or null when they can't be listed or one of them
+     * can't be read, so nothing is pruned that time.
      */
     private fun savedLayoutFolderIds(context: Context): Set<Int>? {
         val ids = mutableSetOf<Int>()
-        for (file in LawndeckManager.savedLayoutDatabases(context)) {
+        val files = LawndeckManager.savedLayoutDatabases(context) ?: run {
+            Log.w(TAG, "Can't list the saved layouts; not pruning folder gestures")
+            return null
+        }
+        for (file in files) {
             try {
                 SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
                     db.rawQuery(
