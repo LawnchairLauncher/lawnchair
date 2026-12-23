@@ -292,7 +292,7 @@ import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import app.lawnchair.LawnchairApp;
-import app.lawnchair.folder.FolderCoverMode;
+import app.lawnchair.gestures.folder.FolderCoverMode;
 
 /**
  * Default launcher application.

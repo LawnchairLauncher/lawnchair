@@ -131,7 +131,7 @@ sealed class GestureHandlerConfig {
 
     /**
      * Opens a cover-mode folder. Only offered for a cover-mode folder's own swipe gestures, which
-     * perform it themselves (see [app.lawnchair.folder.FolderCoverModeGestureListener]); it does
+     * perform it themselves (see [app.lawnchair.gestures.folder.FolderCoverModeGestureListener]); it does
      * nothing when run through [createHandler].
      */
     @Serializable

@@ -533,7 +533,7 @@ class PreferenceManager2 @Inject constructor(
         onSet = { reloadHelper.reloadGrid() },
     )
 
-    /** Start every newly created folder in cover mode (see [app.lawnchair.folder.FolderCoverMode]). */
+    /** Start every newly created folder in cover mode (see [app.lawnchair.gestures.folder.FolderCoverMode]). */
     val newFoldersUseCoverMode = preference(
         key = booleanPreferencesKey(name = "new_folders_use_cover_mode"),
         defaultValue = false,

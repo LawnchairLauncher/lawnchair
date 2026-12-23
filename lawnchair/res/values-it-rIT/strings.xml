@@ -335,18 +335,19 @@
     <!-- Icon pack settings -->
     <string name="icon_pack">Pacchetto icone</string>
     <string name="get_more_icon_packs">Get more icons</string>
-    <string name="fallback_icon_source_title">Fallback icon source</string>
+    <string name="themed_icons_system">Icons from supported apps</string>
+    <string name="themed_icons_source_title">Themed icon pack</string>
+    <string name="what_to_apply_first">What to apply first</string>
     <string name="system_icons">Icone di sistema</string>
     <string name="force_monochrome_label">Forza monocromatico</string>
     <string name="force_monochrome_description">Ricolora le app non supportate con il colore primario attuale.</string>
     <string name="enforce_themed_icons_title">Enforce themed icons</string>
-    <string name="enforce_themed_icons_description">Even to unsupported apps (not recommended)</string>
+    <string name="enforce_themed_icons_description">Restyle unsupported apps to match themed icons</string>
     <string name="themed_icon_title">Icone a tema</string>
-    <string name="themed_icons_description">Adapt supported app icons to match your device\'s theme and color scheme. These icons are applied on top of your existing icon packs.</string>
+    <string name="themed_icons_description">Themes supported app icons to match your color scheme</string>
     <string name="themed_icons_off_label">Disattivate</string>
     <string name="themed_icons_home_label">Schermata Home</string>
     <string name="themed_icons_home_and_drawer_label">Schermata Home e menu delle app</string>
-    <string name="themed_icons_no_fallback">No fallback</string>
     <string name="lawnicons_not_installed_description">Nessun pacchetto icone supportato</string>
     <string name="advanced_icon_settings_title">Advanced icon settings</string>
     <string name="reshape_unthemed_icons_title">Reshape unthemed icons</string>
@@ -588,10 +589,9 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">Rotazione della schermata Home</string>
     <string name="home_screen_rotation_description">Permetti la rotazione della schermata home quando il dispositivo è ruotato</string>
-    <string name="pan_to_move_icon_label">Tilt to swipe pages</string>
-    <string name="pan_to_move_icon_description">Tilt your phone left or right to move between pages during rearrangement of apps/widgets</string>
+    <string name="pan_to_move_icon_label">Tilt to switch pages</string>
+    <string name="pan_to_move_icon_description">When moving items, tilt left for the previous page or right for the next page</string>
     <string name="pan_to_move_sensitivity_label">Tilt sensitivity</string>
-    <string name="pan_to_move_sensor_unavailable">Pan to move is unavailable because no motion sensor could be registered.</string>
     <string name="auto_updater_label">Controlla automaticamente la disponibilità di aggiornamenti</string>
     <string name="auto_updater_description">Controlla la disponibilità di aggiornamenti nighly quando apri la pagina \'about\'</string>
     <string name="live_information_label">Informazioni live</string>

@@ -1,4 +1,4 @@
-package app.lawnchair.folder
+package app.lawnchair.gestures.folder
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
