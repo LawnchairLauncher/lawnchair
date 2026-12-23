@@ -7,6 +7,7 @@ import android.provider.BaseColumns
 import android.util.Log
 import android.view.View
 import androidx.core.content.edit
+import app.lawnchair.backup.LawnchairBackup
 import app.lawnchair.deck.LawndeckManager
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
@@ -93,15 +94,19 @@ object FolderCoverMode {
      * Drops the stored swipe gestures of folders that no longer exist (deleted, or re-created with
      * new ids, e.g. by a grid size change). Called after a bind. The folders come from the loaded
      * model, not the placed views, so a folder that's only out of view (e.g. on a dock page a
-     * vertical dock doesn't show) keeps its gestures, and from the layouts Lawn Deck keeps aside. Not while the home screen has a default
-     * layout's folders: that layout is only taken as the user's once its folders change, or
-     * another layout replaces it.
+     * vertical dock doesn't show) keeps its gestures, and from the layouts Lawn Deck keeps aside.
+     * Not while the home screen has a default layout's folders: that layout is only taken as the
+     * user's once its folders change, or another layout replaces it. Not at all while a restore
+     * that didn't complete can still put the earlier layout back
+     * ([LawnchairBackup.isRollbackPending]).
      */
     fun pruneGestures(launcher: Launcher) {
         val context = launcher.applicationContext
         launcher.model.loadAsync { dataModel ->
             // Runs on the model thread; without a loaded model, nothing is known to be gone.
             dataModel ?: return@loadAsync
+            // The layout in place may only stand in until the earlier one goes back.
+            if (LawnchairBackup.isRollbackPending(context)) return@loadAsync
             // The stored gestures first: one saved after this, e.g. for a new folder, is never pruned.
             val prefs = PreferenceManager2.getInstance(context)
             val storedKeys = prefs.folderGestureKeys()

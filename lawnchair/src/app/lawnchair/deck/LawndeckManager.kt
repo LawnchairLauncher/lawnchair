@@ -290,9 +290,16 @@ class LawndeckManager(private val context: Context) {
             return File(context.getDatabasePath(dbName).parent, "${suffix}_$dbName")
         }
 
-        /** The saved layouts that switching Lawn Deck on or off would bring back. */
-        fun savedLayoutDatabases(context: Context): List<File> = listOf(BACKUP_ORIGINAL, BACKUP_LAWNDECK)
-            .map { backupDbFile(context, it) }
-            .filter { it.exists() }
+        /**
+         * The saved layouts that switching Lawn Deck on or off can bring back, for every grid size:
+         * one saved under another grid comes back after switching to that grid again.
+         */
+        fun savedLayoutDatabases(context: Context): List<File> {
+            val prefixes = listOf(BACKUP_ORIGINAL, BACKUP_LAWNDECK).map { "${it}_" }
+            val dir = backupDbFile(context, BACKUP_ORIGINAL).parentFile ?: return emptyList()
+            return dir.listFiles { file ->
+                file.isFile && file.name.endsWith(".db") && prefixes.any { file.name.startsWith(it) }
+            }.orEmpty().toList()
+        }
     }
 }
