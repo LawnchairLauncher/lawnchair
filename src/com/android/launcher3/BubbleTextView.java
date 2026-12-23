@@ -313,6 +313,9 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
             // widget_selection or shortcut_popup
             defaultIconSize = mDeviceProfile.iconSizePx;
         }
+        if (mDisplay == DISPLAY_FOLDER || mDisplay == DISPLAY_DRAWER_FOLDER) {
+            LawnchairUtilsKt.overrideFolderTextColor(this);
+        }
         FontManager.INSTANCE.get(context).overrideFont(this, attrs);
 
         mIconSize = a.getDimensionPixelSize(R.styleable.BubbleTextView_iconSizeOverride,

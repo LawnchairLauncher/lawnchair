@@ -31,6 +31,7 @@ import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.drawable.BitmapDrawable
@@ -237,6 +238,35 @@ fun resolveFolderBackgroundColor(context: Context): Int {
     } else {
         ColorTokens.FolderBackgroundColor.resolveColor(context)
     }
+}
+
+/**
+ * Whether the content of an open folder needs the colors for a dark background,
+ * or `null` without a custom folder color, as the colors of the theme fit then.
+ */
+private fun isCustomFolderDark(context: Context): Boolean? {
+    val custom = getCustomFolderColor(context)
+    if (custom == 0) return null
+    // The wallpaper is visible behind a folder that isn't opaque, its dark-text hint stands in for its color.
+    val wallpaper = if (Themes.getAttrBoolean(context, R.attr.isWorkspaceDarkText)) Color.WHITE else Color.BLACK
+    val background = ColorUtils.compositeColors(
+        ColorUtils.setAlphaComponent(custom, getFolderBackgroundAlpha(context)),
+        wallpaper,
+    )
+    return ColorUtils.calculateContrast(context.getColor(R.color.folder_text_color_dark), background) >
+        ColorUtils.calculateContrast(context.getColor(R.color.folder_text_color_light), background)
+}
+
+/** Keeps the text on an open folder, and its hint if there is one, readable on a custom folder color. */
+fun overrideFolderTextColor(textView: TextView) {
+    val context = textView.context
+    val isDark = isCustomFolderDark(context) ?: return
+    textView.setTextColor(
+        context.getColor(if (isDark) R.color.folder_text_color_dark else R.color.folder_text_color_light),
+    )
+    textView.setHintTextColor(
+        context.getColor(if (isDark) R.color.folder_hint_text_color_dark else R.color.folder_hint_text_color_light),
+    )
 }
 
 /** Get the actual folder anim duration with user's speed setting applied in milliseconds */
