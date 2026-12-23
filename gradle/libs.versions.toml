@@ -13,6 +13,7 @@ dagger = "2.61"
 libsu = "6.0.0"
 refine = "4.4.0"
 exifinterface = "1.4.2"
+androidsvg = "1.4"
 
 guava = "33.7.2-jre"
 junitVersion = "4.13.2"
@@ -146,6 +147,7 @@ ktlint = "com.pinterest.ktlint:ktlint-cli:1.8.0"
 composeRules = "io.nlopez.compose.rules:ktlint:0.6.10"
 google-guava = { group = "com.google.guava", name = "guava", version.ref = "guava" }
 androidx-exifinterface = { group = "androidx.exifinterface", name = "exifinterface", version.ref = "exifinterface" }
+androidsvg = { group = "com.caverock", name = "androidsvg-aar", version.ref = "androidsvg" }
 
 # Testing (Merged)
 google-truth = { group = "com.google.truth", name = "truth", version.ref = "truth" }

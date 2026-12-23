@@ -2,21 +2,30 @@ package app.lawnchair.icons.iconpack
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.Matrix
-import android.graphics.drawable.BitmapDrawable
+import android.graphics.Paint
 import android.graphics.drawable.Drawable
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.util.Log
 import androidx.exifinterface.media.ExifInterface
 import app.lawnchair.icons.ClockMetadata
+import app.lawnchair.icons.ExtendedBitmapDrawable
 import app.lawnchair.icons.LocalAdaptiveIconDrawable
 import app.lawnchair.icons.picker.IconEntry
 import app.lawnchair.icons.picker.IconPickerCategory
+import app.lawnchair.theme.ThemeProvider
+import app.lawnchair.theme.UiColorMode
+import app.lawnchair.theme.color.tokens.ColorTokens
 import com.android.launcher3.R
+import com.android.launcher3.icons.mono.ThemedIconDrawable
 import java.io.File
 import java.io.FileOutputStream
+import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -49,8 +58,36 @@ class LocalIconPack(context: Context) : IconPack(context, PACKAGE_NAME) {
         val file = File(customIconsDir, iconEntry.name)
         if (!file.exists()) return null
         return try {
-            val bitmap = BitmapFactory.decodeFile(file.absolutePath) ?: return null
-            LocalAdaptiveIconDrawable(context, bitmap)
+            val decoded = BitmapFactory.decodeFile(file.absolutePath) ?: return null
+            val isVector = isVectorIconName(iconEntry.name)
+            val isTransparent = isTransparentIconName(iconEntry.name)
+            val bitmap = if (isVector) {
+                val accentColor = resolveLauncherAccentColor(context)
+                val tinted = LocalVectorParser.applyAccentTint(decoded, accentColor)
+                if (tinted !== decoded && !decoded.isRecycled) {
+                    decoded.recycle()
+                }
+                if (!isTransparent) {
+                    val bgColor = resolveVectorSolidBackgroundColor(context)
+                    val composited = Bitmap.createBitmap(tinted.width, tinted.height, Bitmap.Config.ARGB_8888)
+                    val canvas = Canvas(composited)
+                    canvas.drawColor(bgColor)
+                    canvas.drawBitmap(tinted, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+                    if (!tinted.isRecycled) {
+                        tinted.recycle()
+                    }
+                    composited
+                } else {
+                    tinted
+                }
+            } else {
+                decoded
+            }
+            if (isTransparent) {
+                ExtendedBitmapDrawable(context.resources, bitmap, isFromIconPack = true)
+            } else {
+                LocalAdaptiveIconDrawable(context, bitmap)
+            }
         } catch (t: Throwable) {
             Log.e(TAG, "Failed to decode local icon from ${file.absolutePath}", t)
             null
@@ -62,7 +99,149 @@ class LocalIconPack(context: Context) : IconPack(context, PACKAGE_NAME) {
     companion object {
         const val PACKAGE_NAME = "#local#"
         const val CUSTOM_ICONS_DIR = "custom_icons"
+        const val VECTOR_ICON_PREFIX = "vec_"
+        const val VECTOR_TRANSPARENT_PREFIX = "vec_t_"
+        const val VECTOR_SOLID_PREFIX = "vec_s_"
+        const val IMAGE_TRANSPARENT_PREFIX = "img_t_"
+        const val SOURCE_PREFIX = "src_"
         private const val TAG = "LocalIconPack"
+
+        fun isVectorIconName(name: String): Boolean = name.startsWith(VECTOR_ICON_PREFIX)
+
+        fun isTransparentIconName(name: String): Boolean {
+            return name.startsWith(VECTOR_TRANSPARENT_PREFIX) ||
+                name.startsWith(IMAGE_TRANSPARENT_PREFIX) ||
+                (name.startsWith(VECTOR_ICON_PREFIX) && !name.startsWith(VECTOR_SOLID_PREFIX))
+        }
+
+        fun deleteIconFiles(context: Context, drawableName: String) {
+            val customIconsDir = File(context.filesDir, CUSTOM_ICONS_DIR)
+            val iconFile = File(customIconsDir, drawableName)
+            if (iconFile.exists()) {
+                iconFile.delete()
+            }
+            val srcFile = File(customIconsDir, "$SOURCE_PREFIX$drawableName")
+            if (srcFile.exists()) {
+                srcFile.delete()
+            }
+        }
+
+        fun loadSourceBitmapForEditing(context: Context, drawableName: String): Bitmap? {
+            return try {
+                val customIconsDir = File(context.filesDir, CUSTOM_ICONS_DIR)
+                val srcFile = File(customIconsDir, "$SOURCE_PREFIX$drawableName")
+                val targetFile = if (srcFile.exists()) srcFile else File(customIconsDir, drawableName)
+                if (!targetFile.exists()) return null
+                BitmapFactory.decodeFile(targetFile.absolutePath)
+            } catch (t: Throwable) {
+                Log.e(TAG, "Failed to decode source bitmap for $drawableName", t)
+                null
+            }
+        }
+
+        fun saveSourceBitmap(context: Context, targetFileName: String, sourceBitmap: Bitmap) {
+            try {
+                val customIconsDir = File(context.filesDir, CUSTOM_ICONS_DIR).apply { mkdirs() }
+                val srcFile = File(customIconsDir, "$SOURCE_PREFIX$targetFileName")
+                var success = false
+                FileOutputStream(srcFile).use { out ->
+                    success = sourceBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                }
+                if (!success) {
+                    srcFile.delete()
+                }
+            } catch (t: Throwable) {
+                Log.w(TAG, "Failed to save source bitmap for $targetFileName", t)
+            }
+        }
+
+        fun copySourceBitmap(context: Context, fromDrawableName: String, toDrawableName: String) {
+            try {
+                val customIconsDir = File(context.filesDir, CUSTOM_ICONS_DIR)
+                val fromSrc = File(customIconsDir, "$SOURCE_PREFIX$fromDrawableName")
+                val source = if (fromSrc.exists()) fromSrc else File(customIconsDir, fromDrawableName)
+                if (!source.exists()) return
+                val dest = File(customIconsDir, "$SOURCE_PREFIX$toDrawableName")
+                source.copyTo(dest, overwrite = true)
+            } catch (t: Throwable) {
+                Log.w(TAG, "Failed to copy source bitmap from $fromDrawableName to $toDrawableName", t)
+            }
+        }
+
+        fun isPngUri(context: Context, uri: Uri): Boolean {
+            return try {
+                val mime = context.contentResolver.getType(uri)?.lowercase(Locale.ROOT)
+                if (mime == "image/png" || mime == "image/x-png") return true
+                val name = context.contentResolver.query(
+                    uri,
+                    arrayOf(OpenableColumns.DISPLAY_NAME),
+                    null,
+                    null,
+                    null,
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                } ?: uri.lastPathSegment
+                if (name?.lowercase(Locale.ROOT)?.endsWith(".png") == true) return true
+                // Fall back to PNG magic bytes header.
+                val header = ByteArray(8)
+                val read = context.contentResolver.openInputStream(uri)?.use { it.read(header) } ?: 0
+                read == 8 &&
+                    header[0] == 0x89.toByte() &&
+                    header[1] == 0x50.toByte() &&
+                    header[2] == 0x4E.toByte() &&
+                    header[3] == 0x47.toByte() &&
+                    header[4] == 0x0D.toByte() &&
+                    header[5] == 0x0A.toByte() &&
+                    header[6] == 0x1A.toByte() &&
+                    header[7] == 0x0A.toByte()
+            } catch (_: Throwable) {
+                false
+            }
+        }
+
+        fun resolveLauncherAccentColor(context: Context): Int {
+            val themeProvider = ThemeProvider.INSTANCE.get(context)
+            val isDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+            val uiColorMode = if (isDark) UiColorMode.Dark else UiColorMode.Light
+            return ColorTokens.ColorAccent.resolveColor(context, themeProvider.colorScheme, uiColorMode)
+        }
+
+        fun resolveVectorSolidBackgroundColor(context: Context): Int {
+            return try {
+                ThemedIconDrawable.getColors(context)[0]
+            } catch (_: Throwable) {
+                val isDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                    Configuration.UI_MODE_NIGHT_YES
+                if (isDark) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+            }
+        }
+
+        fun loadVectorForCropping(context: Context, uri: Uri): LocalVectorGraphic? {
+            return LocalVectorParser.load(context, uri)
+        }
+
+        fun saveVectorMaskBitmap(
+            context: Context,
+            bitmap: Bitmap,
+            useTransparent: Boolean = true,
+            knownHasTransparency: Boolean? = null,
+            knownBgLuminance: Float? = null,
+        ): String? {
+            val maskBitmap = LocalVectorParser.extractVectorMask(
+                bitmap,
+                knownHasTransparency = knownHasTransparency,
+                knownBgLuminance = knownBgLuminance,
+            )
+            val prefix = if (useTransparent) VECTOR_TRANSPARENT_PREFIX else VECTOR_SOLID_PREFIX
+            return try {
+                saveSquareBitmap(context, maskBitmap, filePrefix = prefix)
+            } finally {
+                if (!maskBitmap.isRecycled) {
+                    maskBitmap.recycle()
+                }
+            }
+        }
 
         fun loadBitmapForCropping(context: Context, uri: Uri): Bitmap? {
             return try {
@@ -78,7 +257,11 @@ class LocalIconPack(context: Context) : IconPack(context, PACKAGE_NAME) {
             }
         }
 
-        fun saveSquareBitmap(context: Context, bitmap: Bitmap): String? {
+        fun saveSquareBitmap(
+            context: Context,
+            bitmap: Bitmap,
+            filePrefix: String = "",
+        ): String? {
             return try {
                 val finalBitmap = if (bitmap.width != 512 || bitmap.height != 512) {
                     Bitmap.createScaledBitmap(bitmap, 512, 512, true)
@@ -86,7 +269,7 @@ class LocalIconPack(context: Context) : IconPack(context, PACKAGE_NAME) {
                     bitmap
                 }
                 val customIconsDir = File(context.filesDir, CUSTOM_ICONS_DIR).apply { mkdirs() }
-                val fileName = "${UUID.randomUUID()}.png"
+                val fileName = "$filePrefix${UUID.randomUUID()}.png"
                 val file = File(customIconsDir, fileName)
                 var success = false
                 FileOutputStream(file).use { out ->

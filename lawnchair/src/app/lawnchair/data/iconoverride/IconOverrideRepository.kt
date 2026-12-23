@@ -60,10 +60,7 @@ class IconOverrideRepository @Inject constructor(
         _overridesMap = _overridesMap + (target to item)
         updatePackageQueue.offer(target)
         if (existing?.packPackageName == LocalIconPack.PACKAGE_NAME && existing.drawableName != item.drawableName) {
-            val oldFile = java.io.File(context.filesDir, "${LocalIconPack.CUSTOM_ICONS_DIR}/${existing.drawableName}")
-            if (oldFile.exists()) {
-                oldFile.delete()
-            }
+            LocalIconPack.deleteIconFiles(context, existing.drawableName)
         }
     }
 
@@ -73,10 +70,7 @@ class IconOverrideRepository @Inject constructor(
         _overridesMap = _overridesMap - target
         updatePackageQueue.offer(target)
         if (existing?.packPackageName == LocalIconPack.PACKAGE_NAME) {
-            val oldFile = java.io.File(context.filesDir, "${LocalIconPack.CUSTOM_ICONS_DIR}/${existing.drawableName}")
-            if (oldFile.exists()) {
-                oldFile.delete()
-            }
+            LocalIconPack.deleteIconFiles(context, existing.drawableName)
         }
     }
 

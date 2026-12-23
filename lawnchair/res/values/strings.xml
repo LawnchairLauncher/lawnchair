@@ -352,8 +352,25 @@
     <!-- Icon picker -->
     <string name="icon_picker_default_category">Icons</string>
     <string name="icon_picker_reset_to_default">Reset to default</string>
+    <string name="icon_picker_crop_and_edit">Crop and edit icon</string>
     <string name="icon_pack_external_picker">Open external picker</string>
     <string name="select_image_from_local_folder">Select image from local folder</string>
+    <string name="select_vector_from_local_folder">Select vector image (SVG, EPS, etc.)</string>
+    <string name="select_vector_from_local_folder_description">Tinted with launcher accent color</string>
+    <string name="select_vector_clipboard_svg_detected">SVG detected in clipboard · Tap to paste or choose file</string>
+    <string name="select_vector_clipboard_vector_detected">Vector detected in clipboard · Tap to paste or choose file</string>
+    <string name="vector_source_dialog_title">Import vector</string>
+    <string name="vector_source_paste_svg">Paste SVG from clipboard</string>
+    <string name="vector_source_paste_vector_xml">Paste vector XML from clipboard</string>
+    <string name="vector_source_paste_eps">Paste EPS from clipboard</string>
+    <string name="vector_source_choose_file">Upload SVG / vector file</string>
+    <string name="local_vector_load_failed">Couldn\'t load vector file</string>
+    <string name="local_icon_label">Local image</string>
+    <string name="local_vector_label">Local vector</string>
+    <string name="use_transparent_icon">Use transparent icon</string>
+    <string name="use_transparent_icon_description">Keep transparency without a background</string>
+    <string name="crop_snap_to_center">Magnet snap to center</string>
+    <string name="crop_snap_to_center_description">Snap image to X and Y center axes</string>
     <string name="crop_icon">Crop icon</string>
     <string name="crop_icon_description">Move and zoom to frame the icon</string>
     <string name="crop_icon_save">Save</string>

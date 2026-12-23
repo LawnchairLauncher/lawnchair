@@ -29,7 +29,9 @@ import androidx.core.content.getSystemService
 import app.lawnchair.data.iconoverride.IconOverrideRepository
 import app.lawnchair.icons.iconpack.IconPack
 import app.lawnchair.icons.iconpack.IconPackProvider
+import app.lawnchair.icons.iconpack.LocalIconPack
 import app.lawnchair.icons.picker.IconEntry
+import app.lawnchair.icons.picker.IconPickerItem
 import app.lawnchair.icons.picker.IconType
 import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.util.MultiSafeCloseable
@@ -92,10 +94,12 @@ class LawnchairIconProvider @Inject constructor(
             _themeMap!!
         }
 
-    private fun resolveIconEntry(componentName: ComponentName, user: UserHandle): IconEntry? {
-        val componentKey = ComponentKey(componentName, user)
+    private fun resolveIconEntry(
+        componentName: ComponentName,
+        user: UserHandle,
+        overrideItem: IconPickerItem? = overrideRepo.overridesMap[ComponentKey(componentName, user)],
+    ): IconEntry? {
         // first look for user-overridden icon
-        val overrideItem = overrideRepo.overridesMap[componentKey]
         if (overrideItem != null) {
             return overrideItem.toIconEntry()
         }
@@ -144,13 +148,12 @@ class LawnchairIconProvider @Inject constructor(
         val packageName = appInfo.packageName
         val user = UserHandle.getUserHandleForUid(appInfo.uid)
         val componentName = resolveComponentName(info, appInfo, user)
+        val overrideItem = componentName?.let {
+            overrideRepo.overridesMap[ComponentKey(it, user)]
+        }
 
-        var iconEntry: IconEntry? = null
-        val componentKey = componentName?.let { ComponentKey(it, user) }
-        val hasOverride = componentKey != null && overrideRepo.overridesMap.containsKey(componentKey)
-
-        if (componentName != null) {
-            iconEntry = resolveIconEntry(componentName, user)
+        val iconEntry = componentName?.let {
+            resolveIconEntry(it, user, overrideItem)
         }
 
         var iconPackEntry = iconEntry
@@ -162,7 +165,7 @@ class LawnchairIconProvider @Inject constructor(
         val systemIcon = super.getIcon(info, appInfo, iconDpi)
         val baseIcon = iconPackIcon ?: systemIcon
 
-        if (hasOverride) {
+        if (overrideItem?.packPackageName == LocalIconPack.PACKAGE_NAME && iconPackIcon != null) {
             return baseIcon
         }
 
@@ -242,6 +245,13 @@ class LawnchairIconProvider @Inject constructor(
         } else {
             ""
         }
+        val vectorAccentState = if (
+            overrideState.contains("${LocalIconPack.PACKAGE_NAME}/${LocalIconPack.VECTOR_ICON_PREFIX}")
+        ) {
+            ",va=${LocalIconPack.resolveLauncherAccentColor(context)}"
+        } else {
+            ""
+        }
         return "$base|lc:" +
             "ip=${iconPackPref.get()}," +
             "tip=${themedIconSourcePref.get()}," +
@@ -249,7 +259,7 @@ class LawnchairIconProvider @Inject constructor(
             "dti=${prefs.drawerThemedIcons.get()}," +
             "fm=${prefs.forceIconMonochrome.get()}," +
             "ptis=$prioritizeThemedIconSource," +
-            "ov=$overrideState"
+            "ov=$overrideState$vectorAccentState"
     }
 
     override fun getThemeDataForPackage(packageName: String?): ThemeData? {
