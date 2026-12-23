@@ -97,7 +97,10 @@ import com.android.launcher3.views.FloatingIconViewCompanion;
 import com.android.launcher3.widget.PendingAddShortcutInfo;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Predicate;
 
 import app.lawnchair.gestures.folder.FolderCoverMode;
@@ -534,10 +537,12 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         boolean hadDot = hasDot();
         mDotInfo.reset();
         int coverCount = 0;
+        // An app and its pinned shortcuts share one DotInfo; count it once.
+        Set<DotInfo> counted = Collections.newSetFromMap(new IdentityHashMap<>());
         for (ItemInfo si : mInfo.getContents()) {
             DotInfo itemDot = mActivity.getDotInfoForItem(si);
             mDotInfo.addDotInfo(itemDot);
-            if (itemDot != null) coverCount += itemDot.getNotificationCount();
+            if (itemDot != null && counted.add(itemDot)) coverCount += itemDot.getNotificationCount();
         }
         mCoverNotificationCount = Math.min(coverCount, DotInfo.MAX_COUNT);
         boolean isDotted = hasDot();
