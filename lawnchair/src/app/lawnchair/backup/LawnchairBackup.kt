@@ -95,30 +95,57 @@ class LawnchairBackup(
                 wallpaperManager.setBitmap(BitmapFactory.decodeStream(it))
             }
         }
-        readZip(
-            handlers = handlers,
-            prefixHandlers = if (stageLayout) {
-                mapOf(
-                    CUSTOM_ICONS_PREFIX to { entryName, input ->
-                        val relName = entryName.removePrefix(CUSTOM_ICONS_PREFIX)
-                        if (isSafeCustomIconFileName(relName)) {
-                            val outFile = File(File(stagingDir, LocalIconPack.CUSTOM_ICONS_DIR), relName)
-                            outFile.parentFile?.mkdirs()
-                            outFile.outputStream().use { out -> input.copyTo(out) }
-                        }
-                    },
-                )
-            } else {
-                emptyMap()
-            },
-        )
-        if (stageLayout) {
-            withContext(Dispatchers.IO) {
-                File(stagingDir, INFO_FILE_NAME).outputStream().use { info.writeTo(it) }
-                // Written last, so only a completely staged restore is ever applied.
-                // The marker holds an ID for this restore, see rollBackSwap.
-                File(stagingDir, PENDING_RESTORE_READY_FILE_NAME).writeText(UUID.randomUUID().toString())
+        var stagedCustomIconCount = 0
+        var stagedCustomIconBytes = 0L
+        try {
+            readZip(
+                handlers = handlers,
+                prefixHandlers = if (stageLayout) {
+                    mapOf(
+                        CUSTOM_ICONS_PREFIX to { entryName, input ->
+                            val relName = entryName.removePrefix(CUSTOM_ICONS_PREFIX)
+                            if (LocalIconPack.isSafeCustomIconFileName(relName)) {
+                                stagedCustomIconCount++
+                                if (stagedCustomIconCount > MAX_CUSTOM_ICON_ENTRIES) {
+                                    throw IOException("Too many custom icon entries in backup")
+                                }
+                                val remaining = MAX_CUSTOM_ICONS_TOTAL_BYTES - stagedCustomIconBytes
+                                if (remaining <= 0L) {
+                                    throw IOException("Custom icon entries exceed total backup size budget")
+                                }
+                                val outFile = File(File(stagingDir, LocalIconPack.CUSTOM_ICONS_DIR), relName)
+                                outFile.parentFile?.mkdirs()
+                                val written = outFile.outputStream().use { out ->
+                                    copyLimited(
+                                        input = input,
+                                        out = out,
+                                        maxBytes = minOf(MAX_CUSTOM_ICON_FILE_BYTES, remaining),
+                                    )
+                                }
+                                stagedCustomIconBytes += written
+                            }
+                        },
+                    )
+                } else {
+                    emptyMap()
+                },
+            )
+            if (stageLayout) {
+                withContext(Dispatchers.IO) {
+                    File(stagingDir, INFO_FILE_NAME).outputStream().use { info.writeTo(it) }
+                    // Written last, so only a completely staged restore is ever applied.
+                    // The marker holds an ID for this restore, see rollBackSwap.
+                    File(stagingDir, PENDING_RESTORE_READY_FILE_NAME).writeText(UUID.randomUUID().toString())
+                }
             }
+        } catch (t: Throwable) {
+            if (stageLayout) {
+                withContext(Dispatchers.IO) {
+                    File(stagingDir, PENDING_RESTORE_READY_FILE_NAME).delete()
+                    stagingDir.deleteRecursively()
+                }
+            }
+            throw t
         }
     }
 
@@ -163,13 +190,27 @@ class LawnchairBackup(
         const val LAUNCHER_DB_FILE_NAME = "launcher.db"
         const val RESTORED_DB_FILE_NAME = "restored.db"
         private const val CUSTOM_ICONS_PREFIX = "${LocalIconPack.CUSTOM_ICONS_DIR}/"
+        private const val MAX_CUSTOM_ICON_ENTRIES = 1000
+        private const val MAX_CUSTOM_ICON_FILE_BYTES = 16L * 1024L * 1024L
+        private const val MAX_CUSTOM_ICONS_TOTAL_BYTES = 128L * 1024L * 1024L
 
-        private fun isSafeCustomIconFileName(name: String): Boolean {
-            return name.isNotBlank() &&
-                name != "." &&
-                name != ".." &&
-                !name.contains('/') &&
-                !name.contains('\\')
+        private fun copyLimited(
+            input: InputStream,
+            out: FileOutputStream,
+            maxBytes: Long,
+        ): Long {
+            val buffer = ByteArray(8192)
+            var total = 0L
+            while (true) {
+                val read = input.read(buffer)
+                if (read <= 0) break
+                total += read
+                if (total > maxBytes) {
+                    throw IOException("Backup entry exceeds maximum allowed size of $maxBytes bytes")
+                }
+                out.write(buffer, 0, read)
+            }
+            return total
         }
 
         private const val TAG = "LawnchairBackup"
@@ -266,9 +307,28 @@ class LawnchairBackup(
                 val stagedCustomIconsDir = File(stagingDir, LocalIconPack.CUSTOM_ICONS_DIR)
                 val customIconsDest = customIconsDir(context)
                 if (stagedCustomIconsDir.isDirectory) {
+                    val stagedFiles = stagedCustomIconsDir.listFiles().orEmpty()
+                        .filter { it.isFile && LocalIconPack.isSafeCustomIconFileName(it.name) }
+                    if (stagedFiles.size > MAX_CUSTOM_ICON_ENTRIES) {
+                        throw IOException("Too many staged custom icon files")
+                    }
+                    var totalBytes = 0L
+                    stagedFiles.forEach { file ->
+                        val len = file.length()
+                        if (len > MAX_CUSTOM_ICON_FILE_BYTES) {
+                            throw IOException("Staged custom icon ${file.name} exceeds size limit")
+                        }
+                        totalBytes += len
+                        if (totalBytes > MAX_CUSTOM_ICONS_TOTAL_BYTES) {
+                            throw IOException("Staged custom icons exceed total size limit")
+                        }
+                    }
                     val copyDir = File(customIconsDest.path + RESTORING_SUFFIX)
                     copyDir.deleteRecursively()
-                    stagedCustomIconsDir.copyRecursively(copyDir, overwrite = true)
+                    copyDir.mkdirs()
+                    stagedFiles.forEach { file ->
+                        file.copyTo(File(copyDir, file.name), overwrite = true)
+                    }
                     replacements += copyDir to customIconsDest
                 }
                 // Move the current files aside: every database, as the restore has always started
@@ -376,6 +436,7 @@ class LawnchairBackup(
             val swapStarted = File(swapDir, SWAP_REPLACED_FILE_NAME).takeIf { it.exists() }?.lastModified() ?: swapDir.lastModified()
             val originalDirs = (destinations.mapNotNull { it.parentFile } + databasesDir(context) + context.filesDir)
                 .associateBy { it.name }
+            val customIconsDest = customIconsDir(context)
             val placed = mutableListOf<File>()
             var allBack = true
             swapDir.listFiles { file -> file.isDirectory }.orEmpty().forEach { movedDir ->
@@ -390,14 +451,22 @@ class LawnchairBackup(
                             .filter { it.name !in movedNames && it.exists() && it.lastModified() >= swapStarted }
                             .forEach { it.delete() }
                     }
+                    val preserveNewerEntries = isRetry && aside.isDirectory && target == customIconsDest
                     // Copied, not moved: the saved original stays untouched until every file is back.
-                    if (copyIntoPlace(aside, target)) placed += target else allBack = false
+                    if (copyIntoPlace(aside, target, preserveNewerEntries, swapStarted)) {
+                        placed += target
+                    } else {
+                        allBack = false
+                    }
                 }
             }
             if (!allBack) {
                 // Don't start on a mix of returned and missing files: remove the copies that did go
                 // back. The originals are all still saved for the next attempt.
-                placed.forEach { it.deleteRecursively() }
+                placed.forEach { file ->
+                    if (isRetry && file == customIconsDest) return@forEach
+                    file.deleteRecursively()
+                }
                 retry.createNewFile()
                 Log.e(TAG, "Couldn't move every file back; trying again on the next start")
                 return false
@@ -412,11 +481,28 @@ class LawnchairBackup(
         }
 
         // Copies source over target through a temporary file next to it, so target is either the old
-        // file or the complete copy.
-        private fun copyIntoPlace(source: File, target: File): Boolean = try {
+        // file or the complete copy. When preserving newer directory entries on a delayed rollback,
+        // custom icons added or updated after swapStarted are merged into the copy first.
+        private fun copyIntoPlace(
+            source: File,
+            target: File,
+            preserveNewerEntries: Boolean = false,
+            newerThanMs: Long = Long.MAX_VALUE,
+        ): Boolean = try {
             val copy = File(target.path + RESTORING_SUFFIX)
             copy.deleteRecursively()
             source.copyRecursively(copy, overwrite = true)
+            if (preserveNewerEntries && source.isDirectory && target.isDirectory) {
+                target.listFiles().orEmpty().forEach { currentFile ->
+                    if (!currentFile.isFile || !LocalIconPack.isSafeCustomIconFileName(currentFile.name)) {
+                        return@forEach
+                    }
+                    val origFile = File(source, currentFile.name)
+                    if (!origFile.exists() || currentFile.lastModified() >= newerThanMs) {
+                        currentFile.copyTo(File(copy, currentFile.name), overwrite = true)
+                    }
+                }
+            }
             if (target.isDirectory) target.deleteRecursively()
             copy.renameTo(target)
         } catch (e: Exception) {
@@ -582,8 +668,23 @@ class LawnchairBackup(
                         if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
                             val customIconsDir = customIconsDir(context)
                             if (customIconsDir.isDirectory) {
+                                val referencedFiles = AppDatabase.INSTANCE.get(context)
+                                    .iconOverrideDao()
+                                    .getAll()
+                                    .asSequence()
+                                    .map { it.iconPickerItem }
+                                    .filter { it.packPackageName == LocalIconPack.PACKAGE_NAME }
+                                    .flatMap { item ->
+                                        sequenceOf(
+                                            item.drawableName,
+                                            "${LocalIconPack.SOURCE_PREFIX}${item.drawableName}",
+                                        )
+                                    }
+                                    .filter { LocalIconPack.isSafeCustomIconFileName(it) }
+                                    .toSet()
+
                                 customIconsDir.listFiles().orEmpty()
-                                    .filter { it.isFile && isSafeCustomIconFileName(it.name) }
+                                    .filter { it.isFile && it.name in referencedFiles }
                                     .forEach { file ->
                                         out.putNextEntry(ZipEntry("$CUSTOM_ICONS_PREFIX${file.name}"))
                                         file.inputStream().use { input -> input.copyTo(out) }

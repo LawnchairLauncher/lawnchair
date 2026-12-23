@@ -54,8 +54,7 @@ class LocalIconPack(context: Context) : IconPack(context, PACKAGE_NAME) {
     override fun getClocks(): MutableSet<ComponentName> = mutableSetOf()
 
     override fun getIcon(iconEntry: IconEntry, iconDpi: Int): Drawable? {
-        val customIconsDir = File(context.filesDir, CUSTOM_ICONS_DIR)
-        val file = File(customIconsDir, iconEntry.name)
+        val file = resolveCustomIconFile(context, iconEntry.name) ?: return null
         if (!file.exists()) return null
         return try {
             val decoded = BitmapFactory.decodeFile(file.absolutePath) ?: return null
@@ -114,23 +113,49 @@ class LocalIconPack(context: Context) : IconPack(context, PACKAGE_NAME) {
                 (name.startsWith(VECTOR_ICON_PREFIX) && !name.startsWith(VECTOR_SOLID_PREFIX))
         }
 
-        fun deleteIconFiles(context: Context, drawableName: String): Boolean {
+        fun isSafeCustomIconFileName(name: String): Boolean {
+            return name.isNotBlank() &&
+                name != "." &&
+                name != ".." &&
+                !name.contains('/') &&
+                !name.contains('\\') &&
+                !name.contains('\u0000')
+        }
+
+        private fun resolveCustomIconFile(
+            context: Context,
+            name: String,
+            createDir: Boolean = false,
+        ): File? {
+            if (!isSafeCustomIconFileName(name)) return null
             val customIconsDir = File(context.filesDir, CUSTOM_ICONS_DIR)
-            val iconFile = File(customIconsDir, drawableName)
+            if (createDir) {
+                customIconsDir.mkdirs()
+            }
+            return try {
+                val canonicalDir = customIconsDir.canonicalFile
+                val candidate = File(customIconsDir, name).canonicalFile
+                if (candidate.parentFile == canonicalDir) candidate else null
+            } catch (_: Throwable) {
+                null
+            }
+        }
+
+        fun deleteIconFiles(context: Context, drawableName: String): Boolean {
+            val iconFile = resolveCustomIconFile(context, drawableName) ?: return false
+            val srcFile = resolveCustomIconFile(context, "$SOURCE_PREFIX$drawableName") ?: return false
             val iconDeleted = !iconFile.exists() || iconFile.delete()
-            val srcFile = File(customIconsDir, "$SOURCE_PREFIX$drawableName")
             val srcDeleted = !srcFile.exists() || srcFile.delete()
             return iconDeleted && srcDeleted
         }
 
         fun loadSourceBitmapForEditing(context: Context, drawableName: String): Bitmap? {
             return try {
-                val customIconsDir = File(context.filesDir, CUSTOM_ICONS_DIR)
-                val srcFile = File(customIconsDir, "$SOURCE_PREFIX$drawableName")
-                if (srcFile.exists()) {
+                val srcFile = resolveCustomIconFile(context, "$SOURCE_PREFIX$drawableName")
+                if (srcFile != null && srcFile.exists()) {
                     BitmapFactory.decodeFile(srcFile.absolutePath)?.let { return it }
                 }
-                val iconFile = File(customIconsDir, drawableName)
+                val iconFile = resolveCustomIconFile(context, drawableName) ?: return null
                 if (!iconFile.exists()) return null
                 BitmapFactory.decodeFile(iconFile.absolutePath)
             } catch (t: Throwable) {
@@ -140,8 +165,11 @@ class LocalIconPack(context: Context) : IconPack(context, PACKAGE_NAME) {
         }
 
         fun saveSourceBitmap(context: Context, targetFileName: String, sourceBitmap: Bitmap): Boolean {
-            val customIconsDir = File(context.filesDir, CUSTOM_ICONS_DIR).apply { mkdirs() }
-            val srcFile = File(customIconsDir, "$SOURCE_PREFIX$targetFileName")
+            val srcFile = resolveCustomIconFile(
+                context,
+                "$SOURCE_PREFIX$targetFileName",
+                createDir = true,
+            ) ?: return false
             return try {
                 var success = false
                 FileOutputStream(srcFile).use { out ->
@@ -159,14 +187,17 @@ class LocalIconPack(context: Context) : IconPack(context, PACKAGE_NAME) {
         }
 
         fun copySourceBitmap(context: Context, fromDrawableName: String, toDrawableName: String): Boolean {
-            val customIconsDir = File(context.filesDir, CUSTOM_ICONS_DIR).apply { mkdirs() }
-            val dest = File(customIconsDir, "$SOURCE_PREFIX$toDrawableName")
+            val dest = resolveCustomIconFile(
+                context,
+                "$SOURCE_PREFIX$toDrawableName",
+                createDir = true,
+            ) ?: return false
             return try {
-                val fromSrc = File(customIconsDir, "$SOURCE_PREFIX$fromDrawableName")
-                val fallback = File(customIconsDir, fromDrawableName)
+                val fromSrc = resolveCustomIconFile(context, "$SOURCE_PREFIX$fromDrawableName")
+                val fallback = resolveCustomIconFile(context, fromDrawableName)
                 val source = when {
-                    fromSrc.exists() && fromSrc.canRead() -> fromSrc
-                    fallback.exists() && fallback.canRead() -> fallback
+                    fromSrc != null && fromSrc.exists() && fromSrc.canRead() -> fromSrc
+                    fallback != null && fallback.exists() && fallback.canRead() -> fallback
                     else -> return false
                 }
                 source.copyTo(dest, overwrite = true)
