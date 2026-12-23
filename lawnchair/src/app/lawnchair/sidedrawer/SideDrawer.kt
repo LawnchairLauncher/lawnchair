@@ -319,7 +319,7 @@ class SideDrawer private constructor(
         iconView.cancelLongPress()
         if (!ItemLongClickListener.canStartDrag(launcher) || launcher.workspace.isSwitchingState) return false
         val dragController = launcher.dragController
-        dragController.addDragListener(object : DragController.DragListener {
+        val listener = object : DragController.DragListener {
             override fun onDragStart(dragObject: DropTarget.DragObject, options: DragOptions) {
                 close(true)
             }
@@ -327,8 +327,12 @@ class SideDrawer private constructor(
             override fun onDragEnd() {
                 dragController.removeDragListener(this)
             }
-        })
+        }
+        dragController.addDragListener(listener)
         launcher.workspace.beginDragShared(iconView, launcher.appsView, DragOptions())
+        // With Lock home screen on, only the options popup shows and no drag starts, so the
+        // listener would never hear of an end; it's dropped right away then.
+        if (!dragController.isDragging) dragController.removeDragListener(listener)
         return true
     }
 
