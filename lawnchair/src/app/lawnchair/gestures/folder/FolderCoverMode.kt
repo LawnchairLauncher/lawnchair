@@ -1,14 +1,19 @@
 package app.lawnchair.gestures.folder
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import android.graphics.Rect
+import android.provider.BaseColumns
+import android.util.Log
 import android.view.View
 import androidx.core.content.edit
+import app.lawnchair.deck.LawndeckManager
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
 import com.android.launcher3.BubbleTextView
 import com.android.launcher3.DeviceProfile
 import com.android.launcher3.Launcher
+import com.android.launcher3.LauncherSettings
 import com.android.launcher3.folder.Folder
 import com.android.launcher3.folder.FolderIcon
 import com.android.launcher3.model.data.FolderInfo
@@ -88,7 +93,7 @@ object FolderCoverMode {
      * Drops the stored swipe gestures of folders that no longer exist (deleted, or re-created with
      * new ids, e.g. by a grid size change). Called after a bind. The folders come from the loaded
      * model, not the placed views, so a folder that's only out of view (e.g. on a dock page a
-     * vertical dock doesn't show) keeps its gestures. Not while the home screen has a default
+     * vertical dock doesn't show) keeps its gestures, and from the layouts Lawn Deck keeps aside. Not while the home screen has a default
      * layout's folders: that layout is only taken as the user's once its folders change, or
      * another layout replaces it.
      */
@@ -100,7 +105,9 @@ object FolderCoverMode {
             // The stored gestures first: one saved after this, e.g. for a new folder, is never pruned.
             val prefs = PreferenceManager2.getInstance(context)
             val storedKeys = prefs.folderGestureKeys()
-            val folderIds = dataModel.itemsIdMap.filterIsInstance<FolderInfo>().mapTo(mutableSetOf()) { it.id }
+            // Folders of a layout Lawn Deck keeps aside to switch back to count as existing too.
+            val savedLayoutFolderIds = savedLayoutFolderIds(context) ?: return@loadAsync
+            val folderIds = dataModel.itemsIdMap.filterIsInstance<FolderInfo>().mapTo(mutableSetOf()) { it.id } + savedLayoutFolderIds
             val state = statePrefs(context)
             if (state.getBoolean(KEY_DEFAULT_LAYOUT, false)) {
                 val current = folderIds.map { it.toString() }.toSet()
@@ -122,6 +129,34 @@ object FolderCoverMode {
             prefs.pruneFolderGestures(storedKeys, folderIds)
         }
     }
+
+    /**
+     * The folder ids in the layouts Lawn Deck keeps aside (see
+     * [LawndeckManager.savedLayoutDatabases]), or null when one of them can't be read, so nothing
+     * is pruned that time.
+     */
+    private fun savedLayoutFolderIds(context: Context): Set<Int>? {
+        val ids = mutableSetOf<Int>()
+        for (file in LawndeckManager.savedLayoutDatabases(context)) {
+            try {
+                SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+                    db.rawQuery(
+                        "SELECT ${BaseColumns._ID} FROM ${LauncherSettings.Favorites.TABLE_NAME} " +
+                            "WHERE ${LauncherSettings.Favorites.ITEM_TYPE} = ${LauncherSettings.Favorites.ITEM_TYPE_FOLDER}",
+                        null,
+                    ).use { cursor ->
+                        while (cursor.moveToNext()) ids += cursor.getInt(0)
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Can't read the saved layout ${file.name}; not pruning folder gestures", e)
+                return null
+            }
+        }
+        return ids
+    }
+
+    private const val TAG = "FolderCoverMode"
 
     private fun statePrefs(context: Context) = context.applicationContext.getSharedPreferences(STATE_PREFS_NAME, Context.MODE_PRIVATE)
 
