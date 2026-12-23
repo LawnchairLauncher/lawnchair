@@ -70,6 +70,7 @@ import com.android.launcher3.Utilities;
 import com.android.launcher3.Workspace;
 import com.android.launcher3.allapps.ActivityAllAppsContainerView;
 import com.android.launcher3.celllayout.CellLayoutLayoutParams;
+import com.android.launcher3.dot.DotInfo;
 import com.android.launcher3.dot.FolderDotInfo;
 import com.android.launcher3.dragndrop.BaseItemDragListener;
 import com.android.launcher3.dragndrop.DragLayer;
@@ -143,6 +144,9 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     private boolean mForceHideDot;
     @ViewDebug.ExportedProperty(category = "launcher", deepExport = true)
     private final FolderDotInfo mDotInfo = new FolderDotInfo();
+    // Lawnchair: the number a cover's badge shows, the sum of its apps' own notification counts
+    // (FolderDotInfo counts notifications, so a message saying "5 new" would count as one).
+    private int mCoverNotificationCount;
     private DotRenderer mDotRenderer;
     @ViewDebug.ExportedProperty(category = "launcher", deepExport = true)
     private DotRenderer.DrawParams mDotParams;
@@ -529,9 +533,13 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     public void updateDotInfo() {
         boolean hadDot = hasDot();
         mDotInfo.reset();
+        int coverCount = 0;
         for (ItemInfo si : mInfo.getContents()) {
-            mDotInfo.addDotInfo(mActivity.getDotInfoForItem(si));
+            DotInfo itemDot = mActivity.getDotInfoForItem(si);
+            mDotInfo.addDotInfo(itemDot);
+            if (itemDot != null) coverCount += itemDot.getNotificationCount();
         }
+        mCoverNotificationCount = Math.min(coverCount, DotInfo.MAX_COUNT);
         boolean isDotted = hasDot();
         float newDotScale = isDotted ? 1f : 0f;
         // Animate when a dot is first added or when it is removed.
@@ -733,14 +741,14 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
             // If we are animating to the accepting state, animate the dot out.
             mDotParams.scale = Math.max(0, mDotScale - mBackground.getAcceptScaleProgress());
-            // Lawnchair: in cover mode, badge like an app icon with the count of the whole
-            // folder's notifications, instead of the folder's plain dot.
+            // Lawnchair: in cover mode, badge like an app icon with the whole folder's count,
+            // instead of the folder's plain dot.
             if (mCoverDrawable != null && mCoverItem != null) {
                 // The cover icon looks like a normal app icon, so its dot uses the same color
                 // source a normal app icon's dot does (see BubbleTextView#setNonPendingIcon),
                 // not the folder plate's dot color, which doesn't track the same preference.
                 mDotParams.dotColor = Themes.getAttrColor(getContext(), R.attr.notificationDotColor);
-                mDotRenderer.draw(canvas, mDotParams, mDotInfo.getNotificationCount());
+                mDotRenderer.draw(canvas, mDotParams, mCoverNotificationCount);
             } else {
                 mDotParams.dotColor = mBackground.getDotColor();
                 mDotRenderer.draw(canvas, mDotParams);

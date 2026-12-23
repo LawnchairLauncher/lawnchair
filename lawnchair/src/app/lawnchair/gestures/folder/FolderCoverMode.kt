@@ -85,36 +85,39 @@ object FolderCoverMode {
     }
 
     /**
-     * Drops the stored swipe gestures of folders that are no longer on the home screen or dock
-     * (deleted, or re-created with new ids, e.g. by a grid size change). Called after a bind.
-     * Not while the home screen has a default layout's folders: that layout is only taken as
-     * the user's once its folders change, or another layout replaces it.
+     * Drops the stored swipe gestures of folders that no longer exist (deleted, or re-created with
+     * new ids, e.g. by a grid size change). Called after a bind. The folders come from the loaded
+     * model, not the placed views, so a folder that's only out of view (e.g. on a dock page a
+     * vertical dock doesn't show) keeps its gestures. Not while the home screen has a default
+     * layout's folders: that layout is only taken as the user's once its folders change, or
+     * another layout replaces it.
      */
     fun pruneGestures(launcher: Launcher) {
-        val folderIds = mutableSetOf<Int>()
-        launcher.workspace.mapOverItems { info, _ ->
-            if (info is FolderInfo) folderIds += info.id
-            false
-        }
-        val state = statePrefs(launcher)
-        if (state.getBoolean(KEY_DEFAULT_LAYOUT, false)) {
-            val current = folderIds.map { it.toString() }.toSet()
-            val recorded = state.getStringSet(KEY_DEFAULT_LAYOUT_FOLDERS, null)
-            when {
-                recorded == null -> {
-                    state.edit { putStringSet(KEY_DEFAULT_LAYOUT_FOLDERS, current) }
-                    return
-                }
+        val context = launcher.applicationContext
+        launcher.model.loadAsync { dataModel ->
+            // Runs on the model thread; without a loaded model, nothing is known to be gone.
+            dataModel ?: return@loadAsync
+            val folderIds = dataModel.itemsIdMap.filterIsInstance<FolderInfo>().mapTo(mutableSetOf()) { it.id }
+            val state = statePrefs(context)
+            if (state.getBoolean(KEY_DEFAULT_LAYOUT, false)) {
+                val current = folderIds.map { it.toString() }.toSet()
+                val recorded = state.getStringSet(KEY_DEFAULT_LAYOUT_FOLDERS, null)
+                when {
+                    recorded == null -> {
+                        state.edit { putStringSet(KEY_DEFAULT_LAYOUT_FOLDERS, current) }
+                        return@loadAsync
+                    }
 
-                recorded == current -> return
+                    recorded == current -> return@loadAsync
 
-                else -> state.edit {
-                    remove(KEY_DEFAULT_LAYOUT)
-                    remove(KEY_DEFAULT_LAYOUT_FOLDERS)
+                    else -> state.edit {
+                        remove(KEY_DEFAULT_LAYOUT)
+                        remove(KEY_DEFAULT_LAYOUT_FOLDERS)
+                    }
                 }
             }
+            PreferenceManager2.getInstance(context).pruneFolderGestures(folderIds)
         }
-        PreferenceManager2.getInstance(launcher).pruneFolderGestures(folderIds)
     }
 
     private fun statePrefs(context: Context) = context.applicationContext.getSharedPreferences(STATE_PREFS_NAME, Context.MODE_PRIVATE)
