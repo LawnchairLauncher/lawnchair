@@ -61,9 +61,6 @@ object HomeScreenRoutes {
     const val POPUP_EDITOR = "popup_editor"
 }
 
-/**
- * Shows home-screen settings and exposes tilt-to-page only when a motion sensor is available.
- */
 @Composable
 fun HomeScreenPreferences(
     modifier: Modifier = Modifier,
@@ -80,7 +77,6 @@ fun HomeScreenPreferences(
             } == true
     }
     val panToMoveEnabledAdapter = prefs.panToMoveEnabled.getAdapter()
-    val panToMoveSensitivityAdapter = prefs.panToMoveSensitivity.getAdapter()
     PreferenceLayout(
         label = stringResource(id = R.string.home_screen_label),
         backArrowVisible = !LocalIsExpandedScreen.current,
@@ -114,9 +110,7 @@ fun HomeScreenPreferences(
                 label = stringResource(id = R.string.infinite_scrolling_label),
                 description = stringResource(id = R.string.infinite_scrolling_description),
             )
-        }
-        if (hasMotionSensor) {
-            PreferenceGroup {
+            if (hasMotionSensor) {
                 SwitchPreference(
                     adapter = panToMoveEnabledAdapter,
                     label = stringResource(id = R.string.pan_to_move_icon_label),
@@ -124,7 +118,7 @@ fun HomeScreenPreferences(
                 )
                 ExpandAndShrink(visible = panToMoveEnabledAdapter.state.value) {
                     SliderPreference(
-                        adapter = panToMoveSensitivityAdapter,
+                        adapter = prefs.panToMoveSensitivity.getAdapter(),
                         label = stringResource(id = R.string.pan_to_move_sensitivity_label),
                         valueRange = 0f..1f,
                         step = 0.05f,

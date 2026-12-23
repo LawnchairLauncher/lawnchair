@@ -357,18 +357,19 @@
     <!-- Icon pack settings -->
     <string name="icon_pack">حُزمة الأيقونات</string>
     <string name="get_more_icon_packs">المزيد من الأيقونات</string>
-    <string name="fallback_icon_source_title">مصدر الأيقونات البديل</string>
+    <string name="themed_icons_system">Icons from supported apps</string>
+    <string name="themed_icons_source_title">Themed icon pack</string>
+    <string name="what_to_apply_first">What to apply first</string>
     <string name="system_icons">أيقونات النظام</string>
     <string name="force_monochrome_label">فرض اللون الأحادي</string>
     <string name="force_monochrome_description">إعادة تلوين التطبيقات غير المدعومة بلون التمييز الحالي.</string>
     <string name="enforce_themed_icons_title">فرض أيقونات المظهر</string>
-    <string name="enforce_themed_icons_description">حتى على التطبيقات غير المدعومة (غير مستحسن)</string>
+    <string name="enforce_themed_icons_description">Restyle unsupported apps to match themed icons</string>
     <string name="themed_icon_title">أيقونات المظهر</string>
-    <string name="themed_icons_description">تكييف أيقونات التطبيقات المدعومة لتتوافق مع مظهر جهازك وألوانه. تُطبَّق هذه الأيقونات فوق حُزم الأيقونات الحالية.</string>
+    <string name="themed_icons_description">Themes supported app icons to match your color scheme</string>
     <string name="themed_icons_off_label">معطل</string>
     <string name="themed_icons_home_label">الشاشة الرئيسية</string>
     <string name="themed_icons_home_and_drawer_label">الشاشة الرئيسية ودرج التطبيقات</string>
-    <string name="themed_icons_no_fallback">بدون بديل</string>
     <string name="lawnicons_not_installed_description">لا توجد حُزَم أيقونات مدعومة</string>
     <string name="advanced_icon_settings_title">إعدادات الأيقونات المتقدمة</string>
     <string name="reshape_unthemed_icons_title">إعادة تشكيل الأيقونات التي لا تدعم المظهر</string>
@@ -610,10 +611,9 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">تدوير الشاشة الرئيسية</string>
     <string name="home_screen_rotation_description">السماح بتدوير الشاشة الرئيسية عند تدوير الجهاز</string>
-    <string name="pan_to_move_icon_label">Tilt to swipe pages</string>
-    <string name="pan_to_move_icon_description">Tilt your phone left or right to move between pages during rearrangement of apps/widgets</string>
+    <string name="pan_to_move_icon_label">Tilt to switch pages</string>
+    <string name="pan_to_move_icon_description">When moving items, tilt left for the previous page or right for the next page</string>
     <string name="pan_to_move_sensitivity_label">حساسية الإمالة</string>
-    <string name="pan_to_move_sensor_unavailable">Pan to move is unavailable because no motion sensor could be registered.</string>
     <string name="auto_updater_label">التحقق التلقائي من وجود تحديثات</string>
     <string name="auto_updater_description">التحقق من تحديثات Nightly عند فتح شاشة حول التطبيق</string>
     <string name="live_information_label">المعلومات المباشرة</string>

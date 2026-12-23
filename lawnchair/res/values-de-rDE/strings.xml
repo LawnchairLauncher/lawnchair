@@ -333,18 +333,19 @@
     <!-- Icon pack settings -->
     <string name="icon_pack">Symbolpaket</string>
     <string name="get_more_icon_packs">Weitere Symbole erhalten</string>
-    <string name="fallback_icon_source_title">Fallback-Symbolquelle</string>
+    <string name="themed_icons_system">Symbole unterstützter Apps</string>
+    <string name="themed_icons_source_title">Design-Symbolpaket</string>
+    <string name="what_to_apply_first">Was zuerst anzuwenden ist</string>
     <string name="system_icons">Systemsymbole</string>
     <string name="force_monochrome_label">Einfarbigkeit erzwingen</string>
     <string name="force_monochrome_description">Nicht unterstützte Apps mit der aktuellen Akzentfarbe neu einfärben.</string>
     <string name="enforce_themed_icons_title">Symboldesigns erzwingen</string>
-    <string name="enforce_themed_icons_description">Auch für nicht unterstützte Apps (nicht empfohlen)</string>
+    <string name="enforce_themed_icons_description">Gestalte nicht unterstützte Apps um, um dem Symboldesign zu entsprechen</string>
     <string name="themed_icon_title">Symboldesigns</string>
-    <string name="themed_icons_description">Passe die Symbole der unterstützten Apps an das Design und das Farbschema deines Gerätes an. Diese Symbole werden über deine vorhandenen Symbolpakete angewandt.</string>
+    <string name="themed_icons_description">Designt unterstützte App-Symbole passend zum Farbschema</string>
     <string name="themed_icons_off_label">Aus</string>
     <string name="themed_icons_home_label">Startbildschirm</string>
     <string name="themed_icons_home_and_drawer_label">Startbildschirm und App-Übersicht</string>
-    <string name="themed_icons_no_fallback">Kein Fallback</string>
     <string name="lawnicons_not_installed_description">Keine unterstützten Symbolpakete</string>
     <string name="advanced_icon_settings_title">Erweiterte Symbol-Einstellungen</string>
     <string name="reshape_unthemed_icons_title">Symbole ohne Design neu gestalten</string>
@@ -586,10 +587,9 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">Startbildschirm-Drehung</string>
     <string name="home_screen_rotation_description">Drehung des Startbildschirms zulassen, wenn das Gerät gedreht wird</string>
-    <string name="pan_to_move_icon_label">Neigen für Seitenwechsel</string>
-    <string name="pan_to_move_icon_description">Neige dein Smartphone nach links oder rechts um während der Neuanordnung von Apps oder Widgets zwischen den Seiten zu wechseln</string>
+    <string name="pan_to_move_icon_label">Zum Blättern neigen</string>
+    <string name="pan_to_move_icon_description">Beim Verschieben von Elementen nach links für die vorherige Seite oder rechts für die nächste Seite neigen</string>
     <string name="pan_to_move_sensitivity_label">Neigungsempfindlichkeit</string>
-    <string name="pan_to_move_sensor_unavailable">Die Neigungsfunktion ist nicht verfügbar, da kein Bewegungssensor registriert werden konnte.</string>
     <string name="auto_updater_label">Automatisch nach Updates suchen</string>
     <string name="auto_updater_description">Beim Öffnen des Info-Bildschirms wird nach Nightly-Updates gesucht</string>
     <string name="live_information_label">Live-Informationen</string>

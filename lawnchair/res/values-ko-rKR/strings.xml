@@ -327,18 +327,19 @@
     <!-- Icon pack settings -->
     <string name="icon_pack">아이콘 팩</string>
     <string name="get_more_icon_packs">Get more icons</string>
-    <string name="fallback_icon_source_title">Fallback icon source</string>
+    <string name="themed_icons_system">Icons from supported apps</string>
+    <string name="themed_icons_source_title">Themed icon pack</string>
+    <string name="what_to_apply_first">What to apply first</string>
     <string name="system_icons">시스템 아이콘</string>
     <string name="force_monochrome_label">Material You 단색 아이콘 강제 적용</string>
     <string name="force_monochrome_description">지원하지 않는 앱을 현재 강조 색으로 다시 칠합니다.</string>
     <string name="enforce_themed_icons_title">Enforce themed icons</string>
-    <string name="enforce_themed_icons_description">Even to unsupported apps (not recommended)</string>
+    <string name="enforce_themed_icons_description">Restyle unsupported apps to match themed icons</string>
     <string name="themed_icon_title">테마 아이콘</string>
-    <string name="themed_icons_description">Adapt supported app icons to match your device\'s theme and color scheme. These icons are applied on top of your existing icon packs.</string>
+    <string name="themed_icons_description">Themes supported app icons to match your color scheme</string>
     <string name="themed_icons_off_label">사용 안함</string>
     <string name="themed_icons_home_label">홈 화면</string>
     <string name="themed_icons_home_and_drawer_label">홈 화면과 앱 서랍</string>
-    <string name="themed_icons_no_fallback">No fallback</string>
     <string name="lawnicons_not_installed_description">지원되는 아이콘 팩이 없습니다.</string>
     <string name="advanced_icon_settings_title">Advanced icon settings</string>
     <string name="reshape_unthemed_icons_title">Reshape unthemed icons</string>
@@ -581,10 +582,9 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">홈 화면 회전</string>
     <string name="home_screen_rotation_description">기기 회전 때 홈 화면 회전 허용</string>
-    <string name="pan_to_move_icon_label">Tilt to swipe pages</string>
-    <string name="pan_to_move_icon_description">Tilt your phone left or right to move between pages during rearrangement of apps/widgets</string>
+    <string name="pan_to_move_icon_label">Tilt to switch pages</string>
+    <string name="pan_to_move_icon_description">When moving items, tilt left for the previous page or right for the next page</string>
     <string name="pan_to_move_sensitivity_label">Tilt sensitivity</string>
-    <string name="pan_to_move_sensor_unavailable">Pan to move is unavailable because no motion sensor could be registered.</string>
     <string name="auto_updater_label">업데이트 자동 확인</string>
     <string name="auto_updater_description">정보 화면을 열 때 Nightly 업데이트 확인</string>
     <string name="live_information_label">실시간 정보</string>

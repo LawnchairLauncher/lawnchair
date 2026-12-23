@@ -333,18 +333,19 @@
     <!-- Icon pack settings -->
     <string name="icon_pack">Pacote de ícones</string>
     <string name="get_more_icon_packs">Obter mais ícones</string>
-    <string name="fallback_icon_source_title">Reverter fonte do ícone</string>
+    <string name="themed_icons_system">Icons from supported apps</string>
+    <string name="themed_icons_source_title">Themed icon pack</string>
+    <string name="what_to_apply_first">What to apply first</string>
     <string name="system_icons">Ícones do sistema</string>
     <string name="force_monochrome_label">Forçar monocromático</string>
     <string name="force_monochrome_description">Recolorir aplicações não suportadas com a cor de destaque atual.</string>
     <string name="enforce_themed_icons_title">Forçar ícones temáticos</string>
-    <string name="enforce_themed_icons_description">Mesmo para apps não suportados (não recomendado)</string>
+    <string name="enforce_themed_icons_description">Restyle unsupported apps to match themed icons</string>
     <string name="themed_icon_title">Ícones temáticos</string>
-    <string name="themed_icons_description">Adapte os ícones de aplicações suportadas para corresponder ao esquema de temas e cores do seu dispositivo. Estes ícones são aplicados em cima dos pacotes de ícones existentes.</string>
+    <string name="themed_icons_description">Themes supported app icons to match your color scheme</string>
     <string name="themed_icons_off_label">Desligado</string>
     <string name="themed_icons_home_label">Ecrã principal</string>
     <string name="themed_icons_home_and_drawer_label">Área de trabalho e menu de aplicações</string>
-    <string name="themed_icons_no_fallback">Sem alternativa</string>
     <string name="lawnicons_not_installed_description">Sem pacotes de ícones suportados</string>
     <string name="advanced_icon_settings_title">Configurações avançadas de ícone</string>
     <string name="reshape_unthemed_icons_title">Remoldar ícones não temáticos</string>
@@ -586,10 +587,9 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">Rotação do ecrã principal</string>
     <string name="home_screen_rotation_description">Permitir a rotação do ecrã inicial quando rodar o dispositivo</string>
-    <string name="pan_to_move_icon_label">Inclinar páginas ao deslizar</string>
-    <string name="pan_to_move_icon_description">Incline seu telefone para a esquerda ou para a direita para se mover entre as páginas durante a reorganização de aplicações/widgets</string>
+    <string name="pan_to_move_icon_label">Tilt to switch pages</string>
+    <string name="pan_to_move_icon_description">When moving items, tilt left for the previous page or right for the next page</string>
     <string name="pan_to_move_sensitivity_label">Sensibilidade da inclinação</string>
-    <string name="pan_to_move_sensor_unavailable">Inclinar para mover está indisponível pois nenhum sensor de movimento foi encontrado.</string>
     <string name="auto_updater_label">Verificar atualizações automaticamente</string>
     <string name="auto_updater_description">Verificar atualizações automaticamente ao abrir o ecrã Sobre</string>
     <string name="live_information_label">Informação em direto</string>
