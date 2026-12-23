@@ -1,4 +1,4 @@
-name: Build release APK
+name: Build release APK and play bundle
 
 on:
   workflow_dispatch:
@@ -30,10 +30,47 @@ jobs:
             echo ${{ secrets.KEYSTORE }} | base64 --decode > ${{ github.workspace }}/key.jks
           fi
       - name: Build release APK
-        run: ./gradlew assembleLawnWithQuickstepGithubRelease bundleLawnWithQuickstepPlayRelease
+        run: ./gradlew assembleLawnWithQuickstepGithubRelease
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
           name: Release APK
           path: build/outputs/*
 
+  build-play-bundle:
+    runs-on: ubuntu-latest
+    if: endsWith(github.ref, '-alpha') || endsWith(github.ref, '-beta') || endsWith(github.ref, '-rc') || endsWith(github.ref, '-stable')
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: actions/setup-java@v6
+        with:
+          distribution: 'zulu'
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-encryption-key: Da25KUVSE5jbGds2zXmfXw==
+      - name: Write sign info
+        if: github.repository_owner == 'LawnchairLauncher'
+        env:
+          KEYSTORE_PLAY: ${{ secrets.KEYSTORE_PLAY }}
+          KEYSTORE_PASSWORD_PLAY: ${{ secrets.KEYSTORE_PASSWORD_PLAY }}
+          KEY_ALIAS_PLAY: ${{ secrets.KEY_ALIAS_PLAY }}
+          KEY_PASSWORD_PLAY: ${{ secrets.KEY_PASSWORD_PLAY }}
+        run: |
+          if [ ! -z "$KEYSTORE_PLAY" ]; then
+            echo storePassword="$KEYSTORE_PASSWORD_PLAY" >> keystore.properties
+            echo keyAlias="$KEY_ALIAS_PLAY" >> keystore.properties
+            echo keyPassword="$KEY_PASSWORD_PLAY" >> keystore.properties
+            echo storeFile="${{ github.workspace }}/key.jks" >> keystore.properties
+            echo "$KEYSTORE_PLAY" | base64 --decode > "${{ github.workspace }}/key.jks"
+          fi
+      - name: Build play bundle
+        run: ./gradlew bundleLawnWithQuickstepPlayRelease
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: Play Bundle
+          path: build/outputs/*
