@@ -198,11 +198,13 @@ class LawnchairIconProvider @Inject constructor(
 
     /**
      * Whether an app the icon pack doesn't list exactly may use the pack's icon for another of its
-     * activities. Off with themed icons (like the artwork fallback below), and for the live clock,
-     * which would otherwise lose its animated system icon to a static one.
+     * activities. Off with themed and forced monochrome icons (like the artwork fallback below,
+     * and as the setting shows), and for the live clock, which would otherwise lose its animated
+     * system icon to a static one.
      */
     private fun usePackageFallback(packageName: String): Boolean = prefs.iconPackFallback.get() &&
         !themedIconsEnabled &&
+        !prefs.forceIconMonochrome.get() &&
         packageName != mClock?.packageName
 
     /**
@@ -217,7 +219,13 @@ class LawnchairIconProvider @Inject constructor(
         }
         if (appIcon is BitmapInfo.Extender) return null
         val iconPack = iconPack?.takeIf { it.hasFallbackArtwork } ?: return null
-        return iconPack.getFallbackIcon(appIcon, iconDpi)
+        // A pack whose artwork fails to load or draw must not cost the app its own icon.
+        return try {
+            iconPack.getFallbackIcon(appIcon, iconDpi)
+        } catch (e: Exception) {
+            Log.w(TAG, "Icon pack fallback artwork failed", e)
+            null
+        }
     }
 
     private fun resolveMonochromeDrawable(
