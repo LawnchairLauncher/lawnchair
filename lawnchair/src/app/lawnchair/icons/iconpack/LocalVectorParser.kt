@@ -80,6 +80,7 @@ enum class VectorTextFormat {
 object LocalVectorParser {
     private const val TAG = "LocalVectorParser"
     private const val MAX_FILE_BYTES = 16 * 1024 * 1024
+    private const val MAX_SVG_BYTES = 4 * 1024 * 1024
     private const val MAX_CLIPBOARD_CHARS = 4 * 1024 * 1024
     private const val DEFAULT_SIZE = 512f
     private const val MAX_EPS_TOKENS = 200_000
@@ -145,12 +146,14 @@ object LocalVectorParser {
         if (commaIndex <= 0 || commaIndex >= trimmed.length - 1) return null
         val meta = trimmed.substring(0, commaIndex).lowercase(Locale.ROOT)
         val payload = trimmed.substring(commaIndex + 1)
+        if (payload.length > MAX_CLIPBOARD_CHARS) return null
         return try {
-            if (meta.contains(";base64")) {
+            val decoded = if (meta.contains(";base64")) {
                 Base64.decode(payload, Base64.DEFAULT)
             } else {
                 URLDecoder.decode(payload, "UTF-8").toByteArray(Charsets.UTF_8)
             }
+            if (decoded.size > MAX_SVG_BYTES) null else decoded
         } catch (_: Throwable) {
             null
         }
@@ -177,7 +180,10 @@ object LocalVectorParser {
                 rawBytes[1] == 0x8B.toByte()
 
             if (isGzip || fileName.endsWith(".svgz")) {
-                return parseSvgStream(GZIPInputStream(ByteArrayInputStream(rawBytes)))
+                val inflated = GZIPInputStream(ByteArrayInputStream(rawBytes)).use {
+                    readStreamLimited(it, maxBytes = MAX_SVG_BYTES)
+                } ?: return null
+                return parseSvgStream(ByteArrayInputStream(inflated))
             }
 
             if (isPdf(rawBytes) || fileName.endsWith(".pdf") || mimeType == "application/pdf") {
@@ -200,6 +206,7 @@ object LocalVectorParser {
                 containsAsciiHeader(rawBytes, "<svg")
 
             if (looksLikeSvg) {
+                if (rawBytes.size > MAX_SVG_BYTES) return null
                 parseSvgStream(ByteArrayInputStream(rawBytes))?.let { return it }
             }
 
@@ -211,7 +218,7 @@ object LocalVectorParser {
             }
 
             // Last-chance fallbacks when extension/MIME is missing
-            parseSvgStream(ByteArrayInputStream(rawBytes))
+            (if (rawBytes.size <= MAX_SVG_BYTES) parseSvgStream(ByteArrayInputStream(rawBytes)) else null)
                 ?: parseVectorDrawableXml(rawBytes)
                 ?: parseEps(rawBytes)
         } catch (t: Throwable) {
@@ -270,11 +277,17 @@ object LocalVectorParser {
             val bgLuminance = knownBgLuminance ?: estimateBorderLuminance(pixels, w, h)
             for (i in pixels.indices) {
                 val px = pixels[i]
+                val srcAlpha = (px ushr 24) / 255f
+                if (srcAlpha <= 0f) {
+                    outPixels[i] = 0
+                    continue
+                }
                 val lum = luminanceOf(px)
                 val diff = abs(lum - bgLuminance)
-                // Map contrast relative to border background into alpha with a soft threshold.
-                val alpha = ((diff - 0.06f) / 0.55f).coerceIn(0f, 1f)
-                val a = (alpha * 255f).roundToInt()
+                // Map contrast relative to border background into alpha with a soft threshold,
+                // preserving transparent margins created when cropping outside the vector bounds.
+                val contrastAlpha = ((diff - 0.06f) / 0.55f).coerceIn(0f, 1f)
+                val a = (contrastAlpha * srcAlpha * 255f).roundToInt()
                 outPixels[i] = if (a > 0) (a shl 24) or 0x00FFFFFF else 0
             }
         }
@@ -341,7 +354,7 @@ object LocalVectorParser {
         }
     }
 
-    private fun readStreamLimited(stream: InputStream): ByteArray? {
+    private fun readStreamLimited(stream: InputStream, maxBytes: Int = MAX_FILE_BYTES): ByteArray? {
         val buffer = ByteArray(8192)
         val out = java.io.ByteArrayOutputStream()
         var total = 0
@@ -349,8 +362,8 @@ object LocalVectorParser {
             val read = stream.read(buffer)
             if (read <= 0) break
             total += read
-            if (total > MAX_FILE_BYTES) {
-                Log.w(TAG, "Vector file exceeds max allowed size of $MAX_FILE_BYTES bytes")
+            if (total > maxBytes) {
+                Log.w(TAG, "Vector file exceeds max allowed size of $maxBytes bytes")
                 return null
             }
             out.write(buffer, 0, read)
@@ -687,19 +700,15 @@ object LocalVectorParser {
 
     private fun tokenizePostScript(input: String): List<PsToken> {
         val root = mutableListOf<PsToken>()
-        val procStack = ArrayDeque<MutableList<PsToken>>()
-        val arrStack = ArrayDeque<MutableList<PsToken>>()
+        val containerStack = ArrayDeque<Pair<Char, MutableList<PsToken>>>()
         var i = 0
         val n = input.length
         var tokenCount = 0
 
         fun emit(token: PsToken) {
             if (tokenCount++ > MAX_EPS_TOKENS) return
-            when {
-                arrStack.isNotEmpty() -> arrStack.last().add(token)
-                procStack.isNotEmpty() -> procStack.last().add(token)
-                else -> root.add(token)
-            }
+            val target = containerStack.lastOrNull()?.second ?: root
+            target.add(token)
         }
 
         while (i < n && tokenCount <= MAX_EPS_TOKENS) {
@@ -712,26 +721,26 @@ object LocalVectorParser {
                 }
 
                 ch == '{' -> {
-                    procStack.addLast(mutableListOf())
+                    containerStack.addLast('{' to mutableListOf())
                     i++
                 }
 
                 ch == '}' -> {
-                    if (procStack.isNotEmpty()) {
-                        val items = procStack.removeLast()
+                    if (containerStack.lastOrNull()?.first == '{') {
+                        val items = containerStack.removeLast().second
                         emit(PsToken.Proc(items))
                     }
                     i++
                 }
 
                 ch == '[' -> {
-                    arrStack.addLast(mutableListOf())
+                    containerStack.addLast('[' to mutableListOf())
                     i++
                 }
 
                 ch == ']' -> {
-                    if (arrStack.isNotEmpty()) {
-                        val items = arrStack.removeLast()
+                    if (containerStack.lastOrNull()?.first == '[') {
+                        val items = containerStack.removeLast().second
                         emit(PsToken.Arr(items))
                     }
                     i++
@@ -1179,11 +1188,30 @@ object LocalVectorParser {
                     val r = popNum() ?: return
                     val cy = popNum() ?: return
                     val cx = popNum() ?: return
-                    var sweep = ang2 - ang1
-                    if (word == "arc") {
-                        while (sweep < 0f) sweep += 360f
+                    val rawSweep = ang2 - ang1
+                    if (!ang1.isFinite() || !ang2.isFinite() || !rawSweep.isFinite()) return
+                    val sweep = if (word == "arc") {
+                        when {
+                            rawSweep >= 360f -> 360f
+
+                            rawSweep >= 0f -> rawSweep
+
+                            else -> {
+                                val mod = rawSweep % 360f
+                                if (mod < 0f) mod + 360f else mod
+                            }
+                        }
                     } else {
-                        while (sweep > 0f) sweep -= 360f
+                        when {
+                            rawSweep <= -360f -> -360f
+
+                            rawSweep <= 0f -> rawSweep
+
+                            else -> {
+                                val mod = rawSweep % 360f
+                                if (mod > 0f) mod - 360f else mod
+                            }
+                        }
                     }
                     val arcPath = Path().apply {
                         val oval = RectF(cx - r, cy - r, cx + r, cy + r)

@@ -114,35 +114,35 @@ class LocalIconPack(context: Context) : IconPack(context, PACKAGE_NAME) {
                 (name.startsWith(VECTOR_ICON_PREFIX) && !name.startsWith(VECTOR_SOLID_PREFIX))
         }
 
-        fun deleteIconFiles(context: Context, drawableName: String) {
+        fun deleteIconFiles(context: Context, drawableName: String): Boolean {
             val customIconsDir = File(context.filesDir, CUSTOM_ICONS_DIR)
             val iconFile = File(customIconsDir, drawableName)
-            if (iconFile.exists()) {
-                iconFile.delete()
-            }
+            val iconDeleted = !iconFile.exists() || iconFile.delete()
             val srcFile = File(customIconsDir, "$SOURCE_PREFIX$drawableName")
-            if (srcFile.exists()) {
-                srcFile.delete()
-            }
+            val srcDeleted = !srcFile.exists() || srcFile.delete()
+            return iconDeleted && srcDeleted
         }
 
         fun loadSourceBitmapForEditing(context: Context, drawableName: String): Bitmap? {
             return try {
                 val customIconsDir = File(context.filesDir, CUSTOM_ICONS_DIR)
                 val srcFile = File(customIconsDir, "$SOURCE_PREFIX$drawableName")
-                val targetFile = if (srcFile.exists()) srcFile else File(customIconsDir, drawableName)
-                if (!targetFile.exists()) return null
-                BitmapFactory.decodeFile(targetFile.absolutePath)
+                if (srcFile.exists()) {
+                    BitmapFactory.decodeFile(srcFile.absolutePath)?.let { return it }
+                }
+                val iconFile = File(customIconsDir, drawableName)
+                if (!iconFile.exists()) return null
+                BitmapFactory.decodeFile(iconFile.absolutePath)
             } catch (t: Throwable) {
                 Log.e(TAG, "Failed to decode source bitmap for $drawableName", t)
                 null
             }
         }
 
-        fun saveSourceBitmap(context: Context, targetFileName: String, sourceBitmap: Bitmap) {
-            try {
-                val customIconsDir = File(context.filesDir, CUSTOM_ICONS_DIR).apply { mkdirs() }
-                val srcFile = File(customIconsDir, "$SOURCE_PREFIX$targetFileName")
+        fun saveSourceBitmap(context: Context, targetFileName: String, sourceBitmap: Bitmap): Boolean {
+            val customIconsDir = File(context.filesDir, CUSTOM_ICONS_DIR).apply { mkdirs() }
+            val srcFile = File(customIconsDir, "$SOURCE_PREFIX$targetFileName")
+            return try {
                 var success = false
                 FileOutputStream(srcFile).use { out ->
                     success = sourceBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
@@ -150,21 +150,31 @@ class LocalIconPack(context: Context) : IconPack(context, PACKAGE_NAME) {
                 if (!success) {
                     srcFile.delete()
                 }
+                success && srcFile.exists()
             } catch (t: Throwable) {
                 Log.w(TAG, "Failed to save source bitmap for $targetFileName", t)
+                srcFile.delete()
+                false
             }
         }
 
-        fun copySourceBitmap(context: Context, fromDrawableName: String, toDrawableName: String) {
-            try {
-                val customIconsDir = File(context.filesDir, CUSTOM_ICONS_DIR)
+        fun copySourceBitmap(context: Context, fromDrawableName: String, toDrawableName: String): Boolean {
+            val customIconsDir = File(context.filesDir, CUSTOM_ICONS_DIR).apply { mkdirs() }
+            val dest = File(customIconsDir, "$SOURCE_PREFIX$toDrawableName")
+            return try {
                 val fromSrc = File(customIconsDir, "$SOURCE_PREFIX$fromDrawableName")
-                val source = if (fromSrc.exists()) fromSrc else File(customIconsDir, fromDrawableName)
-                if (!source.exists()) return
-                val dest = File(customIconsDir, "$SOURCE_PREFIX$toDrawableName")
+                val fallback = File(customIconsDir, fromDrawableName)
+                val source = when {
+                    fromSrc.exists() && fromSrc.canRead() -> fromSrc
+                    fallback.exists() && fallback.canRead() -> fallback
+                    else -> return false
+                }
                 source.copyTo(dest, overwrite = true)
+                dest.exists() && dest.length() > 0L
             } catch (t: Throwable) {
                 Log.w(TAG, "Failed to copy source bitmap from $fromDrawableName to $toDrawableName", t)
+                dest.delete()
+                false
             }
         }
 

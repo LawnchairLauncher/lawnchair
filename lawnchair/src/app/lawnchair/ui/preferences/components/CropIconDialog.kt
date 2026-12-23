@@ -439,7 +439,7 @@ fun CropIconDialog(
 
                             val finalSquareBitmap = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
                             val cropCanvas = AndroidCanvas(finalSquareBitmap)
-                            if (showTransparencyToggle && !useTransparentIcon) {
+                            if (!useTransparentIcon) {
                                 cropCanvas.drawColor(solidBackgroundColor.toArgb())
                             }
                             val cropPaint = AndroidPaint(

@@ -110,13 +110,13 @@ fun SelectIconPreference(
     var clipboardVectorFormat by remember { mutableStateOf<VectorTextFormat?>(null) }
     var showVectorSourceDialog by remember { mutableStateOf(false) }
 
-    val readClipboardText: () -> String? = remember(context) {
+    val readClipboardPlainText: () -> CharSequence? = remember(context) {
         {
             try {
                 val cm = context.getSystemService(ClipboardManager::class.java)
                 val clip = cm?.primaryClip
                 if (clip != null && clip.itemCount > 0) {
-                    clip.getItemAt(0)?.coerceToText(context)?.toString()
+                    clip.getItemAt(0)?.text
                 } else {
                     null
                 }
@@ -126,9 +126,45 @@ fun SelectIconPreference(
         }
     }
 
-    val refreshClipboardVectorStatus: () -> VectorTextFormat? = remember(readClipboardText) {
+    val readClipboardTextForPaste: () -> CharSequence? = remember(context) {
         {
-            val detected = LocalVectorParser.detectVectorTextFormat(readClipboardText())
+            try {
+                val cm = context.getSystemService(ClipboardManager::class.java)
+                val clip = cm?.primaryClip
+                val item = if (clip != null && clip.itemCount > 0) clip.getItemAt(0) else null
+                val directText = item?.text
+                if (!directText.isNullOrBlank()) {
+                    directText
+                } else {
+                    val uri = item?.uri
+                    if (uri != null) {
+                        context.contentResolver.openInputStream(uri)?.use { stream ->
+                            val maxBytes = 4 * 1024 * 1024
+                            val buf = ByteArray(8192)
+                            val out = java.io.ByteArrayOutputStream()
+                            var total = 0
+                            while (true) {
+                                val read = stream.read(buf)
+                                if (read <= 0) break
+                                total += read
+                                if (total > maxBytes) return@use null
+                                out.write(buf, 0, read)
+                            }
+                            out.toString(Charsets.UTF_8.name())
+                        }
+                    } else {
+                        null
+                    }
+                }
+            } catch (_: Throwable) {
+                null
+            }
+        }
+    }
+
+    val refreshClipboardVectorStatus: () -> VectorTextFormat? = remember(readClipboardPlainText) {
+        {
+            val detected = LocalVectorParser.detectVectorTextFormat(readClipboardPlainText())
             clipboardVectorFormat = detected
             detected
         }
@@ -325,8 +361,9 @@ fun SelectIconPreference(
                         modifier = Modifier.fillMaxWidth(),
                         onClick = {
                             showVectorSourceDialog = false
-                            val text = readClipboardText()
-                            loadVectorIntoCrop { LocalVectorParser.loadFromText(text) }
+                            loadVectorIntoCrop {
+                                LocalVectorParser.loadFromText(readClipboardTextForPaste())
+                            }
                         },
                     ) {
                         Text(text = stringResource(id = pasteLabelRes))
@@ -366,7 +403,7 @@ fun SelectIconPreference(
                     val isTransparentName = LocalIconPack.isTransparentIconName(currentOverride.drawableName)
                     val (hasAlpha, _) = LocalVectorParser.analyzeTransparencyAndBackground(source)
                     val showToggle = isVector || isTransparentName || hasAlpha
-                    val initialTransparent = if (isVector) isTransparentName else (isTransparentName || hasAlpha)
+                    val initialTransparent = isTransparentName
                     val accentColor = if (isVector) LocalIconPack.resolveLauncherAccentColor(context) else null
                     val solidBg = if (isVector) {
                         Color(LocalIconPack.resolveVectorSolidBackgroundColor(context))
@@ -502,7 +539,15 @@ fun SelectIconPreference(
                                         knownBgLuminance = activeSession.vectorBgLuminance,
                                     )
                                     if (saved != null && !activeSession.isCancelled) {
-                                        LocalIconPack.saveSourceBitmap(context, saved, activeSession.sourceBitmap)
+                                        val backupOk = LocalIconPack.saveSourceBitmap(
+                                            context,
+                                            saved,
+                                            activeSession.sourceBitmap,
+                                        )
+                                        if (!backupOk) {
+                                            LocalIconPack.deleteIconFiles(context, saved)
+                                            return@withContext null
+                                        }
                                     }
                                     saved
                                 } finally {
@@ -541,10 +586,14 @@ fun SelectIconPreference(
                                     val saved = LocalIconPack.saveSquareBitmap(context, cleanMask, filePrefix = prefix)
                                     if (saved != null && !activeSession.isCancelled) {
                                         val prevName = activeSession.editingDrawableName
-                                        if (prevName != null) {
+                                        val backupOk = if (prevName != null) {
                                             LocalIconPack.copySourceBitmap(context, prevName, saved)
                                         } else {
                                             LocalIconPack.saveSourceBitmap(context, saved, activeSession.sourceBitmap)
+                                        }
+                                        if (!backupOk) {
+                                            LocalIconPack.deleteIconFiles(context, saved)
+                                            return@withContext null
                                         }
                                     }
                                     saved
@@ -584,10 +633,14 @@ fun SelectIconPreference(
                             )
                             if (saved != null && !activeSession.isCancelled) {
                                 val prevName = activeSession.editingDrawableName
-                                if (prevName != null) {
+                                val backupOk = if (prevName != null) {
                                     LocalIconPack.copySourceBitmap(context, prevName, saved)
                                 } else {
                                     LocalIconPack.saveSourceBitmap(context, saved, activeSession.sourceBitmap)
+                                }
+                                if (!backupOk) {
+                                    LocalIconPack.deleteIconFiles(context, saved)
+                                    return@withContext null
                                 }
                             }
                             saved
