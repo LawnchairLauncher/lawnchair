@@ -131,4 +131,5 @@
 
     <!-- See dimen/navigation_bar_frame_height and dimen/navigation_bar_height of AOSP -->
     <dimen name="taskbar_phone_size">48dp</dimen>
+    <dimen name="side_drawer_icon_size">40dp</dimen>
 </resources>

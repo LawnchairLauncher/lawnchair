@@ -17,6 +17,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
+import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -25,7 +26,6 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
 import android.view.accessibility.AccessibilityEvent
 import android.view.animation.DecelerateInterpolator
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.animation.doOnEnd
@@ -38,6 +38,8 @@ import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
 import app.lawnchair.util.repeatOnAttached
 import com.android.launcher3.AbstractFloatingView
+import com.android.launcher3.BubbleTextView
+import com.android.launcher3.DropTarget
 import com.android.launcher3.Insettable
 import com.android.launcher3.Launcher
 import com.android.launcher3.R
@@ -45,9 +47,12 @@ import com.android.launcher3.Utilities
 import com.android.launcher3.allapps.AllAppsStore
 import com.android.launcher3.allapps.AppInfoComparator
 import com.android.launcher3.compat.AlphabeticIndexCompat
+import com.android.launcher3.dragndrop.DragController
+import com.android.launcher3.dragndrop.DragOptions
 import com.android.launcher3.model.data.AppInfo
 import com.android.launcher3.pm.UserCache
 import com.android.launcher3.touch.ItemClickHandler
+import com.android.launcher3.touch.ItemLongClickListener
 import com.android.launcher3.util.Themes
 import com.android.launcher3.views.BaseDragLayer
 import kotlin.math.ceil
@@ -61,7 +66,7 @@ import kotlinx.coroutines.flow.onEach
  * The side drawer: every app in alphabetical order, in a panel that slides in from the left or
  * right screen edge. It's opened by the "Open side drawer" gesture action, from the edge an edge
  * swipe started at (see [app.lawnchair.gestures.EdgeSwipeTouchController]). Tap an app to open it,
- * drag along the letter strip to jump between sections, and tap outside the panel or press back to
+ * long-press it for its options or to drag it to the home screen, drag along the letter strip to jump between sections, and tap outside the panel or press back to
  * close it. Apps hidden from the app drawer are left out here too. Its width and the letter strip's
  * layout are set under Settings > Gestures > Side drawer.
  */
@@ -306,6 +311,27 @@ class SideDrawer private constructor(
         close(true)
     }
 
+    /**
+     * Long-press, as on an app drawer icon: shows the app's options, and turns into a drag once
+     * the finger moves, which closes the drawer so the app can be dropped on the home screen.
+     */
+    private fun startDrag(iconView: BubbleTextView): Boolean {
+        iconView.cancelLongPress()
+        if (!ItemLongClickListener.canStartDrag(launcher) || launcher.workspace.isSwitchingState) return false
+        val dragController = launcher.dragController
+        dragController.addDragListener(object : DragController.DragListener {
+            override fun onDragStart(dragObject: DropTarget.DragObject, options: DragOptions) {
+                close(true)
+            }
+
+            override fun onDragEnd() {
+                dragController.removeDragListener(this)
+            }
+        })
+        launcher.workspace.beginDragShared(iconView, launcher.appsView, DragOptions())
+        return true
+    }
+
     private fun dp(value: Float) = (value * density).roundToInt()
 
     private sealed interface Row {
@@ -337,12 +363,15 @@ class SideDrawer private constructor(
 
                 is Row.App -> {
                     val itemView = holder.itemView as LinearLayout
-                    val iconView = itemView.getChildAt(0) as ImageView
-                    iconView.setImageDrawable(row.info.newIcon(launcher))
-                    iconView.tag = row.info
+                    val iconView = itemView.getChildAt(0) as BubbleTextView
+                    iconView.applyFromApplicationInfo(row.info)
+                    iconView.setTextVisibility(false)
                     (itemView.getChildAt(1) as TextView).text = row.info.title
                     itemView.contentDescription = row.info.contentDescription ?: row.info.title
                     itemView.setOnClickListener { launch(iconView) }
+                    iconView.setOnClickListener { launch(iconView) }
+                    itemView.setOnLongClickListener { startDrag(iconView) }
+                    iconView.setOnLongClickListener { startDrag(iconView) }
                 }
             }
         }
@@ -363,7 +392,10 @@ class SideDrawer private constructor(
             isClickable = true
             isFocusable = true
             background = Themes.getAttrDrawable(launcher, android.R.attr.selectableItemBackground)
-            addView(ImageView(launcher), LinearLayout.LayoutParams(dp(ICON_SIZE_DP), dp(ICON_SIZE_DP)))
+            addView(
+                LayoutInflater.from(launcher).inflate(R.layout.side_drawer_icon, this, false),
+                LinearLayout.LayoutParams(dp(ICON_SIZE_DP), dp(ICON_SIZE_DP)),
+            )
             addView(
                 createLabelView(),
                 LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = dp(LABEL_MARGIN_DP) },
