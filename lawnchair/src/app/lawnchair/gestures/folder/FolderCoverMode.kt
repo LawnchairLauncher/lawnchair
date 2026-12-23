@@ -97,6 +97,9 @@ object FolderCoverMode {
         launcher.model.loadAsync { dataModel ->
             // Runs on the model thread; without a loaded model, nothing is known to be gone.
             dataModel ?: return@loadAsync
+            // The stored gestures first: one saved after this, e.g. for a new folder, is never pruned.
+            val prefs = PreferenceManager2.getInstance(context)
+            val storedKeys = prefs.folderGestureKeys()
             val folderIds = dataModel.itemsIdMap.filterIsInstance<FolderInfo>().mapTo(mutableSetOf()) { it.id }
             val state = statePrefs(context)
             if (state.getBoolean(KEY_DEFAULT_LAYOUT, false)) {
@@ -116,7 +119,7 @@ object FolderCoverMode {
                     }
                 }
             }
-            PreferenceManager2.getInstance(context).pruneFolderGestures(folderIds)
+            prefs.pruneFolderGestures(storedKeys, folderIds)
         }
     }
 

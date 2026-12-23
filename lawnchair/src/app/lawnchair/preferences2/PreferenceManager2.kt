@@ -1018,13 +1018,23 @@ class PreferenceManager2 @Inject constructor(
         scope.launch { resetGesturesForFolder(folderId) }
     }
 
-    /** Drops the stored swipe gestures of every folder whose id isn't in [folderIds]. */
-    fun pruneFolderGestures(folderIds: Set<Int>) {
+    /** The folder gestures stored now, as the snapshot [pruneFolderGestures] starts from. */
+    fun folderGestureKeys(): Set<String> = getCachedPreferences().asMap().keys
+        .map { it.name }
+        .filter { it.startsWith(FOLDER_GESTURE_KEY_PREFIX) }
+        .toSet()
+
+    /**
+     * Removes the folder gestures among [storedKeys] (read with [folderGestureKeys] before
+     * [folderIds] were collected) whose folder isn't in [folderIds]. A gesture saved since, e.g.
+     * for a folder created in between, isn't in [storedKeys] and is kept.
+     */
+    fun pruneFolderGestures(storedKeys: Set<String>, folderIds: Set<Int>) {
         scope.launch {
             preferencesDataStore.edit { prefs ->
                 prefs.asMap().keys
                     .filter { key ->
-                        key.name.startsWith(FOLDER_GESTURE_KEY_PREFIX) &&
+                        key.name in storedKeys &&
                             key.name.removePrefix(FOLDER_GESTURE_KEY_PREFIX).substringBefore(':').toIntOrNull() !in folderIds
                     }
                     .forEach { prefs -= it }
