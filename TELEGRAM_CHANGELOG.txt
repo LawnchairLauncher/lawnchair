@@ -18,7 +18,7 @@ We've also continued making progress with Lawnicons, which now features over 10,
 
 Thanks to everyone who contributed code, tested builds, reported issues, donated to the project, worked on Lawnicons, or supported us in other ways. We wouldn't have made it this far without you.
 
-<b>Back up your layout before updating!<b> This is still a beta release, so you may encounter issues or incomplete functionality.
+<b>Back up your layout before updating!</b> This is still a beta release, so you may encounter issues or incomplete functionality.
 
 Happy holidays, everyone, and enjoy Lawnchair 16!
 
