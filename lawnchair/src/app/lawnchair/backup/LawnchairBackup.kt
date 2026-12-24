@@ -465,6 +465,7 @@ class LawnchairBackup(
                 return
             }
             if (!pending.exists() || !pending.renameTo(started)) return
+            var coreRestoreFinished = false
             try {
                 val info = started.inputStream().use { BackupInfo.parseFrom(it) }
                 DeviceGridState(info.gridState).writeToPrefs(context, true)
@@ -486,6 +487,10 @@ class LawnchairBackup(
                     check(RestoreDbTask.performRestore(context, dbController)) {
                         "The restored launcher database failed verification"
                     }
+                    // Core restore is complete; clear the marker before optional widget
+                    // preservation so a process kill keeps the verified layout.
+                    if (!started.delete()) runCatching { started.writeText(FINISH_DONE) }
+                    coreRestoreFinished = true
                     if (preserved.isNotEmpty()) {
                         runCatching {
                             val liveBindings = RestorableWidgetBindings.capture(context)
@@ -504,12 +509,16 @@ class LawnchairBackup(
                     runCatching { database.close() }
                 }
             } catch (t: Throwable) {
-                Log.e(TAG, "Failed to finish restoring the backup; dropping the restored layout", t)
-                discardRestoredLayout(context)
-                showRestoreFailed(context)
+                if (!coreRestoreFinished) {
+                    Log.e(TAG, "Failed to finish restoring the backup; dropping the restored layout", t)
+                    discardRestoredLayout(context)
+                    showRestoreFailed(context)
+                }
             } finally {
                 // Nothing is left to do either way; if the marker stays, say so for the next start.
-                if (!started.delete()) runCatching { started.writeText(FINISH_DONE) }
+                if (!coreRestoreFinished) {
+                    if (!started.delete()) runCatching { started.writeText(FINISH_DONE) }
+                }
             }
         }
 
@@ -660,8 +669,13 @@ class LawnchairBackup(
                 .setSeconds(System.currentTimeMillis() / 1000)
             val colorHints = WallpaperManagerCompat.INSTANCE.get(context).wallpaperColors?.colorHints ?: 0
             val wallpaperSupportsDarkText = (colorHints and WallpaperColorsCompat.HINT_SUPPORTS_DARK_TEXT) != 0
+            val installationId = if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
+                BackupInstallationIdentity.getOrNull(context).orEmpty()
+            } else {
+                ""
+            }
             val info = BackupInfo.newBuilder()
-                .setInstallationId(BackupInstallationIdentity.getOrNull(context).orEmpty())
+                .setInstallationId(installationId)
                 .setLawnchairVersion(BuildConfig.VERSION_CODE)
                 .setBackupVersion(BACKUP_VERSION)
                 .setCreatedAt(createdAt)
