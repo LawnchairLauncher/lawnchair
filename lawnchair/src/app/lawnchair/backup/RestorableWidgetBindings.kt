@@ -33,11 +33,19 @@ internal object RestorableWidgetBindings {
         archiveIdentity: String,
         installationIdentity: String,
         ownedBindings: Map<Int, Binding>,
+        searchWidgetProvider: String? = null,
     ): List<Row> {
         if (archiveIdentity.isEmpty() || archiveIdentity != installationIdentity) return emptyList()
         return db.query(
             Favorites.TABLE_NAME,
-            arrayOf(Favorites._ID, Favorites.APPWIDGET_ID, Favorites.APPWIDGET_PROVIDER, Favorites.PROFILE_ID, Favorites.RESTORED),
+            arrayOf(
+                Favorites._ID,
+                Favorites.APPWIDGET_ID,
+                Favorites.APPWIDGET_PROVIDER,
+                Favorites.PROFILE_ID,
+                Favorites.RESTORED,
+                Favorites.OPTIONS,
+            ),
             "${Favorites.ITEM_TYPE} = ?",
             arrayOf(Favorites.ITEM_TYPE_APPWIDGET.toString()),
             null,
@@ -52,6 +60,10 @@ internal object RestorableWidgetBindings {
                 val binding = ownedBindings[id] ?: continue
                 val provider = ComponentName.unflattenFromString(cursor.getString(2) ?: "")
                 val status = cursor.getInt(4)
+                val options = cursor.getInt(5)
+                if (options and LauncherAppWidgetInfo.OPTION_SEARCH_WIDGET != 0 && binding.provider != searchWidgetProvider) {
+                    continue
+                }
                 if (provider?.flattenToString() == binding.provider && cursor.getLong(3) == binding.profileId &&
                     status and LauncherAppWidgetInfo.FLAG_ID_NOT_VALID == 0
                 ) {

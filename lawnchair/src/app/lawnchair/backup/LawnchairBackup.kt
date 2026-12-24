@@ -26,6 +26,7 @@ import com.android.launcher3.R
 import com.android.launcher3.model.DeviceGridState
 import com.android.launcher3.model.ModelDbController
 import com.android.launcher3.provider.RestoreDbTask
+import com.android.launcher3.qsb.QsbContainerView
 import com.google.protobuf.Timestamp
 import java.io.File
 import java.io.FileInputStream
@@ -505,7 +506,7 @@ class LawnchairBackup(
                     // preservation so a process kill keeps the verified layout.
                     coreRestoreFinished = true
                     markerFinalized = started.delete() || runCatching { started.writeText(FINISH_DONE) }.isSuccess
-                    if (preserved.isNotEmpty()) {
+                    if (preserved.isNotEmpty() && markerFinalized) {
                         runCatching {
                             val liveBindings = RestorableWidgetBindings.capture(context)
                             database.beginTransaction()
@@ -558,6 +559,7 @@ class LawnchairBackup(
                         archivedInstallationId,
                         localIdentity,
                         bindings,
+                        QsbContainerView.getSearchComponentName(context)?.flattenToString(),
                     )
                 }
             } catch (e: Exception) {
