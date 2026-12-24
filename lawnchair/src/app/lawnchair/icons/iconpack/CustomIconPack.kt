@@ -17,6 +17,7 @@ import app.lawnchair.icons.picker.IconPickerItem
 import app.lawnchair.icons.picker.IconType
 import com.android.launcher3.R
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -34,7 +35,7 @@ class CustomIconPack(context: Context, packPackageName: String) : IconPack(conte
     private val clockMap = mutableMapOf<ComponentName, IconEntry>()
     private val clockMetas = mutableMapOf<IconEntry, ClockMetadata>()
 
-    private val idCache = mutableMapOf<String, Int>()
+    private val idCache = ConcurrentHashMap<String, Int>()
 
     override val label = context.packageManager.let { pm ->
         pm.getApplicationInfo(packPackageName, 0).loadLabel(pm).toString()
@@ -47,6 +48,7 @@ class CustomIconPack(context: Context, packPackageName: String) : IconPack(conte
     fun reloadResources() {
         try {
             packResources = context.packageManager.getResourcesForApplication(packPackageName)
+            idCache.clear()
         } catch (_: PackageManager.NameNotFoundException) {
         }
     }
