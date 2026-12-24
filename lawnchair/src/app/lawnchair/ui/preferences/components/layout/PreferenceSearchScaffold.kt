@@ -34,12 +34,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import app.lawnchair.ui.theme.LawnchairTheme
 import app.lawnchair.ui.util.preview.PreviewLawnchair
+import com.android.launcher3.R
 
 @Composable
 fun PreferenceSearchScaffold(
@@ -95,6 +97,7 @@ private fun SearchBar(
     ) {
         ClickableIcon(
             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+            contentDescription = stringResource(R.string.back),
             onClick = { backDispatcher?.onBackPressed() },
         )
         Box(modifier = Modifier.weight(1f)) {
@@ -117,6 +120,7 @@ private fun SearchBar(
                     if (it) {
                         ClickableIcon(
                             imageVector = Icons.Rounded.Clear,
+                            contentDescription = stringResource(R.string.clear_search_box_action),
                             onClick = { onValueChange("") },
                         )
                     }
