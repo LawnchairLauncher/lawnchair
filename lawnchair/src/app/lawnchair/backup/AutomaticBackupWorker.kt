@@ -54,6 +54,12 @@ class AutomaticBackupWorker(context: Context, parameters: WorkerParameters) : Co
                     previousExportExists = { previousExportExists(settings) },
                 )
             ) {
+                if (settings.preferences.getBoolean("pending_retention", false)) {
+                    val protectedUri = settings.preferences.getString("last_export_uri", null)?.let(Uri::parse)
+                    if (protectedUri != null) {
+                        pruneExports(settings, revision, tree, settings.owner(), protectedUri, fallbackName = null)
+                    }
+                }
                 return Result.success()
             }
             val owner = settings.owner()
@@ -84,31 +90,13 @@ class AutomaticBackupWorker(context: Context, parameters: WorkerParameters) : Co
                 putString("last_content_fingerprint", fingerprint)
                 putString("last_content_tree", tree.toString())
                 putString("last_export_uri", completed.toString())
+                putBoolean("pending_retention", true)
                 remove("last_error")
             }
             if (!committed) return Result.success()
 
             // Retention is reached only after a complete, verified export. Never delete other files.
-            try {
-                val children = listExports(tree)
-                val completedName = children.firstOrNull { it.first == completed }?.second
-                    ?: name
-                val retentionCount = settings.runIfRevisionMatches(revision) { settings.retention }
-                    ?: return Result.success()
-                val obsolete = AutomaticBackupPolicy.obsolete(children.map { it.second }, owner, retentionCount, completedName).toSet()
-                children.filter { it.second in obsolete }.forEach { (uri, _) ->
-                    currentCoroutineContext().ensureActive()
-                    val deleted = settings.runIfRevisionMatches(revision) {
-                        DocumentsContract.deleteDocument(resolver, uri)
-                    } ?: return Result.success()
-                    if (!deleted) throw IOException("Unable to remove old export")
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "Backup saved, but retention failed", e)
-                recordError(settings, revision, "retention")
-            }
+            pruneExports(settings, revision, tree, owner, completed, fallbackName = name)
             return Result.success()
         } catch (e: CancellationException) {
             throw e
@@ -125,6 +113,43 @@ class AutomaticBackupWorker(context: Context, parameters: WorkerParameters) : Co
                 pending?.let { runCatching { DocumentsContract.deleteDocument(resolver, it) } }
                 stagingFile?.delete()
             }
+        }
+    }
+
+    private suspend fun pruneExports(
+        settings: AutomaticBackupSettings,
+        revision: String,
+        tree: Uri,
+        owner: String,
+        protectedUri: Uri,
+        fallbackName: String?,
+    ) {
+        val resolver = applicationContext.contentResolver
+        try {
+            val children = listExports(tree)
+            val protectedName = children.firstOrNull { it.first == protectedUri }?.second
+                ?: fallbackName
+                ?: return
+            val retentionCount = settings.runIfRevisionMatches(revision) { settings.retention }
+                ?: return
+            val obsolete = AutomaticBackupPolicy.obsolete(children.map { it.second }, owner, retentionCount, protectedName).toSet()
+            children.filter { it.second in obsolete }.forEach { (uri, _) ->
+                currentCoroutineContext().ensureActive()
+                val deleted = settings.runIfRevisionMatches(revision) {
+                    DocumentsContract.deleteDocument(resolver, uri)
+                } ?: return
+                if (!deleted) throw IOException("Unable to remove old export")
+            }
+            runCatching {
+                settings.commitIfRevisionMatches(revision) {
+                    remove("pending_retention")
+                }
+            }.onFailure { Log.w(TAG, "Unable to clear pending retention marker", it) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Backup saved, but retention failed", e)
+            recordError(settings, revision, "retention")
         }
     }
 

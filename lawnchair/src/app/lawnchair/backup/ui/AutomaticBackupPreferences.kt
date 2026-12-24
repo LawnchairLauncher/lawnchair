@@ -29,6 +29,7 @@ import com.android.launcher3.R
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -76,7 +77,7 @@ fun AutomaticBackupPreferences() {
         if (result.resultCode == Activity.RESULT_OK && uri != null) {
             val appContext = context.applicationContext
             val resultFlags = result.data?.flags ?: 0
-            scope.launch {
+            scope.launch(start = CoroutineStart.ATOMIC) {
                 try {
                     withContext(NonCancellable + Dispatchers.IO) {
                         val flags = resultFlags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
