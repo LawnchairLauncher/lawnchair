@@ -466,6 +466,7 @@ class LawnchairBackup(
             }
             if (!pending.exists() || !pending.renameTo(started)) return
             var coreRestoreFinished = false
+            var markerFinalized = false
             try {
                 val info = started.inputStream().use { BackupInfo.parseFrom(it) }
                 DeviceGridState(info.gridState).writeToPrefs(context, true)
@@ -489,8 +490,8 @@ class LawnchairBackup(
                     }
                     // Core restore is complete; clear the marker before optional widget
                     // preservation so a process kill keeps the verified layout.
-                    if (!started.delete()) runCatching { started.writeText(FINISH_DONE) }
                     coreRestoreFinished = true
+                    markerFinalized = started.delete() || runCatching { started.writeText(FINISH_DONE) }.isSuccess
                     if (preserved.isNotEmpty()) {
                         runCatching {
                             val liveBindings = RestorableWidgetBindings.capture(context)
@@ -516,7 +517,7 @@ class LawnchairBackup(
                 }
             } finally {
                 // Nothing is left to do either way; if the marker stays, say so for the next start.
-                if (!coreRestoreFinished) {
+                if (!markerFinalized) {
                     if (!started.delete()) runCatching { started.writeText(FINISH_DONE) }
                 }
             }
