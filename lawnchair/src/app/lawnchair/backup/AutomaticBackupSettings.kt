@@ -52,6 +52,11 @@ internal class AutomaticBackupSettings(context: Context) {
         true
     }
 
+    fun <T> runIfRevisionMatches(expectedRevision: String, action: () -> T): T? = synchronized(stateLock) {
+        if (revision != expectedRevision) return null
+        action()
+    }
+
     companion object {
         private const val PERIODIC_WORK = "automatic-launcher-backup"
         private const val MANUAL_WORK = "manual-launcher-backup"
@@ -73,13 +78,7 @@ internal class AutomaticBackupSettings(context: Context) {
             }
         }
 
-        fun cancelManualWork(context: Context) {
-            synchronized(scheduleLock) {
-                WorkManager.getInstance(context).cancelUniqueWork(MANUAL_WORK)
-            }
-        }
-
-        fun backUpNow(context: Context, force: Boolean = true, expectedTree: Uri? = null) {
+        fun backUpNow(context: Context, expectedTree: Uri? = null) {
             synchronized(scheduleLock) {
                 val data = if (expectedTree != null) {
                     workDataOf("manual" to true, "expected_tree" to expectedTree.toString())
@@ -88,7 +87,7 @@ internal class AutomaticBackupSettings(context: Context) {
                 }
                 WorkManager.getInstance(context).enqueueUniqueWork(
                     MANUAL_WORK,
-                    if (force) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
+                    ExistingWorkPolicy.REPLACE,
                     OneTimeWorkRequestBuilder<AutomaticBackupWorker>().setInputData(data).build(),
                 )
             }

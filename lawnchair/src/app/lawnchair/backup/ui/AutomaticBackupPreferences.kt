@@ -65,7 +65,7 @@ fun AutomaticBackupPreferences() {
 
     fun queueManualBackup(targetTree: Uri?) {
         val appContext = context.applicationContext
-        AutomaticBackupSettings.backUpNow(appContext, force = false, expectedTree = targetTree)
+        AutomaticBackupSettings.backUpNow(appContext, expectedTree = targetTree)
         Toast.makeText(appContext, R.string.automatic_backup_queued, Toast.LENGTH_SHORT).show()
     }
 
@@ -82,18 +82,13 @@ fun AutomaticBackupPreferences() {
                         val flags = resultFlags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                         appContext.contentResolver.takePersistableUriPermission(uri, flags)
                         require(flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION != 0)
-                        var previousTree: Uri? = null
                         settings.update {
-                            previousTree = settings.treeUri
                             putString("tree", uri.toString())
                             if (settings.lastError == "permission") remove("last_error")
                         }
-                        if (uri != previousTree && !shouldBackUpNow) {
-                            AutomaticBackupSettings.cancelManualWork(appContext)
-                        }
                         AutomaticBackupSettings.schedule(appContext)
                         if (shouldBackUpNow) {
-                            AutomaticBackupSettings.backUpNow(appContext, force = true, expectedTree = uri)
+                            AutomaticBackupSettings.backUpNow(appContext, expectedTree = uri)
                         }
                     }
                     if (shouldBackUpNow) {

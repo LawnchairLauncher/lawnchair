@@ -93,13 +93,15 @@ class AutomaticBackupWorker(context: Context, parameters: WorkerParameters) : Co
                 val children = listExports(tree)
                 val completedName = children.firstOrNull { it.first == completed }?.second
                     ?: name
-                if (settings.revision == revision) {
-                    val obsolete = AutomaticBackupPolicy.obsolete(children.map { it.second }, owner, settings.retention, completedName).toSet()
-                    children.filter { it.second in obsolete }.forEach { (uri, _) ->
-                        currentCoroutineContext().ensureActive()
-                        if (settings.revision != revision) return Result.success()
-                        if (!DocumentsContract.deleteDocument(resolver, uri)) throw IOException("Unable to remove old export")
-                    }
+                val retentionCount = settings.runIfRevisionMatches(revision) { settings.retention }
+                    ?: return Result.success()
+                val obsolete = AutomaticBackupPolicy.obsolete(children.map { it.second }, owner, retentionCount, completedName).toSet()
+                children.filter { it.second in obsolete }.forEach { (uri, _) ->
+                    currentCoroutineContext().ensureActive()
+                    val deleted = settings.runIfRevisionMatches(revision) {
+                        DocumentsContract.deleteDocument(resolver, uri)
+                    } ?: return Result.success()
+                    if (!deleted) throw IOException("Unable to remove old export")
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -127,9 +129,11 @@ class AutomaticBackupWorker(context: Context, parameters: WorkerParameters) : Co
     }
 
     private fun recordError(settings: AutomaticBackupSettings, revision: String, error: String) {
-        settings.commitIfRevisionMatches(revision) {
-            putString("last_error", error)
-        }
+        runCatching {
+            settings.commitIfRevisionMatches(revision) {
+                putString("last_error", error)
+            }
+        }.onFailure { Log.w(TAG, "Unable to record backup error", it) }
     }
 
     private fun previousExportExists(settings: AutomaticBackupSettings): Boolean {
