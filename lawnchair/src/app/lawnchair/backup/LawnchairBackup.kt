@@ -29,9 +29,9 @@ import com.android.launcher3.provider.RestoreDbTask
 import com.google.protobuf.Timestamp
 import java.io.File
 import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.UUID
@@ -589,47 +589,55 @@ class LawnchairBackup(
 
         private fun pendingRestoreDir(context: Context) = File(context.filesDir, PENDING_RESTORE_DIR_NAME)
 
-        @SuppressLint("MissingPermission")
-        suspend fun create(context: Context, contents: Int, screenshotBitmap: Bitmap, fileUri: Uri) {
-            // Room keeps recent changes (e.g. app drawer folders, icon overrides) in its
-            // write-ahead log until a checkpoint; write them into the database file it backs up.
-            AppDatabase.INSTANCE.get(context).checkpoint()
-            val idp = LauncherAppState.getIDP(context)
-            val createdAt = Timestamp.newBuilder()
-                .setSeconds(System.currentTimeMillis() / 1000)
-            val colorHints = WallpaperManagerCompat.INSTANCE.get(context).wallpaperColors?.colorHints ?: 0
-            val wallpaperSupportsDarkText = (colorHints and WallpaperColorsCompat.HINT_SUPPORTS_DARK_TEXT) != 0
-            val info = BackupInfo.newBuilder()
-                .setLawnchairVersion(BuildConfig.VERSION_CODE)
-                .setBackupVersion(BACKUP_VERSION)
-                .setCreatedAt(createdAt)
-                .setContents(contents)
-                .setGridState(DeviceGridState(idp).toProtoMessage())
-                .setPreviewWidth(screenshotBitmap.width)
-                .setPreviewHeight(screenshotBitmap.height)
-                .setPreviewDarkText(wallpaperSupportsDarkText)
-                .build()
-
-            val pfd = context.contentResolver.openFileDescriptor(fileUri, "w")!!
+        suspend fun create(context: Context, contents: Int, screenshotBitmap: Bitmap?, fileUri: Uri) {
             withContext(Dispatchers.IO) {
-                pfd.use {
-                    ZipOutputStream(FileOutputStream(pfd.fileDescriptor).buffered()).use { out ->
-                        out.putNextEntry(ZipEntry(INFO_FILE_NAME))
-                        info.writeTo(out)
+                val output = context.contentResolver.openOutputStream(fileUri, "wt")
+                    ?: throw IOException("Unable to open backup destination")
+                output.use { create(context, contents, screenshotBitmap, it) }
+            }
+        }
 
-                        if (contents.hasFlag(INCLUDE_WALLPAPER)) {
-                            val wallpaperManager = WallpaperManager.getInstance(context)
-                            val wallpaperBitmap = wallpaperManager.drawable?.toBitmap()
-                            if (wallpaperBitmap != null) {
-                                out.putNextEntry(ZipEntry(WALLPAPER_FILE_NAME))
-                                wallpaperBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-                            }
-                        }
-                        if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
-                            out.putNextEntry(ZipEntry(SCREENSHOT_FILE_NAME))
-                            screenshotBitmap.compress(Bitmap.CompressFormat.PNG, 85, out)
-                        }
+        /** Writes and closes [output]. A preview is optional for unattended exports. */
+        @SuppressLint("MissingPermission")
+        suspend fun create(context: Context, contents: Int, screenshotBitmap: Bitmap?, output: OutputStream) {
+            withContext(Dispatchers.IO) {
+                // Room keeps recent changes (e.g. app drawer folders, icon overrides) in its
+                // write-ahead log until a checkpoint; write them into the database file it backs up.
+                AppDatabase.INSTANCE.get(context).checkpoint()
+                val idp = LauncherAppState.getIDP(context)
+                val createdAt = Timestamp.newBuilder()
+                    .setSeconds(System.currentTimeMillis() / 1000)
+                val colorHints = WallpaperManagerCompat.INSTANCE.get(context).wallpaperColors?.colorHints ?: 0
+                val wallpaperSupportsDarkText = (colorHints and WallpaperColorsCompat.HINT_SUPPORTS_DARK_TEXT) != 0
+                val info = BackupInfo.newBuilder()
+                    .setLawnchairVersion(BuildConfig.VERSION_CODE)
+                    .setBackupVersion(BACKUP_VERSION)
+                    .setCreatedAt(createdAt)
+                    .setContents(contents)
+                    .setGridState(DeviceGridState(idp).toProtoMessage())
+                    .setPreviewWidth(screenshotBitmap?.width ?: 1)
+                    .setPreviewHeight(screenshotBitmap?.height ?: 1)
+                    .setPreviewDarkText(wallpaperSupportsDarkText)
+                    .build()
 
+                ZipOutputStream(output.buffered()).use { out ->
+                    out.putNextEntry(ZipEntry(INFO_FILE_NAME))
+                    info.writeTo(out)
+
+                    if (contents.hasFlag(INCLUDE_WALLPAPER)) {
+                        val wallpaperManager = WallpaperManager.getInstance(context)
+                        val wallpaperBitmap = wallpaperManager.drawable?.toBitmap()
+                        if (wallpaperBitmap != null) {
+                            out.putNextEntry(ZipEntry(WALLPAPER_FILE_NAME))
+                            wallpaperBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                        }
+                    }
+                    if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS) && screenshotBitmap != null) {
+                        out.putNextEntry(ZipEntry(SCREENSHOT_FILE_NAME))
+                        screenshotBitmap.compress(Bitmap.CompressFormat.PNG, 85, out)
+                    }
+
+                    if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
                         getFiles(context, forRestore = false).entries.forEach {
                             if (!it.value.exists()) return@forEach
                             out.putNextEntry(ZipEntry(it.key))
