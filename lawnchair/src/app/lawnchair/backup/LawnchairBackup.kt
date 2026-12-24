@@ -468,30 +468,36 @@ class LawnchairBackup(
             try {
                 val info = started.inputStream().use { BackupInfo.parseFrom(it) }
                 DeviceGridState(info.gridState).writeToPrefs(context, true)
-                val localIdentity = BackupInstallationIdentity.get(context)
-                val sameInstallation = info.installationId.isNotEmpty() && info.installationId == localIdentity
-                val bindings = if (sameInstallation) RestorableWidgetBindings.capture(context) else emptyMap()
+                val archivedInstallationId = info.installationId
+                val localIdentity = if (archivedInstallationId.isNotEmpty()) {
+                    BackupInstallationIdentity.readOrNull(context)
+                } else {
+                    null
+                }
+                val preserved = if (localIdentity != null && archivedInstallationId == localIdentity) {
+                    collectPreservedWidgets(context, archivedInstallationId, localIdentity)
+                } else {
+                    emptyList()
+                }
                 val dbController = ModelDbController(context)
                 val database = dbController.db
                 try {
                     database.beginTransaction()
                     try {
-                        val preserved = RestorableWidgetBindings.collect(
-                            database,
-                            info.installationId,
-                            localIdentity,
-                            bindings,
-                        )
                         // performRestore reports most failures by returning false rather than throwing.
                         check(RestoreDbTask.performRestore(context, dbController)) {
                             "The restored launcher database failed verification"
                         }
                         if (preserved.isNotEmpty()) {
-                            RestorableWidgetBindings.apply(
-                                database,
-                                preserved,
-                                RestorableWidgetBindings.capture(context),
-                            )
+                            runCatching {
+                                RestorableWidgetBindings.apply(
+                                    database,
+                                    preserved,
+                                    RestorableWidgetBindings.capture(context),
+                                )
+                            }.onFailure {
+                                Log.w(TAG, "Couldn't reapply preserved widget bindings; falling back to rebinding", it)
+                            }
                         }
                         database.setTransactionSuccessful()
                     } finally {
@@ -507,6 +513,36 @@ class LawnchairBackup(
             } finally {
                 // Nothing is left to do either way; if the marker stays, say so for the next start.
                 if (!started.delete()) runCatching { started.writeText(FINISH_DONE) }
+            }
+        }
+
+        // Reads eligible widget rows directly from the restored database before ModelDbController
+        // opens it and runs any pending RestoreDbTask callback that would mark widgets invalid.
+        private fun collectPreservedWidgets(
+            context: Context,
+            archivedInstallationId: String,
+            localIdentity: String,
+        ): List<RestorableWidgetBindings.Row> {
+            val dbFile = launcherDbFile(context, forRestore = true)
+            if (!dbFile.exists()) return emptyList()
+            return try {
+                val bindings = RestorableWidgetBindings.capture(context)
+                if (bindings.isEmpty()) return emptyList()
+                SQLiteDatabase.openDatabase(
+                    dbFile.path,
+                    null,
+                    SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS,
+                ).use { restoredDb ->
+                    RestorableWidgetBindings.collect(
+                        restoredDb,
+                        archivedInstallationId,
+                        localIdentity,
+                        bindings,
+                    )
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Couldn't read widget bindings from restored database; falling back to rebinding", e)
+                emptyList()
             }
         }
 
@@ -628,7 +664,7 @@ class LawnchairBackup(
             val colorHints = WallpaperManagerCompat.INSTANCE.get(context).wallpaperColors?.colorHints ?: 0
             val wallpaperSupportsDarkText = (colorHints and WallpaperColorsCompat.HINT_SUPPORTS_DARK_TEXT) != 0
             val info = BackupInfo.newBuilder()
-                .setInstallationId(BackupInstallationIdentity.get(context))
+                .setInstallationId(BackupInstallationIdentity.getOrNull(context).orEmpty())
                 .setLawnchairVersion(BuildConfig.VERSION_CODE)
                 .setBackupVersion(BACKUP_VERSION)
                 .setCreatedAt(createdAt)
