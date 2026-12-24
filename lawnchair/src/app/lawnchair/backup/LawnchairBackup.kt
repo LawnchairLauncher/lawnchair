@@ -482,29 +482,26 @@ class LawnchairBackup(
                 val dbController = ModelDbController(context)
                 val database = dbController.db
                 try {
-                    database.beginTransaction()
-                    try {
-                        // performRestore reports most failures by returning false rather than throwing.
-                        check(RestoreDbTask.performRestore(context, dbController)) {
-                            "The restored launcher database failed verification"
-                        }
-                        if (preserved.isNotEmpty()) {
-                            runCatching {
-                                RestorableWidgetBindings.apply(
-                                    database,
-                                    preserved,
-                                    RestorableWidgetBindings.capture(context),
-                                )
-                            }.onFailure {
-                                Log.w(TAG, "Couldn't reapply preserved widget bindings; falling back to rebinding", it)
+                    // performRestore reports most failures by returning false rather than throwing.
+                    check(RestoreDbTask.performRestore(context, dbController)) {
+                        "The restored launcher database failed verification"
+                    }
+                    if (preserved.isNotEmpty()) {
+                        runCatching {
+                            val liveBindings = RestorableWidgetBindings.capture(context)
+                            database.beginTransaction()
+                            try {
+                                RestorableWidgetBindings.apply(database, preserved, liveBindings)
+                                database.setTransactionSuccessful()
+                            } finally {
+                                database.endTransaction()
                             }
+                        }.onFailure {
+                            Log.w(TAG, "Couldn't reapply preserved widget bindings; falling back to rebinding", it)
                         }
-                        database.setTransactionSuccessful()
-                    } finally {
-                        database.endTransaction()
                     }
                 } finally {
-                    database.close()
+                    runCatching { database.close() }
                 }
             } catch (t: Throwable) {
                 Log.e(TAG, "Failed to finish restoring the backup; dropping the restored layout", t)

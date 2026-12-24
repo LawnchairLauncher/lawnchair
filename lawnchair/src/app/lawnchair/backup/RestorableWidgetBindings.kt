@@ -44,19 +44,21 @@ internal object RestorableWidgetBindings {
             null,
             null,
         ).use { cursor ->
-            buildList {
-                while (cursor.moveToNext()) {
-                    val id = cursor.getInt(1)
-                    val binding = ownedBindings[id] ?: continue
-                    val provider = ComponentName.unflattenFromString(cursor.getString(2) ?: "")
-                    val status = cursor.getInt(4)
-                    if (provider?.flattenToString() == binding.provider && cursor.getLong(3) == binding.profileId &&
-                        status and LauncherAppWidgetInfo.FLAG_ID_NOT_VALID == 0
-                    ) {
-                        add(Row(cursor.getLong(0), id, binding, status))
-                    }
+            val widgetIdCounts = mutableMapOf<Int, Int>()
+            val candidates = mutableListOf<Row>()
+            while (cursor.moveToNext()) {
+                val id = cursor.getInt(1)
+                widgetIdCounts[id] = (widgetIdCounts[id] ?: 0) + 1
+                val binding = ownedBindings[id] ?: continue
+                val provider = ComponentName.unflattenFromString(cursor.getString(2) ?: "")
+                val status = cursor.getInt(4)
+                if (provider?.flattenToString() == binding.provider && cursor.getLong(3) == binding.profileId &&
+                    status and LauncherAppWidgetInfo.FLAG_ID_NOT_VALID == 0
+                ) {
+                    candidates.add(Row(cursor.getLong(0), id, binding, status))
                 }
             }
+            candidates.filter { widgetIdCounts[it.widgetId] == 1 }
         }
     }
 
