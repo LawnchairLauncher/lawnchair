@@ -129,8 +129,11 @@ internal object BackupContentFingerprint {
     internal fun normalizeIntentUri(uri: String, isApplication: Boolean): String {
         val marker = uri.lastIndexOf("#Intent;")
         if (marker < 0 || !uri.endsWith(";end")) return uri
-        val prefix = uri.substring(0, marker + "#Intent;".length)
-        val body = uri.substring(marker + "#Intent;".length, uri.length - ";end".length)
+        val bodyStart = marker + "#Intent;".length
+        val bodyEnd = uri.length - ";end".length
+        if (bodyStart > bodyEnd) return uri
+        val prefix = uri.substring(0, bodyStart)
+        val body = uri.substring(bodyStart, bodyEnd)
         val parts = body.split(';')
         val componentPackage = if (isApplication) {
             parts.firstOrNull { it.startsWith("component=") }

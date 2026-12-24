@@ -37,18 +37,21 @@ internal class AutomaticBackupSettings(context: Context) {
     companion object {
         private const val PERIODIC_WORK = "automatic-launcher-backup"
         private const val MANUAL_WORK = "manual-launcher-backup"
+        private val scheduleLock = Any()
 
         fun schedule(context: Context) {
-            val settings = AutomaticBackupSettings(context)
-            val manager = WorkManager.getInstance(context)
-            if (!settings.enabled || settings.treeUri == null) {
-                manager.cancelUniqueWork(PERIODIC_WORK)
-                return
+            synchronized(scheduleLock) {
+                val settings = AutomaticBackupSettings(context)
+                val manager = WorkManager.getInstance(context)
+                if (!settings.enabled || settings.treeUri == null) {
+                    manager.cancelUniqueWork(PERIODIC_WORK)
+                    return
+                }
+                val request = PeriodicWorkRequestBuilder<AutomaticBackupWorker>(settings.intervalDays.toLong(), TimeUnit.DAYS)
+                    .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(true).setRequiresStorageNotLow(true).build())
+                    .build()
+                manager.enqueueUniquePeriodicWork(PERIODIC_WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
             }
-            val request = PeriodicWorkRequestBuilder<AutomaticBackupWorker>(settings.intervalDays.toLong(), TimeUnit.DAYS)
-                .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(true).setRequiresStorageNotLow(true).build())
-                .build()
-            manager.enqueueUniquePeriodicWork(PERIODIC_WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
         }
 
         fun backUpNow(context: Context) {

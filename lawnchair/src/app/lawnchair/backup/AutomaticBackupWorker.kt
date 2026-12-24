@@ -25,9 +25,9 @@ class AutomaticBackupWorker(context: Context, parameters: WorkerParameters) : Co
 
     private suspend fun export(): Result {
         val settings = AutomaticBackupSettings(applicationContext)
+        val revision = settings.revision
         val tree = settings.treeUri ?: return Result.success()
         if (!settings.enabled && !inputData.getBoolean("manual", false)) return Result.success()
-        val revision = settings.revision
         val resolver = applicationContext.contentResolver
         var pending: Uri? = null
         var stagingFile: File? = null
@@ -102,24 +102,30 @@ class AutomaticBackupWorker(context: Context, parameters: WorkerParameters) : Co
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Backup saved, but retention failed", e)
-                settings.preferences.edit().putString("last_error", "retention").commit()
+                recordError(settings, revision, "retention")
             }
             return Result.success()
         } catch (e: CancellationException) {
             throw e
         } catch (e: SecurityException) {
             Log.w(TAG, "Backup folder permission unavailable", e)
-            settings.preferences.edit().putString("last_error", "permission").commit()
+            recordError(settings, revision, "permission")
             return Result.failure()
         } catch (e: Exception) {
             Log.e(TAG, "Automatic backup failed", e)
-            settings.preferences.edit().putString("last_error", "export").commit()
+            recordError(settings, revision, "export")
             return if (runAttemptCount < 3) Result.retry() else Result.failure()
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
                 pending?.let { runCatching { DocumentsContract.deleteDocument(resolver, it) } }
                 stagingFile?.delete()
             }
+        }
+    }
+
+    private fun recordError(settings: AutomaticBackupSettings, revision: String, error: String) {
+        if (settings.revision == revision) {
+            settings.preferences.edit().putString("last_error", error).commit()
         }
     }
 

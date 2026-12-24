@@ -11,8 +11,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -46,6 +48,7 @@ fun AutomaticBackupPreferences() {
     val intervalDays = remember(revision) { settings.intervalDays }
     val lastSuccess = remember(revision) { settings.lastSuccess }
     val lastError = remember(revision) { settings.lastError }
+    var pendingBackupAfterFolderPick by rememberSaveable { mutableStateOf(false) }
 
     fun update(change: SharedPreferences.Editor.() -> Unit) {
         scope.launch(Dispatchers.IO) {
@@ -54,7 +57,14 @@ fun AutomaticBackupPreferences() {
         }
     }
 
+    fun queueManualBackup() {
+        AutomaticBackupSettings.backUpNow(context)
+        Toast.makeText(context, R.string.automatic_backup_queued, Toast.LENGTH_SHORT).show()
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val runBackupAfterPick = pendingBackupAfterFolderPick
+        pendingBackupAfterFolderPick = false
         val uri = result.data?.data
         if (result.resultCode == Activity.RESULT_OK && uri != null) {
             scope.launch {
@@ -63,14 +73,30 @@ fun AutomaticBackupPreferences() {
                         val flags = result.data!!.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                         context.contentResolver.takePersistableUriPermission(uri, flags)
                         require(flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION != 0)
-                        settings.update { putString("tree", uri.toString()) }
+                        settings.update {
+                            putString("tree", uri.toString())
+                            if (settings.lastError == "permission") remove("last_error")
+                        }
                         AutomaticBackupSettings.schedule(context)
+                    }
+                    if (runBackupAfterPick) {
+                        queueManualBackup()
                     }
                 } catch (_: Exception) {
                     Toast.makeText(context, R.string.automatic_backup_permission_error, Toast.LENGTH_LONG).show()
                 }
             }
         }
+    }
+
+    fun openFolderPicker(backUpAfterPick: Boolean = false) {
+        pendingBackupAfterFolderPick = backUpAfterPick
+        picker.launch(
+            Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                tree?.let { putExtra(DocumentsContract.EXTRA_INITIAL_URI, it) }
+            },
+        )
     }
 
     PreferenceGroup(heading = stringResource(R.string.automatic_backup_title)) {
@@ -85,14 +111,7 @@ fun AutomaticBackupPreferences() {
             label = stringResource(R.string.automatic_backup_folder),
             subtitle = tree?.let { DocumentsContract.getTreeDocumentId(it) }
                 ?: stringResource(R.string.automatic_backup_choose_folder),
-            onClick = {
-                picker.launch(
-                    Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-                        tree?.let { putExtra(DocumentsContract.EXTRA_INITIAL_URI, it) }
-                    },
-                )
-            },
+            onClick = { openFolderPicker() },
         )
         ListPreference(
             entries = listOf(
@@ -120,11 +139,10 @@ fun AutomaticBackupPreferences() {
             },
             onClick = {
                 if (tree == null) {
-                    picker.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE))
+                    openFolderPicker(backUpAfterPick = true)
                     return@ClickablePreference
                 }
-                AutomaticBackupSettings.backUpNow(context)
-                Toast.makeText(context, R.string.automatic_backup_queued, Toast.LENGTH_SHORT).show()
+                queueManualBackup()
             },
         )
         if (lastError != null) {
@@ -136,7 +154,13 @@ fun AutomaticBackupPreferences() {
                         else -> R.string.automatic_backup_export_error
                     },
                 ),
-                onClick = { AutomaticBackupSettings.backUpNow(context) },
+                onClick = {
+                    if (lastError == "permission") {
+                        openFolderPicker()
+                    } else {
+                        queueManualBackup()
+                    }
+                },
             )
         }
     }

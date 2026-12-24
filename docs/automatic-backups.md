@@ -15,14 +15,6 @@ and can be restored through **Restore backup**. Folder permissions and schedulin
 settings stay local to the installation and must be configured again on a new
 installation.
 
-New exports include a random installation identity. Restoring one in the same
-installation can retain widget configuration when its widget IDs still belong to
-this launcher and their providers and user profiles match. The identity is stored
-outside all backups and is not imported. Older exports, exports from another
-installation, and deleted or unbound widgets use the normal rebinding flow; an
-export does not contain another app's private widget configuration. Restore stages
-the archive before replacing the layout and updates the live preferences stores.
-
 Configure Syncthing to sync the selected folder. Exporting does not require a
 network connection. For a one-way phone-to-NAS setup, use send-only on the phone
 and receive-only on the NAS. Ignore `*.lawnchairbackup.partial` on both sides.
