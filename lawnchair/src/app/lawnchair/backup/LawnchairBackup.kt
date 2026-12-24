@@ -468,9 +468,37 @@ class LawnchairBackup(
             try {
                 val info = started.inputStream().use { BackupInfo.parseFrom(it) }
                 DeviceGridState(info.gridState).writeToPrefs(context, true)
-                // performRestore reports most failures by returning false rather than throwing.
-                check(RestoreDbTask.performRestore(context, ModelDbController(context))) {
-                    "The restored launcher database failed verification"
+                val localIdentity = BackupInstallationIdentity.get(context)
+                val sameInstallation = info.installationId.isNotEmpty() && info.installationId == localIdentity
+                val bindings = if (sameInstallation) RestorableWidgetBindings.capture(context) else emptyMap()
+                val dbController = ModelDbController(context)
+                val database = dbController.db
+                try {
+                    database.beginTransaction()
+                    try {
+                        val preserved = RestorableWidgetBindings.collect(
+                            database,
+                            info.installationId,
+                            localIdentity,
+                            bindings,
+                        )
+                        // performRestore reports most failures by returning false rather than throwing.
+                        check(RestoreDbTask.performRestore(context, dbController)) {
+                            "The restored launcher database failed verification"
+                        }
+                        if (preserved.isNotEmpty()) {
+                            RestorableWidgetBindings.apply(
+                                database,
+                                preserved,
+                                RestorableWidgetBindings.capture(context),
+                            )
+                        }
+                        database.setTransactionSuccessful()
+                    } finally {
+                        database.endTransaction()
+                    }
+                } finally {
+                    database.close()
                 }
             } catch (t: Throwable) {
                 Log.e(TAG, "Failed to finish restoring the backup; dropping the restored layout", t)
@@ -600,6 +628,7 @@ class LawnchairBackup(
             val colorHints = WallpaperManagerCompat.INSTANCE.get(context).wallpaperColors?.colorHints ?: 0
             val wallpaperSupportsDarkText = (colorHints and WallpaperColorsCompat.HINT_SUPPORTS_DARK_TEXT) != 0
             val info = BackupInfo.newBuilder()
+                .setInstallationId(BackupInstallationIdentity.get(context))
                 .setLawnchairVersion(BuildConfig.VERSION_CODE)
                 .setBackupVersion(BACKUP_VERSION)
                 .setCreatedAt(createdAt)
