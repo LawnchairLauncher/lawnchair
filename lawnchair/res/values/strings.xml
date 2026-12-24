@@ -1111,4 +1111,7 @@
     <string name="lawnchair_action_failed">Failed to trigger action</string>
 
     <string name="please_wait">Please wait…</string>
+    <string name="nova_import_folder_covers">Enable folder covers</string>
+    <string name="nova_import_folder_covers_description">Tap an imported folder to launch its first app. Swipe up to open the folder.</string>
+    <string name="nova_import_fractional_warning">This backup uses Nova half-cell positions. Lawnchair rounds them to whole cells; overlapping widgets may need to be added again. Widgets may also need permission or configuration after import.</string>
 </resources>

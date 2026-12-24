@@ -27,6 +27,7 @@ internal class RestoreNovaBackupViewModel(
         data class Success(
             val info: NovaBackupInfo,
             val isRestoring: Boolean = false,
+            val coverFolders: Boolean = true,
         ) : State
 
         data object Loading : State
@@ -59,6 +60,11 @@ internal class RestoreNovaBackupViewModel(
         }
     }
 
+    fun setCoverFolders(enabled: Boolean) {
+        val current = _state.value as? State.Success ?: return
+        if (!current.isRestoring) _state.value = current.copy(coverFolders = enabled)
+    }
+
     fun restore() {
         val state = _state.value as? State.Success ?: return
         if (state.isRestoring) return
@@ -66,7 +72,7 @@ internal class RestoreNovaBackupViewModel(
         viewModelScope.launch {
             _state.value = state.copy(isRestoring = true)
             try {
-                converter.convertAndRestore(state.info)
+                converter.convertAndRestore(state.info, state.coverFolders)
                 _events.send(Event.RestoreSuccess)
             } catch (t: Throwable) {
                 Log.e("RestoreNovaBackup", "failed to restore Nova backup", t)
