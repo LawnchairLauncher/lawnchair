@@ -373,7 +373,15 @@ public class LauncherWidgetHolder {
             return;
         }
         getWidgetHolderExecutor().execute(() -> {
-            mWidgetHost.stopListening();
+            try {
+                mWidgetHost.stopListening();
+            } catch (RuntimeException e) {
+                // LC-Note: Android 11 to 13 throw a NullPointerException here while a widget ID of the
+                // host is allocated but not bound
+                // (https://github.com/LawnchairLauncher/lawnchair/issues/7758). By then the system
+                // has already dropped the host's callbacks, so it isn't listening anymore.
+                Log.w("LC-LauncherWidgetHolder", "Failed to stop listening for widget updates", e);
+            }
             setListeningFlag(false);
         });
     }
