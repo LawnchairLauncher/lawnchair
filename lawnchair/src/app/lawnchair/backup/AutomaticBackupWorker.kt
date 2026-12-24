@@ -25,9 +25,11 @@ class AutomaticBackupWorker(context: Context, parameters: WorkerParameters) : Co
 
     private suspend fun export(): Result {
         val settings = AutomaticBackupSettings(applicationContext)
-        val revision = settings.revision
-        val tree = settings.treeUri ?: return Result.success()
-        if (!settings.enabled && !inputData.getBoolean("manual", false)) return Result.success()
+        val (revision, tree, enabled) = settings.snapshot()
+        if (tree == null) return Result.success()
+        val expectedTree = inputData.getString("expected_tree")
+        if (expectedTree != null && expectedTree != tree.toString()) return Result.success()
+        if (!enabled && !inputData.getBoolean("manual", false)) return Result.success()
         val resolver = applicationContext.contentResolver
         var pending: Uri? = null
         var stagingFile: File? = null
@@ -77,13 +79,14 @@ class AutomaticBackupWorker(context: Context, parameters: WorkerParameters) : Co
             )
             pending = null
             // Advance the baseline only after the export has been verified and published.
-            settings.preferences.edit()
-                .putLong("last_success", System.currentTimeMillis())
-                .putString("last_content_fingerprint", fingerprint)
-                .putString("last_content_tree", tree.toString())
-                .putString("last_export_uri", completed.toString())
-                .remove("last_error")
-                .commit()
+            val committed = settings.commitIfRevisionMatches(revision) {
+                putLong("last_success", System.currentTimeMillis())
+                putString("last_content_fingerprint", fingerprint)
+                putString("last_content_tree", tree.toString())
+                putString("last_export_uri", completed.toString())
+                remove("last_error")
+            }
+            if (!committed) return Result.success()
 
             // Retention is reached only after a complete, verified export. Never delete other files.
             try {
@@ -124,8 +127,8 @@ class AutomaticBackupWorker(context: Context, parameters: WorkerParameters) : Co
     }
 
     private fun recordError(settings: AutomaticBackupSettings, revision: String, error: String) {
-        if (settings.revision == revision) {
-            settings.preferences.edit().putString("last_error", error).commit()
+        settings.commitIfRevisionMatches(revision) {
+            putString("last_error", error)
         }
     }
 

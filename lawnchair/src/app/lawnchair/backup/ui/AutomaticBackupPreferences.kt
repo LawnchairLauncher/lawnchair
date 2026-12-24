@@ -3,6 +3,7 @@ package app.lawnchair.backup.ui
 import android.app.Activity
 import android.content.Intent
 import android.content.SharedPreferences
+import android.net.Uri
 import android.provider.DocumentsContract
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -27,7 +28,9 @@ import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import com.android.launcher3.R
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -51,39 +54,55 @@ fun AutomaticBackupPreferences() {
     var pendingBackupAfterFolderPick by rememberSaveable { mutableStateOf(false) }
 
     fun update(change: SharedPreferences.Editor.() -> Unit) {
+        val appContext = context.applicationContext
         scope.launch(Dispatchers.IO) {
-            settings.update(change)
-            AutomaticBackupSettings.schedule(context)
+            withContext(NonCancellable) {
+                settings.update(change)
+                AutomaticBackupSettings.schedule(appContext)
+            }
         }
     }
 
-    fun queueManualBackup() {
-        AutomaticBackupSettings.backUpNow(context)
-        Toast.makeText(context, R.string.automatic_backup_queued, Toast.LENGTH_SHORT).show()
+    fun queueManualBackup(targetTree: Uri?) {
+        val appContext = context.applicationContext
+        AutomaticBackupSettings.backUpNow(appContext, force = false, expectedTree = targetTree)
+        Toast.makeText(appContext, R.string.automatic_backup_queued, Toast.LENGTH_SHORT).show()
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val runBackupAfterPick = pendingBackupAfterFolderPick
+        val shouldBackUpNow = pendingBackupAfterFolderPick
         pendingBackupAfterFolderPick = false
         val uri = result.data?.data
         if (result.resultCode == Activity.RESULT_OK && uri != null) {
+            val appContext = context.applicationContext
+            val resultFlags = result.data?.flags ?: 0
             scope.launch {
                 try {
-                    withContext(Dispatchers.IO) {
-                        val flags = result.data!!.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                        context.contentResolver.takePersistableUriPermission(uri, flags)
+                    withContext(NonCancellable + Dispatchers.IO) {
+                        val flags = resultFlags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                        appContext.contentResolver.takePersistableUriPermission(uri, flags)
                         require(flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION != 0)
+                        var previousTree: Uri? = null
                         settings.update {
+                            previousTree = settings.treeUri
                             putString("tree", uri.toString())
                             if (settings.lastError == "permission") remove("last_error")
                         }
-                        AutomaticBackupSettings.schedule(context)
+                        if (uri != previousTree && !shouldBackUpNow) {
+                            AutomaticBackupSettings.cancelManualWork(appContext)
+                        }
+                        AutomaticBackupSettings.schedule(appContext)
+                        if (shouldBackUpNow) {
+                            AutomaticBackupSettings.backUpNow(appContext, force = true, expectedTree = uri)
+                        }
                     }
-                    if (runBackupAfterPick) {
-                        queueManualBackup()
+                    if (shouldBackUpNow) {
+                        Toast.makeText(appContext, R.string.automatic_backup_queued, Toast.LENGTH_SHORT).show()
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (_: Exception) {
-                    Toast.makeText(context, R.string.automatic_backup_permission_error, Toast.LENGTH_LONG).show()
+                    Toast.makeText(appContext, R.string.automatic_backup_permission_error, Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -142,7 +161,7 @@ fun AutomaticBackupPreferences() {
                     openFolderPicker(backUpAfterPick = true)
                     return@ClickablePreference
                 }
-                queueManualBackup()
+                queueManualBackup(tree)
             },
         )
         if (lastError != null) {
@@ -158,7 +177,7 @@ fun AutomaticBackupPreferences() {
                     if (lastError == "permission") {
                         openFolderPicker()
                     } else {
-                        queueManualBackup()
+                        queueManualBackup(tree)
                     }
                 },
             )

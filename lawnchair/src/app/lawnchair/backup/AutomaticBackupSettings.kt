@@ -30,14 +30,33 @@ internal class AutomaticBackupSettings(context: Context) {
         }
     }
 
+    data class Snapshot(
+        val revision: String,
+        val treeUri: Uri?,
+        val enabled: Boolean,
+    )
+
+    fun snapshot(): Snapshot = synchronized(stateLock) {
+        Snapshot(revision = revision, treeUri = treeUri, enabled = enabled)
+    }
+
     fun update(change: SharedPreferences.Editor.() -> Unit) {
-        check(preferences.edit().apply(change).putString("revision", UUID.randomUUID().toString()).commit())
+        synchronized(stateLock) {
+            check(preferences.edit().apply(change).putString("revision", UUID.randomUUID().toString()).commit())
+        }
+    }
+
+    fun commitIfRevisionMatches(expectedRevision: String, change: SharedPreferences.Editor.() -> Unit): Boolean = synchronized(stateLock) {
+        if (revision != expectedRevision) return false
+        check(preferences.edit().apply(change).commit())
+        true
     }
 
     companion object {
         private const val PERIODIC_WORK = "automatic-launcher-backup"
         private const val MANUAL_WORK = "manual-launcher-backup"
         private val scheduleLock = Any()
+        private val stateLock = Any()
 
         fun schedule(context: Context) {
             synchronized(scheduleLock) {
@@ -54,12 +73,25 @@ internal class AutomaticBackupSettings(context: Context) {
             }
         }
 
-        fun backUpNow(context: Context) {
-            WorkManager.getInstance(context).enqueueUniqueWork(
-                MANUAL_WORK,
-                ExistingWorkPolicy.KEEP,
-                OneTimeWorkRequestBuilder<AutomaticBackupWorker>().setInputData(workDataOf("manual" to true)).build(),
-            )
+        fun cancelManualWork(context: Context) {
+            synchronized(scheduleLock) {
+                WorkManager.getInstance(context).cancelUniqueWork(MANUAL_WORK)
+            }
+        }
+
+        fun backUpNow(context: Context, force: Boolean = true, expectedTree: Uri? = null) {
+            synchronized(scheduleLock) {
+                val data = if (expectedTree != null) {
+                    workDataOf("manual" to true, "expected_tree" to expectedTree.toString())
+                } else {
+                    workDataOf("manual" to true)
+                }
+                WorkManager.getInstance(context).enqueueUniqueWork(
+                    MANUAL_WORK,
+                    if (force) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
+                    OneTimeWorkRequestBuilder<AutomaticBackupWorker>().setInputData(data).build(),
+                )
+            }
         }
     }
 }
