@@ -35,6 +35,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private val settingsWriteDispatcher = Dispatchers.IO.limitedParallelism(1)
+
 @Composable
 fun AutomaticBackupPreferences() {
     val context = LocalContext.current
@@ -56,7 +58,7 @@ fun AutomaticBackupPreferences() {
 
     fun update(change: SharedPreferences.Editor.() -> Unit) {
         val appContext = context.applicationContext
-        scope.launch(Dispatchers.IO) {
+        scope.launch(settingsWriteDispatcher, start = CoroutineStart.ATOMIC) {
             withContext(NonCancellable) {
                 settings.update(change)
                 AutomaticBackupSettings.schedule(appContext)
@@ -77,9 +79,9 @@ fun AutomaticBackupPreferences() {
         if (result.resultCode == Activity.RESULT_OK && uri != null) {
             val appContext = context.applicationContext
             val resultFlags = result.data?.flags ?: 0
-            scope.launch(start = CoroutineStart.ATOMIC) {
+            scope.launch(settingsWriteDispatcher, start = CoroutineStart.ATOMIC) {
                 try {
-                    withContext(NonCancellable + Dispatchers.IO) {
+                    withContext(NonCancellable) {
                         val flags = resultFlags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                         appContext.contentResolver.takePersistableUriPermission(uri, flags)
                         require(flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION != 0)
@@ -93,12 +95,16 @@ fun AutomaticBackupPreferences() {
                         }
                     }
                     if (shouldBackUpNow) {
-                        Toast.makeText(appContext, R.string.automatic_backup_queued, Toast.LENGTH_SHORT).show()
+                        withContext(Dispatchers.Main.immediate) {
+                            Toast.makeText(appContext, R.string.automatic_backup_queued, Toast.LENGTH_SHORT).show()
+                        }
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
-                    Toast.makeText(appContext, R.string.automatic_backup_permission_error, Toast.LENGTH_LONG).show()
+                    withContext(NonCancellable + Dispatchers.Main.immediate) {
+                        Toast.makeText(appContext, R.string.automatic_backup_permission_error, Toast.LENGTH_LONG).show()
+                    }
                 }
             }
         }

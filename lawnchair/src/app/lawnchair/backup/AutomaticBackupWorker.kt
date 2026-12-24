@@ -54,7 +54,7 @@ class AutomaticBackupWorker(context: Context, parameters: WorkerParameters) : Co
                     previousExportExists = { previousExportExists(settings) },
                 )
             ) {
-                if (settings.preferences.getBoolean("pending_retention", false)) {
+                if (settings.preferences.getBoolean("pending_retention", false) || settings.lastError == "retention") {
                     val protectedUri = settings.preferences.getString("last_export_uri", null)?.let(Uri::parse)
                     if (protectedUri != null) {
                         pruneExports(settings, revision, tree, settings.owner(), protectedUri, fallbackName = null)
@@ -143,6 +143,7 @@ class AutomaticBackupWorker(context: Context, parameters: WorkerParameters) : Co
             runCatching {
                 settings.commitIfRevisionMatches(revision) {
                     remove("pending_retention")
+                    if (settings.lastError == "retention") remove("last_error")
                 }
             }.onFailure { Log.w(TAG, "Unable to clear pending retention marker", it) }
         } catch (e: CancellationException) {

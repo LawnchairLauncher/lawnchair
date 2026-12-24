@@ -10,6 +10,6 @@ internal object BackupChangePolicy {
         previousTree: String?,
         lastError: String?,
         previousExportExists: () -> Boolean,
-    ): Boolean = !manual && lastError == null && fingerprint == previousFingerprint &&
+    ): Boolean = !manual && (lastError == null || lastError == "retention") && fingerprint == previousFingerprint &&
         tree == previousTree && previousExportExists()
 }
