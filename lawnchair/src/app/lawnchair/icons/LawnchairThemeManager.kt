@@ -1,7 +1,11 @@
 package app.lawnchair.icons
 
+import android.annotation.SuppressLint
+import android.content.ComponentCallbacks
 import android.content.Context
+import android.content.res.Configuration
 import android.util.Log
+import app.lawnchair.icons.iconpack.IconPackProvider
 import app.lawnchair.icons.shape.IconShape
 import app.lawnchair.icons.shape.PathShapeDelegate
 import app.lawnchair.preferences.PreferenceChangeListener
@@ -10,6 +14,7 @@ import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
 import app.lawnchair.theme.ThemeProvider
 import com.android.launcher3.LauncherPrefs
+import com.android.launcher3.Utilities
 import com.android.launcher3.concurrent.annotations.Ui
 import com.android.launcher3.dagger.ApplicationContext
 import com.android.launcher3.dagger.LauncherAppSingleton
@@ -17,7 +22,6 @@ import com.android.launcher3.graphics.ThemeManager
 import com.android.launcher3.icons.mono.MonoIconThemeController
 import com.android.launcher3.icons.mono.ThemedIconDrawable
 import com.android.launcher3.util.DaggerSingletonTracker
-import com.android.launcher3.util.DisplayController
 import com.android.launcher3.util.LooperExecutor
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineName
@@ -98,20 +102,21 @@ constructor(
         }
         themeProvider.addListener(colorSchemeChangeListener)
 
-        val displayController = DisplayController.INSTANCE.get(context)
-        val displayInfoChangeListener = DisplayController.DisplayInfoChangeListener { _, _, flags ->
-            if (flags and DisplayController.CHANGE_NIGHT_MODE != 0) {
+        val configChangeListener = object : ComponentCallbacks {
+            override fun onConfigurationChanged(newConfig: Configuration) {
                 uiExecutor.execute { verifyIconState() }
             }
+
+            override fun onLowMemory() = Unit
         }
-        displayController.addChangeListener(displayInfoChangeListener)
+        context.registerComponentCallbacks(configChangeListener)
 
         statePrefs1.forEach { it.addListener(prefListener) }
 
         lifecycle.addCloseable {
             colorSchemeChangeListener.destroy()
             scope.cancel()
-            displayController.removeChangeListener(displayInfoChangeListener)
+            context.unregisterComponentCallbacks(configChangeListener)
             statePrefs1.forEach { it.removeListener(prefListener) }
         }
     }
@@ -120,11 +125,19 @@ constructor(
         val newState = parseIconStateV2(iconState)
         if (newState == iconState) return
         iconState = newState
+        IconPackProvider.INSTANCE.get(context).reloadResources()
 
         listeners.forEach { it.onThemeChanged() }
     }
 
     private fun prefs1State(): String = statePrefs1.joinToString(",") { it.get().toString() }
+
+    private fun systemPaletteKey(): String {
+        if (!Utilities.ATLEAST_S) return ""
+        val nightMode = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        val colors = SYSTEM_PALETTE_SAMPLES.joinToString(",") { context.getColor(it).toString() }
+        return "$nightMode,$colors"
+    }
 
     private fun parseIconStateV2(oldState: IconState?): IconState {
         val currentAppShape: IconShape = try {
@@ -157,7 +170,7 @@ constructor(
             } else {
                 ""
             }
-        val combinedKey = "$appShapeKey:$folderShapeKey:$themedColorsKey"
+        val combinedKey = "$appShapeKey:$folderShapeKey:$themedColorsKey:${systemPaletteKey()}"
 
         val appShape =
             if (oldState != null && (oldState.iconShape as? PathShapeDelegate)?.iconShape == currentAppShape) {
@@ -188,3 +201,12 @@ constructor(
 private val MONO_THEME_CONTROLLER = MonoIconThemeController()
 private val FORCED_MONO_THEME_CONTROLLER = MonoIconThemeController(shouldForceThemeIcon = true)
 private const val TAG = "LawnchairThemeManager"
+
+@SuppressLint("InlinedApi")
+private val SYSTEM_PALETTE_SAMPLES = intArrayOf(
+    android.R.color.system_accent1_500,
+    android.R.color.system_accent2_500,
+    android.R.color.system_accent3_500,
+    android.R.color.system_neutral1_500,
+    android.R.color.system_neutral2_500,
+)

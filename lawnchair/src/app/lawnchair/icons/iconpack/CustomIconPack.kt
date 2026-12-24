@@ -27,7 +27,8 @@ import org.xmlpull.v1.XmlPullParserFactory
 
 class CustomIconPack(context: Context, packPackageName: String) : IconPack(context, packPackageName) {
 
-    private val packResources = context.packageManager.getResourcesForApplication(packPackageName)
+    @Volatile
+    private var packResources = context.packageManager.getResourcesForApplication(packPackageName)
     private val componentMap = mutableMapOf<ComponentName, IconEntry>()
     private val calendarMap = mutableMapOf<ComponentName, IconEntry>()
     private val clockMap = mutableMapOf<ComponentName, IconEntry>()
@@ -41,6 +42,13 @@ class CustomIconPack(context: Context, packPackageName: String) : IconPack(conte
 
     init {
         startLoad()
+    }
+
+    fun reloadResources() {
+        try {
+            packResources = context.packageManager.getResourcesForApplication(packPackageName)
+        } catch (_: PackageManager.NameNotFoundException) {
+        }
     }
 
     override fun getIcon(componentName: ComponentName) = componentMap[componentName]
