@@ -35,6 +35,7 @@ import app.lawnchair.backup.ui.RestoreNovaBackupViewModel.Event
 import app.lawnchair.backup.ui.RestoreNovaBackupViewModel.State
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.LocalNavController
+import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
 import app.lawnchair.ui.preferences.components.layout.PreferenceTemplate
@@ -77,6 +78,7 @@ internal fun RestoreNovaBackupScreen(
                 RestoreNovaBackupContent(
                     state = stateValue,
                     onRestore = viewModel::restore,
+                    onCoverFoldersChange = viewModel::setCoverFolders,
                 )
             }
 
@@ -91,12 +93,25 @@ internal fun RestoreNovaBackupScreen(
 internal fun ColumnScope.RestoreNovaBackupContent(
     state: State.Success,
     onRestore: () -> Unit,
+    onCoverFoldersChange: (Boolean) -> Unit,
 ) {
     if (state.isRestoring) {
         BackHandler {}
     }
 
     BackupInfoGroup(state.info)
+    PreferenceGroup {
+        SwitchPreference(
+            checked = state.coverFolders,
+            onCheckedChange = onCoverFoldersChange,
+            label = stringResource(R.string.nova_import_folder_covers),
+            description = stringResource(R.string.nova_import_folder_covers_description),
+            enabled = !state.isRestoring,
+        )
+        if (state.info.hasFractionalPlacement) {
+            PreferenceTemplate(title = { Text(stringResource(R.string.nova_import_fractional_warning)) })
+        }
+    }
 
     Box(
         modifier = Modifier

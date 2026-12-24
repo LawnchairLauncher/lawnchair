@@ -16,6 +16,7 @@ import com.android.launcher3.LauncherSettings.Favorites
 import com.android.launcher3.model.DatabaseHelper
 import com.android.launcher3.model.DeviceGridState
 import com.android.launcher3.model.ModelDbController
+import com.android.launcher3.model.data.FolderInfo
 import com.android.launcher3.pm.UserCache
 import com.android.launcher3.provider.RestoreDbTask
 import com.android.launcher3.shortcuts.ShortcutKey
@@ -82,6 +83,7 @@ class NovaBackupConverter(
         val shortcutCount: Int,
         val iconPackPackage: String?,
         val iconPackLabel: String?,
+        val hasFractionalPlacement: Boolean = false,
     )
 
     private data class NovaConfig(
@@ -128,6 +130,7 @@ class NovaBackupConverter(
                 folderCount = folders,
                 shortcutCount = shortcuts,
                 iconPackPackage = novaConfig.iconPackPackage,
+                hasFractionalPlacement = hasFractionalPlacement(dbFile),
                 iconPackLabel = novaConfig.iconPackPackage?.let { packageName ->
                     resolveIconPackLabel(packageName)
                 },
@@ -137,7 +140,7 @@ class NovaBackupConverter(
         }
     }
 
-    suspend fun convertAndRestore(info: NovaBackupInfo) = withContext(Dispatchers.IO) {
+    suspend fun convertAndRestore(info: NovaBackupInfo, coverFolders: Boolean = false) = withContext(Dispatchers.IO) {
         val tempDir = File(context.cacheDir, "$NOVA_TEMP_DIR_PREFIX${UUID.randomUUID()}")
         tempDir.mkdirs()
 
@@ -148,7 +151,7 @@ class NovaBackupConverter(
             require(novaDbFile.exists()) { "Missing $NOVA_DB" }
 
             val stagedDbFile = File(tempDir, NOVA_WORKSPACE_DB)
-            val importedDeepShortcuts = createRestoredDb(novaDbFile, stagedDbFile)
+            val importedDeepShortcuts = createRestoredDb(novaDbFile, stagedDbFile, coverFolders)
 
             val columns = info.columns
             val rows = info.rows
@@ -241,6 +244,15 @@ class NovaBackupConverter(
         return NovaConfig(columns, rows, dockCols, iconPackPackage)
     }
 
+    private fun hasFractionalPlacement(dbFile: File): Boolean = SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+        db.rawQuery(
+            """SELECT 1 FROM favorites WHERE container IN (-100, -101) AND itemType != -1
+                    AND (cellX != CAST(cellX AS INTEGER) OR cellY != CAST(cellY AS INTEGER)
+                        OR spanX != CAST(spanX AS INTEGER) OR spanY != CAST(spanY AS INTEGER)) LIMIT 1""",
+            null,
+        ).use { it.moveToFirst() }
+    }
+
     private fun countItems(dbFile: File): ItemCounts {
         val db = SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
         return db.use {
@@ -276,6 +288,7 @@ class NovaBackupConverter(
     private fun createRestoredDb(
         novaDbFile: File,
         targetDbFile: File,
+        coverFolders: Boolean,
     ): Map<String, Set<String>> {
         val profileId = UserCache.INSTANCE.get(context)
             .getSerialNumberForUser(Process.myUserHandle())
@@ -294,7 +307,7 @@ class NovaBackupConverter(
             novaDb.use { src ->
                 db.beginTransaction()
                 try {
-                    insertNovaItems(src, db, profileId, importedDeepShortcuts)
+                    insertNovaItems(src, db, profileId, importedDeepShortcuts, coverFolders)
                     db.setTransactionSuccessful()
                 } finally {
                     db.endTransaction()
@@ -304,11 +317,12 @@ class NovaBackupConverter(
         return importedDeepShortcuts.mapValues { (_, shortcutIds) -> shortcutIds.toSet() }
     }
 
-    private fun insertNovaItems(
+    internal fun insertNovaItems(
         src: SQLiteDatabase,
         db: SQLiteDatabase,
         profileId: Long,
         importedDeepShortcuts: MutableMap<String, MutableSet<String>>,
+        coverFolders: Boolean,
     ) {
         val smartFolderMap = buildSmartFolderMap(src)
 
@@ -374,7 +388,7 @@ class NovaBackupConverter(
                         spanX, spanY, itemType, appWidgetId, icon,
                         appWidgetProvider, modified, restored, profileId,
                         rank, options, appWidgetSource
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, -1, ?, ?, ?, 0, ?, ?, 0, -1)""",
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, -1, ?, ?, ?, 0, ?, ?, ?, -1)""",
                     arrayOf(
                         novaId,
                         title,
@@ -391,6 +405,7 @@ class NovaBackupConverter(
                         now,
                         profileId,
                         rank,
+                        if (coverFolders && itemType == Favorites.ITEM_TYPE_FOLDER) FolderInfo.FLAG_COVER_MODE else 0,
                     ),
                 )
             }
