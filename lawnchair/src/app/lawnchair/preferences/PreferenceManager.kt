@@ -62,6 +62,9 @@ class PreferenceManager @Inject constructor(
         }
     }
     private val reloadGrid: () -> Unit = { idp.onPreferencesChanged(context) }
+    private val reloadModel: () -> Unit = {
+        Executors.MODEL_EXECUTOR.execute { las.model.forceReload() }
+    }
 
     private val deviceType = dc.info.deviceType
 
@@ -73,6 +76,9 @@ class PreferenceManager @Inject constructor(
     val iconPackPackage = StringPref("pref_iconPackPackage", "", reloadIcons)
     val themedIconPackPackage = StringPref("pref_themedIconPackPackage", "", reloadIcons)
     val allowRotation = BoolPref("pref_allowRotation", false)
+
+    /** Shows web apps (PWAs that browsers install as pinned shortcuts) in the app drawer. */
+    val drawerWebApps = BoolPref("pref_drawerWebApps", true, reloadModel)
 
     /** Enables motion-driven interactions that use the device's motion sensors. */
     val motionEnabled = BoolPref("pref_motionEnabled", false)

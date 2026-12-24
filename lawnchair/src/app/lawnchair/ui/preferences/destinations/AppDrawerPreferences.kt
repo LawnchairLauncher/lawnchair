@@ -88,6 +88,11 @@ fun AppDrawerPreferences(
                 destination = AppDrawerHiddenApps,
                 subtitle = resources.getQuantityString(R.plurals.apps_count, hiddenApps.size, hiddenApps.size),
             )
+            SwitchPreference(
+                label = stringResource(id = R.string.drawer_web_apps_label),
+                description = stringResource(id = R.string.drawer_web_apps_description),
+                adapter = prefs.drawerWebApps.getAdapter(),
+            )
             SearchBarPreference(SearchRoute.DRAWER_SEARCH, showLabel = false)
             NavigationActionPreference(
                 label = stringResource(R.string.suggestion_pref_screen_title),

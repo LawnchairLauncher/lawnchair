@@ -254,6 +254,8 @@ constructor(
         allWorkspaceItems.addAll(
             ItemInstallQueue.INSTANCE[context].getPendingShortcuts(user).toList()
         )
+        // LC-Note: Keep web apps (PWAs) pinned while they are only in All Apps
+        app.lawnchair.webapps.WebAppsHelper.addRetainedShortcuts(context, user, allWorkspaceItems)
         // Map of packageName to shortcutIds that are currently in our model
         val modelMap =
             allWorkspaceItems

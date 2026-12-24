@@ -678,6 +678,8 @@ public class LoaderTask implements Runnable {
             }
             allActivityList.addAll(apps);
         }
+        // LC-Note: Add web apps (PWAs) installed by browsers to All Apps
+        app.lawnchair.webapps.WebAppsHelper.addWebApps(mContext, mBgAllAppsList, mIconCache);
 
         if (FeatureFlags.PROMISE_APPS_IN_ALL_APPS.get()) {
             // get all active sessions and add them to the all apps list

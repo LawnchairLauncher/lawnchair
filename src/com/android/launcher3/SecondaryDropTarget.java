@@ -196,6 +196,8 @@ public class SecondaryDropTarget extends ButtonDropTarget implements OnAlarmList
      * @return the component name that should be uninstalled or null.
      */
     public static ComponentName getUninstallTarget(Context context, ItemInfo item) {
+        // LC-Note: Web apps (PWAs) can be uninstalled, see performDropAction
+        if (item instanceof app.lawnchair.webapps.WebAppInfo webApp) return webApp.componentName;
         Intent intent = null;
         UserHandle user = null;
         if (item != null &&
@@ -280,6 +282,10 @@ public class SecondaryDropTarget extends ButtonDropTarget implements OnAlarmList
                 mDropTargetHandler.reconfigureWidget(widgetId, info);
             }
             return null;
+        }
+        // LC-Note: Uninstalling a web app (PWA) removes it instead of uninstalling the browser
+        if (info instanceof app.lawnchair.webapps.WebAppInfo webApp) {
+            return app.lawnchair.webapps.WebAppShortcuts.confirmRemove(getContext(), webApp);
         }
         return performUninstall(getContext(), getUninstallTarget(getContext(), info), info);
     }
