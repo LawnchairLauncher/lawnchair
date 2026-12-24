@@ -1,8 +1,8 @@
 package app.lawnchair.search.algorithms
 
 import android.content.Context
-import android.os.Handler
 import app.lawnchair.preferences2.PreferenceManager2
+import app.lawnchair.preferences2.firstCached
 import app.lawnchair.search.adapter.SPACE
 import app.lawnchair.search.adapter.SearchTargetCompat
 import app.lawnchair.search.adapter.SearchTargetFactory
@@ -11,80 +11,68 @@ import com.android.launcher3.LauncherAppState
 import com.android.launcher3.allapps.BaseAllAppsAdapter
 import com.android.launcher3.model.data.AppInfo
 import com.android.launcher3.search.SearchCallback
-import com.android.launcher3.util.Executors
-import com.patrykmichalik.opto.core.onEach
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class LawnchairAppSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm(context) {
 
     private val appState = LauncherAppState.getInstance(context)
-    private val resultHandler = Handler(Executors.MAIN_EXECUTOR.looper)
-
-    // todo maybe use D.I.?
-    private val searchTargetFactory = SearchTargetFactory(context)
-
-    private var hiddenApps: Set<String> = setOf()
-
-    private var hiddenAppsInSearch = ""
-    private var enableFuzzySearch = false
-    private var maxResultsCount = 5
-
     private val prefs2 = PreferenceManager2.getInstance(context)
 
-    val coroutineScope = CoroutineScope(context = Dispatchers.IO)
+    val coroutineScope = CoroutineScope(context = Dispatchers.IO + SupervisorJob())
 
-    private var modelRetryJob: Job? = null
-    private var currentJob: Job? = null
-
-    init {
-        prefs2.enableFuzzySearch.onEach(launchIn = coroutineScope) {
-            enableFuzzySearch = it
-        }
-        prefs2.hiddenApps.onEach(launchIn = coroutineScope) {
-            hiddenApps = it
-        }
-        prefs2.hiddenAppsInSearch.onEach(launchIn = coroutineScope) {
-            hiddenAppsInSearch = it
-        }
-        prefs2.maxAppSearchResultCount.onEach(launchIn = coroutineScope) {
-            maxResultsCount = it
-        }
-    }
+    private var activeSearchJob: Job? = null
 
     override fun doSearch(query: String, callback: SearchCallback<BaseAllAppsAdapter.AdapterItem>) {
-        modelRetryJob?.cancel()
-        modelRetryJob = appState.model.runWhenModelLoaded(coroutineScope) { apps ->
-            // Track the delivery job so cancel(true) (e.g. from a drawer close) can stop a
-            // late-arriving result from being delivered after reset. See issue #7325.
-            currentJob?.cancel()
-            currentJob = coroutineScope.launch(Dispatchers.Main) {
-                val results = getResult(apps.data, query)
+        activeSearchJob?.cancel()
+        activeSearchJob = coroutineScope.launch {
+            // Snapshot the model's app list on MODEL_EXECUTOR, then perform matching, shortcut
+            // IPC, and target creation off the main thread.
+            val appsSnapshot = appState.model.awaitLoadedApps { it.data.toList() } ?: return@launch
+            ensureActive()
+
+            val results = getResult(appsSnapshot, query)
+            ensureActive()
+
+            withContext(Dispatchers.Main) {
+                ensureActive()
                 callback.onSearchResult(query, results)
             }
         }
     }
 
     override fun cancel(interruptActiveRequests: Boolean) {
-        if (interruptActiveRequests) {
-            modelRetryJob?.cancel()
-            currentJob?.cancel()
-            resultHandler.removeCallbacksAndMessages(null)
-        }
+        activeSearchJob?.cancel()
+        activeSearchJob = null
+    }
+
+    override fun destroy() {
+        super.destroy()
+        coroutineScope.cancel()
     }
 
     private fun getResult(
-        apps: MutableList<AppInfo>,
+        apps: List<AppInfo>,
         query: String,
     ): ArrayList<BaseAllAppsAdapter.AdapterItem> {
+        val enableFuzzySearch = prefs2.enableFuzzySearch.firstCached()
+        val hiddenApps = prefs2.hiddenApps.firstCached()
+        val hiddenAppsInSearch = prefs2.hiddenAppsInSearch.firstCached()
+        val maxResultsCount = prefs2.maxAppSearchResultCount.firstCached()
+
         val appResults = if (enableFuzzySearch) {
             SearchUtils.fuzzySearch(apps, query, maxResultsCount, hiddenApps, hiddenAppsInSearch)
         } else {
             SearchUtils.normalSearch(apps, query, maxResultsCount, hiddenApps, hiddenAppsInSearch)
         }
 
+        val searchTargetFactory = SearchTargetFactory(context)
         val searchTargets = mutableListOf<SearchTargetCompat>()
 
         if (appResults.isNotEmpty()) {
