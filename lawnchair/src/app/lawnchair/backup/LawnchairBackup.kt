@@ -464,23 +464,36 @@ class LawnchairBackup(
                 pending.delete()
                 return
             }
-            if (!pending.exists() || !pending.renameTo(started)) return
+            if (!pending.exists()) return
+            val info = try {
+                pending.inputStream().use { BackupInfo.parseFrom(it) }
+            } catch (t: Throwable) {
+                if (pending.renameTo(started)) {
+                    Log.e(TAG, "Failed to finish restoring the backup; dropping the restored layout", t)
+                    discardRestoredLayout(context)
+                    showRestoreFailed(context)
+                    if (!started.delete()) runCatching { started.writeText(FINISH_DONE) }
+                }
+                return
+            }
+            // Read-only widget discovery runs before `.started` so a process kill here still
+            // retries core verification on next start instead of discarding the layout.
+            val archivedInstallationId = info.installationId
+            val localIdentity = if (archivedInstallationId.isNotEmpty()) {
+                BackupInstallationIdentity.readOrNull(context)
+            } else {
+                null
+            }
+            val preserved = if (localIdentity != null && archivedInstallationId == localIdentity) {
+                collectPreservedWidgets(context, archivedInstallationId, localIdentity)
+            } else {
+                emptyList()
+            }
+            if (!pending.renameTo(started)) return
             var coreRestoreFinished = false
             var markerFinalized = false
             try {
-                val info = started.inputStream().use { BackupInfo.parseFrom(it) }
                 DeviceGridState(info.gridState).writeToPrefs(context, true)
-                val archivedInstallationId = info.installationId
-                val localIdentity = if (archivedInstallationId.isNotEmpty()) {
-                    BackupInstallationIdentity.readOrNull(context)
-                } else {
-                    null
-                }
-                val preserved = if (localIdentity != null && archivedInstallationId == localIdentity) {
-                    collectPreservedWidgets(context, archivedInstallationId, localIdentity)
-                } else {
-                    emptyList()
-                }
                 val dbController = ModelDbController(context)
                 val database = dbController.db
                 try {
