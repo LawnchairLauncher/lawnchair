@@ -12,7 +12,6 @@ import android.util.Xml
 import android.widget.Toast
 import androidx.core.graphics.drawable.toBitmap
 import app.lawnchair.LawnchairProto.BackupInfo
-import app.lawnchair.data.AppDatabase
 import app.lawnchair.util.hasFlag
 import app.lawnchair.util.scaleDownTo
 import app.lawnchair.util.scaleDownToDisplaySize
@@ -29,7 +28,6 @@ import com.android.launcher3.provider.RestoreDbTask
 import com.google.protobuf.Timestamp
 import java.io.File
 import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.text.SimpleDateFormat
@@ -38,6 +36,7 @@ import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import kotlin.io.path.createTempDirectory
 import kotlin.math.max
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -591,51 +590,73 @@ class LawnchairBackup(
 
         @SuppressLint("MissingPermission")
         suspend fun create(context: Context, contents: Int, screenshotBitmap: Bitmap, fileUri: Uri) {
-            // Room keeps recent changes (e.g. app drawer folders, icon overrides) in its
-            // write-ahead log until a checkpoint; write them into the database file it backs up.
-            AppDatabase.INSTANCE.get(context).checkpoint()
-            val idp = LauncherAppState.getIDP(context)
-            val createdAt = Timestamp.newBuilder()
-                .setSeconds(System.currentTimeMillis() / 1000)
-            val colorHints = WallpaperManagerCompat.INSTANCE.get(context).wallpaperColors?.colorHints ?: 0
-            val wallpaperSupportsDarkText = (colorHints and WallpaperColorsCompat.HINT_SUPPORTS_DARK_TEXT) != 0
-            val info = BackupInfo.newBuilder()
-                .setLawnchairVersion(BuildConfig.VERSION_CODE)
-                .setBackupVersion(BACKUP_VERSION)
-                .setCreatedAt(createdAt)
-                .setContents(contents)
-                .setGridState(DeviceGridState(idp).toProtoMessage())
-                .setPreviewWidth(screenshotBitmap.width)
-                .setPreviewHeight(screenshotBitmap.height)
-                .setPreviewDarkText(wallpaperSupportsDarkText)
-                .build()
-
-            val pfd = context.contentResolver.openFileDescriptor(fileUri, "w")!!
             withContext(Dispatchers.IO) {
-                pfd.use {
-                    ZipOutputStream(FileOutputStream(pfd.fileDescriptor).buffered()).use { out ->
-                        out.putNextEntry(ZipEntry(INFO_FILE_NAME))
-                        info.writeTo(out)
+                val idp = LauncherAppState.getIDP(context)
+                val createdAt = Timestamp.newBuilder()
+                    .setSeconds(System.currentTimeMillis() / 1000)
+                val colorHints = WallpaperManagerCompat.INSTANCE.get(context).wallpaperColors?.colorHints ?: 0
+                val wallpaperSupportsDarkText = (colorHints and WallpaperColorsCompat.HINT_SUPPORTS_DARK_TEXT) != 0
+                val info = BackupInfo.newBuilder()
+                    .setLawnchairVersion(BuildConfig.VERSION_CODE)
+                    .setBackupVersion(BACKUP_VERSION)
+                    .setCreatedAt(createdAt)
+                    .setContents(contents)
+                    .setGridState(DeviceGridState(idp).toProtoMessage())
+                    .setPreviewWidth(screenshotBitmap.width)
+                    .setPreviewHeight(screenshotBitmap.height)
+                    .setPreviewDarkText(wallpaperSupportsDarkText)
+                    .build()
 
-                        if (contents.hasFlag(INCLUDE_WALLPAPER)) {
-                            val wallpaperManager = WallpaperManager.getInstance(context)
-                            val wallpaperBitmap = wallpaperManager.drawable?.toBitmap()
-                            if (wallpaperBitmap != null) {
-                                out.putNextEntry(ZipEntry(WALLPAPER_FILE_NAME))
-                                wallpaperBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                val staging = createTempDirectory(context.cacheDir.toPath(), "backup-").toFile()
+                try {
+                    val files = if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
+                        check(launcherDbFile(context, forRestore = false).isFile) {
+                            "Launcher layout is not ready for backup"
+                        }
+                        getFiles(context, forRestore = false).mapValues { (name, source) ->
+                            val snapshot = File(staging, name)
+                            if (source.exists()) {
+                                if (name == LAUNCHER_DB_FILE_NAME || name == PREFS_DB_FILE_NAME) {
+                                    BackupDatabaseSnapshot.create(source, snapshot)
+                                } else {
+                                    source.copyTo(snapshot)
+                                }
+                            }
+                            snapshot
+                        }
+                    } else {
+                        emptyMap()
+                    }
+
+                    val output = context.contentResolver.openOutputStream(fileUri, "wt")
+                        ?: throw IOException("Unable to open backup destination")
+                    output.use { stream ->
+                        ZipOutputStream(stream.buffered()).use { out ->
+                            out.putNextEntry(ZipEntry(INFO_FILE_NAME))
+                            info.writeTo(out)
+
+                            if (contents.hasFlag(INCLUDE_WALLPAPER)) {
+                                val wallpaperManager = WallpaperManager.getInstance(context)
+                                val wallpaperBitmap = wallpaperManager.drawable?.toBitmap()
+                                if (wallpaperBitmap != null) {
+                                    out.putNextEntry(ZipEntry(WALLPAPER_FILE_NAME))
+                                    wallpaperBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                                }
+                            }
+                            if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
+                                out.putNextEntry(ZipEntry(SCREENSHOT_FILE_NAME))
+                                screenshotBitmap.compress(Bitmap.CompressFormat.PNG, 85, out)
+                            }
+
+                            files.forEach { (name, file) ->
+                                if (!file.exists()) return@forEach
+                                out.putNextEntry(ZipEntry(name))
+                                file.inputStream().use { input -> input.copyTo(out) }
                             }
                         }
-                        if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
-                            out.putNextEntry(ZipEntry(SCREENSHOT_FILE_NAME))
-                            screenshotBitmap.compress(Bitmap.CompressFormat.PNG, 85, out)
-                        }
-
-                        getFiles(context, forRestore = false).entries.forEach {
-                            if (!it.value.exists()) return@forEach
-                            out.putNextEntry(ZipEntry(it.key))
-                            it.value.inputStream().use { input -> input.copyTo(out) }
-                        }
                     }
+                } finally {
+                    staging.deleteRecursively()
                 }
             }
         }
