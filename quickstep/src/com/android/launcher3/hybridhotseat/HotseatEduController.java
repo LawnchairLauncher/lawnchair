@@ -77,6 +77,15 @@ public class HotseatEduController {
                 () -> mLauncher.startActivity(getLawnchairSettingsIntent(mLauncher)));
     }
 
+    // LC-Note: Skip missing and temporary workspace screens during migration.
+    private boolean makeSpaceForHotseatMigration(int screenId, boolean commit) {
+        if (screenId < 0) {
+            return false;
+        }
+        CellLayout target = mLauncher.getWorkspace().getScreenWithId(screenId);
+        return target != null && target.makeSpaceForHotseatMigration(commit);
+    }
+
     /**
      * This migration option attempts to move the entire hotseat up to the first workspace that
      * has space to host items. If no such page is found, it moves items to a new page.
@@ -89,10 +98,11 @@ public class HotseatEduController {
         int pageId = -1;
         int toRow = 0;
         for (int i = 0; i < workspace.getPageCount(); i++) {
-            CellLayout target = workspace.getScreenWithId(workspace.getScreenIdForPageIndex(i));
-            if (target.makeSpaceForHotseatMigration(true)) {
+            // LC-Note: Use the actual screen ID when moving items into the database.
+            int screenId = workspace.getScreenIdForPageIndex(i);
+            if (makeSpaceForHotseatMigration(screenId, true)) {
                 toRow = mLauncher.getDeviceProfile().inv.numRows - 1;
-                pageId = i;
+                pageId = screenId;
                 break;
             }
         }
@@ -176,14 +186,15 @@ public class HotseatEduController {
     void showEdu() {
         CellLayout page = mHotseat.getCurrentPageLayout();
         int childCount = page != null ? page.getShortcutsAndWidgets().getChildCount() : 0;
-        CellLayout cellLayout = mLauncher.getWorkspace().getScreenWithId(Workspace.FIRST_SCREEN_ID);
         // hotseat is already empty and does not require migration. show edu tip
         boolean requiresMigration = IntStream.range(0, childCount).anyMatch(i -> {
             View v = page.getShortcutsAndWidgets().getChildAt(i);
             return v != null && v.getTag() != null && ((ItemInfo) v.getTag()).container
                     != LauncherSettings.Favorites.CONTAINER_HOTSEAT_PREDICTION;
         });
-        boolean canMigrateToFirstPage = cellLayout.makeSpaceForHotseatMigration(false);
+        // LC-Note: The first workspace page may be missing or have a nonzero screen ID.
+        int firstScreenId = mLauncher.getWorkspace().getScreenIdForPageIndex(0);
+        boolean canMigrateToFirstPage = makeSpaceForHotseatMigration(firstScreenId, false);
         if (requiresMigration && canMigrateToFirstPage) {
             showDialog();
         } else {
