@@ -378,6 +378,8 @@ composeCompiler {
 addFrameworkJar('framework-16.jar')
 
 dependencies {
+    implementation libs.androidx.work.runtime
+
     implementation projects.iconloaderlib
     implementation projects.searchuilib
     implementation projects.animationlib
