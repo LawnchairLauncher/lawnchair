@@ -54,17 +54,24 @@ internal object BackupLayoutDatabase {
                 db.rawQuery("PRAGMA table_info(${Favorites.TABLE_NAME})", null).use { columns ->
                     var hasProfileDefault = false
                     var hasPrimaryKey = false
+                    var primaryKeyColumnCount = 0
                     while (columns.moveToNext()) {
                         val name = columns.getString(columns.getColumnIndexOrThrow("name"))
+                        val pk = columns.getInt(columns.getColumnIndexOrThrow("pk"))
+                        if (pk > 0) {
+                            primaryKeyColumnCount++
+                        }
                         if (name == Favorites._ID) {
-                            hasPrimaryKey = columns.getInt(columns.getColumnIndexOrThrow("pk")) == 1 &&
+                            hasPrimaryKey = pk == 1 &&
                                 columns.getString(columns.getColumnIndexOrThrow("type")).equals("INTEGER", ignoreCase = true)
                         }
                         if (name == Favorites.PROFILE_ID) {
                             hasProfileDefault = columns.getString(columns.getColumnIndexOrThrow("dflt_value"))?.toLongOrNull() != null
                         }
                     }
-                    check(hasPrimaryKey && hasProfileDefault) { "Invalid launcher identity columns" }
+                    check(hasPrimaryKey && primaryKeyColumnCount == 1 && hasProfileDefault) {
+                        "Invalid launcher identity columns"
+                    }
                 }
                 check(db.isDatabaseIntegrityOk) { "Invalid launcher database" }
             } finally {
