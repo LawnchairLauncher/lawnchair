@@ -327,6 +327,9 @@ class LawnchairBackup(
                 // Until the restored layout is verified, the moved files are what a failed
                 // verification puts back: keep them, and let a newly staged restore wait.
                 if (awaitingVerification(context)) return false
+                // Verified, but its finish record may still be there: clear it first, so the
+                // `verified` marker only goes once nothing can take this for an unfinished attempt.
+                if (File(swapDir, SWAP_VERIFIED_FILE_NAME).exists() && !clearFinishedRecord(context)) return false
                 // Until it's gone, a new swap can't use the directory; try again on the next start.
                 return deleteWithMarkerLast(swapDir, SWAP_COMMITTED_FILE_NAME)
             }
@@ -492,8 +495,7 @@ class LawnchairBackup(
                     File(swapDir, SWAP_VERIFIED_FILE_NAME).exists()
                 ) {
                     // Finished before; only the marker couldn't be deleted then.
-                    started.delete()
-                    deleteWithMarkerLast(swapDir, SWAP_COMMITTED_FILE_NAME)
+                    if (clearFinishedRecord(context)) deleteWithMarkerLast(swapDir, SWAP_COMMITTED_FILE_NAME)
                     return
                 }
                 Log.e(TAG, "The last attempt to finish the restore didn't complete; putting the previous layout back")
@@ -519,10 +521,19 @@ class LawnchairBackup(
             }
             // Done. Recorded in the swap first, so a start that finds the finish record still there
             // (it couldn't be deleted or marked done) doesn't take this for an unfinished attempt.
-            // The files the restore replaced aren't needed any more.
+            // The files the restore replaced (and with them that marker) only go once the finish
+            // record is cleared; otherwise the next start clears it and then deletes them.
             runCatching { File(swapDir, SWAP_VERIFIED_FILE_NAME).createNewFile() }
-            if (!started.delete()) runCatching { started.writeText(FINISH_DONE) }
-            deleteWithMarkerLast(swapDir, SWAP_COMMITTED_FILE_NAME)
+            if (clearFinishedRecord(context)) deleteWithMarkerLast(swapDir, SWAP_COMMITTED_FILE_NAME)
+        }
+
+        // Removes a finished restore's record, or marks it done; returns whether it no longer counts
+        // as an unfinished attempt.
+        private fun clearFinishedRecord(context: Context): Boolean {
+            val started = File(pendingFinishFile(context).path + STARTED_SUFFIX)
+            if (started.delete() || !started.exists()) return true
+            runCatching { started.writeText(FINISH_DONE) }
+            return runCatching { started.readText().trim() }.getOrNull() == FINISH_DONE
         }
 
         // A committed swap's restore hasn't passed finishPendingRestore yet.
