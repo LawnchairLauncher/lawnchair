@@ -50,7 +50,6 @@ public class LauncherRootView extends InsettableFrameLayout {
         
         mEnableTaskbarOnPhone = PreferenceCacheExtensionsKt.firstCached(prefs2.getEnableTaskbarOnPhone());
 
-        // LC: Glass & blur's HomeBackdrop replaced the old HokoBlur wallpaper blur here.
     }
 
     private void handleSystemWindowInsets(Rect insets) {

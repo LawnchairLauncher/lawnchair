@@ -152,7 +152,6 @@ import app.lawnchair.LawnchairAppKt;
 import app.lawnchair.preferences.PreferenceManager;
 import app.lawnchair.preferences2.PreferenceManager2;
 import app.lawnchair.theme.blur.BlurTokens;
-import app.lawnchair.theme.blur.HomeBackdrop;
 import app.lawnchair.smartspace.SmartspaceAppWidgetProvider;
 import app.lawnchair.smartspace.model.LawnchairSmartspace;
 import app.lawnchair.smartspace.model.SmartspaceMode;
@@ -1641,9 +1640,6 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     public void computeScroll() {
         super.computeScroll();
         mWallpaperOffset.syncWithScroll();
-        // LC: The launcher's blurred wallpaper copy pans with the system wallpaper.
-        HomeBackdrop.onWallpaperOffset(
-                mWallpaperOffset.wallpaperOffsetForScroll(getScrollForWallpaper()));
     }
 
     @Override

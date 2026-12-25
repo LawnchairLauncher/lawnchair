@@ -85,7 +85,13 @@ private constructor(
     private var bitmap: Bitmap? = null
     private var screenWidth = 0
     private var panWidth = 0
-    private var offset = 0.5f
+    private var offset = lastWallpaperOffset
+    private var zoom = lastWallpaperZoom
+
+    // Window size the copy was rendered for; a different size needs a new copy.
+    private var renderedWidth = 0
+    private var renderedHeight = 0
+    private val sliceBounds = RectF()
     private var generation = 0
     private var destroyed = false
 
@@ -139,9 +145,44 @@ private constructor(
         load()
     }
 
-    /** Loads again if wallpaper access was granted since the last try. */
+    /**
+     * Loads again if wallpaper access was granted since the last try, and drops the copy if it
+     * was revoked, so no wallpaper pixels are kept without access.
+     */
     fun onResume() {
-        if (!isReady && !isLoading && hasWallpaperAccess()) load()
+        val access = hasWallpaperAccess()
+        when {
+            isReady && !access -> {
+                generation++
+                apply(null, 0, 0)
+            }
+
+            !isReady && !isLoading && access -> load()
+        }
+    }
+
+    /** The launcher window changed size (rotation, display change): render a new copy. */
+    fun onWindowSizeChanged() {
+        val (width, height) = windowSize()
+        if (width == renderedWidth && height == renderedHeight) return
+        if (!isReady && !isLoading) return
+        // The old crop would leave part of the window unblurred; surfaces wait for the new one.
+        generation++
+        apply(null, 0, 0)
+        load()
+    }
+
+    /** Window blur was turned off or on (battery saver): surfaces switch to or from the tint. */
+    fun onWindowBlurChanged() {
+        (hosts.keys + waiting).toList().forEach { it.invalidate() }
+        hosts.clear()
+        waiting.clear()
+        onChanged?.run()
+    }
+
+    private fun windowSize(): Pair<Int, Int> {
+        val bounds = context.getSystemService(WindowManager::class.java).currentWindowMetrics.bounds
+        return bounds.width() to bounds.height()
     }
 
     private fun hasWallpaperAccess(): Boolean {
@@ -155,9 +196,7 @@ private constructor(
             finishWaiting()
             return
         }
-        val bounds = context.getSystemService(WindowManager::class.java).currentWindowMetrics.bounds
-        val width = bounds.width()
-        val height = bounds.height()
+        val (width, height) = windowSize()
         if (width <= 0 || height <= 0) {
             finishWaiting()
             return
@@ -174,7 +213,16 @@ private constructor(
                 null
             }
             MAIN_EXECUTOR.execute {
-                if (gen == generation && !destroyed) apply(result, width)
+                if (gen != generation || destroyed) return@execute
+                // Rendered for a size the window no longer has, or access was revoked meanwhile.
+                if (windowSize() != (width to height)) {
+                    load()
+                } else if (result != null && !hasWallpaperAccess()) {
+                    result.bitmap.recycle()
+                    apply(null, 0, 0)
+                } else {
+                    apply(result, width, height)
+                }
             }
         }
     }
@@ -302,14 +350,18 @@ private constructor(
         return points.all { (x, y) -> android.graphics.Color.alpha(bitmap.getPixel(x, y)) > 0 }
     }
 
-    private fun apply(result: Rendered?, width: Int) {
+    private fun apply(result: Rendered?, width: Int, height: Int) {
         val old = bitmap
         if (result == null) {
             bitmap = null
+            renderedWidth = 0
+            renderedHeight = 0
             node.discardDisplayList()
         } else {
             bitmap = result.bitmap
             screenWidth = width
+            renderedWidth = width
+            renderedHeight = height
             panWidth = result.fullWidth - width
             destRect.set(0f, result.top.toFloat(), result.fullWidth.toFloat(), (result.top + result.fullHeight).toFloat())
             node.setPosition(0, 0, result.fullWidth, result.top + result.fullHeight)
@@ -332,8 +384,8 @@ private constructor(
         waiting.clear()
     }
 
-    /** The workspace's wallpaper offset, 0 to 1, as sent to the system wallpaper. */
-    fun setWallpaperOffset(offset: Float) {
+    /** The wallpaper offset, 0 to 1, as applied to the system wallpaper. */
+    private fun setWallpaperOffset(offset: Float) {
         if (offset.isNaN() || offset == this.offset) return
         this.offset = offset
         updateTranslation()
@@ -341,30 +393,64 @@ private constructor(
 
     private fun updateTranslation() {
         // The node is referenced by the views that draw it, so moving it needs no redraw.
-        node.translationX = -offset * panWidth
+        val tx = -offset * panWidth
+        node.translationX = tx
+        // The system scales the wallpaper about the display center for the depth zoom
+        // (WallpaperService): from its max scale at home down to 1 when fully zoomed out.
+        val scale = maxWallpaperScale + (1f - maxWallpaperScale) * zoom.coerceIn(0f, 1f)
+        node.pivotX = renderedWidth / 2f - tx
+        node.pivotY = renderedHeight / 2f
+        node.scaleX = scale
+        node.scaleY = scale
+    }
+
+    /** The system wallpaper zoom, 0 (home) to 1 (fully zoomed out). */
+    private fun setWallpaperZoom(zoom: Float) {
+        if (zoom.isNaN() || zoom == this.zoom) return
+        this.zoom = zoom
+        updateTranslation()
     }
 
     /**
-     * Draws the part of the backdrop behind [host] into [canvas], clipped to [shape]. Returns
-     * false when there is nothing to draw, so the caller can fall back to the compositor blur.
+     * Draws the part of the backdrop behind [host] into [canvas], clipped to [shape], at
+     * [alpha]. Returns false when there is nothing to draw, so the caller can fall back to the
+     * compositor blur. The shared node's own alpha is never changed; other surfaces use it.
      */
-    fun drawSlice(canvas: Canvas, host: View, shape: Path?): Boolean {
+    @JvmOverloads
+    fun drawSlice(
+        canvas: Canvas,
+        host: View,
+        shape: Path?,
+        alpha: Float = 1f,
+        // Where the canvas origin sits in the host, for hosts that translate before drawing.
+        originX: Float = 0f,
+        originY: Float = 0f,
+    ): Boolean {
         if (!isReady || canvas !is RecordingCanvas || !host.isAttachedToWindow) return false
+        if (alpha <= 0f) return true
         // Dropped while the launcher was in the background; see recordNode.
         if (!node.hasDisplayList()) recordNode()
         val matrix = hosts.getOrPut(host) { Matrix() }
         matrix.reset()
         host.transformMatrixToLocal(matrix)
         observe(host.rootView)
-        val save = canvas.save()
+        val save = if (alpha < 1f && shape != null) {
+            shape.computeBounds(sliceBounds, false)
+            canvas.saveLayerAlpha(sliceBounds, (alpha * 255).roundToInt())
+        } else {
+            canvas.save()
+        }
         if (shape != null) canvas.clipPath(shape)
+        // Back to the host's own origin first; the recorded matrix stays the host's for
+        // invalidateMovedHosts.
+        canvas.translate(-originX, -originY)
         canvas.concat(matrix)
         canvas.drawRenderNode(node)
         canvas.restoreToCount(save)
         return true
     }
 
-    /** Draws the whole backdrop, for the home wallpaper blur. */
+    /** Draws the whole backdrop, for the home wallpaper and depth blur. */
     fun drawFull(canvas: Canvas, host: View): Boolean = drawSlice(canvas, host, null)
 
     private fun observe(root: View) {
@@ -454,7 +540,7 @@ private constructor(
 
         /** Whether the backdrop draws the home wallpaper blur, so the compositor needn't. */
         @JvmStatic
-        fun drawsHomeWallpaper(): Boolean = current?.let { it.coversWallpaper && it.isReady } == true
+        fun drawsHomeWallpaper(): Boolean = current?.let { it.coversWallpaper && it.isReady && it.isShown } == true
 
         /**
          * Whether the backdrop draws the depth blur (drawer, folders, widget picker), so the
@@ -469,10 +555,49 @@ private constructor(
             current?.onDepth?.invoke(progress)
         }
 
-        /** Called by the workspace while it scrolls. */
+        /** The last offset applied to the system wallpaper, for a backdrop that starts later. */
+        private var lastWallpaperOffset = 0.5f
+
+        /** The last zoom applied to the system wallpaper, for a backdrop that starts later. */
+        private var lastWallpaperZoom = 0f
+
+        /**
+         * The system wallpaper's scale at zoom 0 (config_wallpaperMaxScale, 1.1 on AOSP). 1 when
+         * the platform doesn't say, which means no zoom.
+         */
+        private val maxWallpaperScale: Float by lazy {
+            try {
+                val res = android.content.res.Resources.getSystem()
+                val id = res.getIdentifier("config_wallpaperMaxScale", "dimen", "android")
+                if (id != 0) res.getFloat(id).takeIf { it >= 1f } ?: 1f else 1f
+            } catch (t: Throwable) {
+                1f
+            }
+        }
+
+        /** The zoom the launcher just applied to the system wallpaper, 0 to 1. Main thread. */
+        @JvmStatic
+        fun onWallpaperZoom(zoom: Float) {
+            if (zoom.isNaN()) return
+            lastWallpaperZoom = zoom
+            current?.setWallpaperZoom(zoom)
+        }
+
+        /**
+         * The offset the launcher just applied to the system wallpaper, including its animation
+         * when the page count changes. Main thread.
+         */
         @JvmStatic
         fun onWallpaperOffset(offset: Float) {
+            if (offset.isNaN()) return
+            lastWallpaperOffset = offset
             current?.setWallpaperOffset(offset)
+        }
+
+        /** Called when the system turns window blur off or on, for example with battery saver. */
+        @JvmStatic
+        fun notifyWindowBlurChanged() {
+            current?.onWindowBlurChanged()
         }
     }
 }

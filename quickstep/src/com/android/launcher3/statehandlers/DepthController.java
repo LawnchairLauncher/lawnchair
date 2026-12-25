@@ -45,6 +45,8 @@ import java.io.PrintWriter;
 import java.util.function.Consumer;
 
 import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
+import app.lawnchair.theme.blur.BlurTokens;
+import app.lawnchair.theme.blur.HomeBackdrop;
 import app.lawnchair.compat.LawnchairQuickstepCompat;
 import app.lawnchair.preferences2.PreferenceManager2;
 
@@ -235,9 +237,17 @@ public class DepthController extends BaseDepthControllerImpl implements StateHan
             if (LawnchairQuickstepCompat.ATLEAST_R && (mEnableDepth || hasHomeWallpaperBlur())) {
                 ensureDependencies();
                 super.applyDepthAndBlur();
-            } else if (mLauncher.getStateManager().getState() == LauncherState.NORMAL
-                    && !mLauncher.getStateManager().isInTransition()) {
-                clearWorkspaceRenderEffects();
+            } else {
+                // LC: Glass surfaces still need to hear when battery saver turns window blur
+                // off; the listener is set up here.
+                if (LawnchairQuickstepCompat.ATLEAST_R && (HomeBackdrop.current() != null
+                        || BlurTokens.isGlassEnabled(mLauncher))) {
+                    ensureDependencies();
+                }
+                if (mLauncher.getStateManager().getState() == LauncherState.NORMAL
+                        && !mLauncher.getStateManager().isInTransition()) {
+                    clearWorkspaceRenderEffects();
+                }
             }
         } catch (Throwable t) {
             // LC-Ignored

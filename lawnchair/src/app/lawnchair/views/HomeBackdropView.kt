@@ -22,6 +22,7 @@ import android.graphics.Canvas
 import android.os.Build
 import android.util.AttributeSet
 import android.view.View
+import android.view.WindowManager
 import app.lawnchair.theme.blur.HomeBackdrop
 
 /**
@@ -98,7 +99,18 @@ class HomeBackdropView(context: Context, attrs: AttributeSet?) : View(context, a
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         val backdrop = HomeBackdrop.current() ?: return
         if (!backdrop.coversWallpaper && !backdrop.coversDepth) return
+        // Battery saver turns window blur off; the wallpaper then shows unblurred, as before.
+        val wm = context.getSystemService(WindowManager::class.java)
+        if (wm?.isCrossWindowBlurEnabled != true) return
         backdrop.drawFull(canvas, this)
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        // Rotation and display changes don't recreate the launcher; the copy must follow.
+        if (oldw != 0 && oldh != 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            HomeBackdrop.current()?.onWindowSizeChanged()
+        }
     }
 
     override fun hasOverlappingRendering() = false

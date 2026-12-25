@@ -52,6 +52,7 @@ import com.android.launcher3.util.MultiPropertyFactory.MultiProperty;
 import com.android.systemui.shared.system.BlurUtils;
 
 import app.lawnchair.theme.blur.BlurTokens;
+import app.lawnchair.theme.blur.GlassDrawable;
 import app.lawnchair.theme.blur.HomeBackdrop;
 
 /**
@@ -215,6 +216,10 @@ public class BaseDepthControllerImpl implements BaseDepthController {
             return;
         }
         mCrossWindowBlursEnabled = isEnabled;
+        // LC: Glass follows window blur too (battery saver): the cached wallpaper's surfaces
+        // and the compositor-backed ones such as popups.
+        HomeBackdrop.notifyWindowBlurChanged();
+        GlassDrawable.invalidateGlassHosts();
         mLauncher.updateBlurStyle();
         applyDepthAndBlur();
     }
@@ -284,15 +289,19 @@ public class BaseDepthControllerImpl implements BaseDepthController {
         }
         IBinder windowToken = mLauncher.getRootView().getWindowToken();
         if (depthEnabled && windowToken != null && Utilities.ATLEAST_R) {
+            float zoomOut;
             if (enableScalingRevealHomeAnimation()) {
-                mWallpaperManager.setWallpaperZoomOut(windowToken, wallpaperZoom);
+                zoomOut = wallpaperZoom;
             } else {
                 // The API's full zoom-out is three times larger than the zoom-out we apply
                 // to the
                 // icons. To keep the two consistent throughout the animation while keeping
                 // Launcher's concept of full depth unchanged, we divide the depth by 3 here.
-                mWallpaperManager.setWallpaperZoomOut(windowToken, wallpaperZoom / 3);
+                zoomOut = wallpaperZoom / 3;
             }
+            mWallpaperManager.setWallpaperZoomOut(windowToken, zoomOut);
+            // LC: The cached blurred wallpaper zooms with the system one, which it covers.
+            HomeBackdrop.onWallpaperZoom(zoomOut);
         }
 
         boolean hasOpaqueBg = mLauncher.getScrimView().isFullyOpaque();
@@ -316,7 +325,8 @@ public class BaseDepthControllerImpl implements BaseDepthController {
                 ? mHomeWallpaperBlurRadius : 0;
         // LC: The backdrop fades in its blurred wallpaper with the depth instead of the
         // compositor blurring behind the drawer on every frame. Icons keep their RenderEffect.
-        HomeBackdrop.onDepthBlur(mDepthBlurEnabled ? blurAmount : 0f);
+        // Same gates as the compositor blur: battery saver, paused blurs and an opaque scrim.
+        HomeBackdrop.onDepthBlur(canBlur && mDepthBlurEnabled ? blurAmount : 0f);
         int windowDepthBlur = HomeBackdrop.drawsDepthBlur() ? 0 : depthBlur;
         int newBlur = Math.max(windowDepthBlur, homeBlur);
         int delta = Math.abs(newBlur - previousBlur);

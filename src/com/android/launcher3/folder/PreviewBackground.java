@@ -289,7 +289,9 @@ public class PreviewBackground extends DelegatedCellDrawing {
         // The glass finds the window to blur through its callback. The folder-creation preview
         // has no invalidate delegate and is drawn by the CellLayout it is delegated to.
         if (mGlass == null) return;
-        View host = mInvalidateDelegate != null ? mInvalidateDelegate : mDrawingDelegate;
+        // While delegated, the CellLayout draws the background (FolderIcon skips it), so it is
+        // the host; the cell offset passed in drawGlassBackground is in its coordinates.
+        View host = mDrawingDelegate != null ? mDrawingDelegate : mInvalidateDelegate;
         if (mGlass.getCallback() != host) {
             mGlass.release();
             mGlass.setCallback(host);
@@ -370,8 +372,17 @@ public class PreviewBackground extends DelegatedCellDrawing {
         mGlass.setBlurRegions(GlassShapeFit.regions(shape));
         mGlass.setShapePath(mGlassPath);
         mGlass.setColor(getBgColor());
+        // A delegating CellLayout translates the canvas to the target cell before drawing.
+        if (mDrawingDelegate != null && mDelegateCellX >= 0 && mDelegateCellY >= 0) {
+            mDrawingDelegate.cellToPoint(mDelegateCellX, mDelegateCellY, mGlassOrigin);
+            mGlass.setHostOffset(mGlassOrigin[0], mGlassOrigin[1]);
+        } else {
+            mGlass.setHostOffset(0, 0);
+        }
         mGlass.draw(canvas);
     }
+
+    private final int[] mGlassOrigin = new int[2];
 
     private ShapeDelegate getShape() {
         return ThemeManager.INSTANCE.get(mContext).getFolderShape();

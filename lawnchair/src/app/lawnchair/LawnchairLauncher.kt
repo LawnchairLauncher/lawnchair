@@ -199,6 +199,8 @@ class LawnchairLauncher : QuickstepLauncher() {
                 depthController.reapplyBlur()
             }
             launcher.stateManager.addStateListener(homeBackdropStateListener)
+            // A state restored in super.onCreate() (such as recents) wasn't seen by the listener.
+            backdropView?.setShown(!launcher.stateManager.state.isRecentsViewVisible, animate = false)
         }
 
         if (prefs.autoLaunchRoot.get()) {

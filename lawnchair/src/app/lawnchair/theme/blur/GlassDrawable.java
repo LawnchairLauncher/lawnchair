@@ -86,6 +86,9 @@ public class GlassDrawable extends GradientDrawable {
     private int mAlpha = 255;
     /** Fade of the whole surface, see {@link #setFade}. */
     private float mFade = 1f;
+    /** Where the canvas origin sits in the host, for hosts that translate before drawing. */
+    private float mHostOffsetX;
+    private float mHostOffsetY;
 
     private final Paint mTintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     @Nullable private final Paint mGrainPaint;
@@ -134,6 +137,14 @@ public class GlassDrawable extends GradientDrawable {
      * the blur would jump around the screen.
      */
     private static final java.util.Map<View, Integer> sGlassHosts = new java.util.WeakHashMap<>();
+
+    /**
+     * Every view that has drawn compositor glass, whether or not blur was available, for
+     * {@link #invalidateGlassHosts}. Separate from {@link #sGlassHosts}, which only holds views
+     * with live blur regions. Weak, so dropped views are forgotten.
+     */
+    private static final java.util.Set<View> sAvailabilityHosts =
+            java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
 
     public GlassDrawable(@NonNull GlassBlurConfig config, float density) {
         mConfig = config;
@@ -273,6 +284,20 @@ public class GlassDrawable extends GradientDrawable {
         return PixelFormat.TRANSLUCENT;
     }
 
+    /**
+     * Redraws every view with compositor glass, for when the system turns window blur off or on
+     * (battery saver). Each draw then picks the blur or the plain tint again.
+     */
+    public static void invalidateGlassHosts() {
+        java.util.Set<View> hosts = java.util.Collections.newSetFromMap(
+                new java.util.IdentityHashMap<>());
+        hosts.addAll(sGlassHosts.keySet());
+        hosts.addAll(sAvailabilityHosts);
+        for (View host : hosts) {
+            if (host != null) host.invalidate();
+        }
+    }
+
     /** The view this drawable is drawn into, found through the callback chain. */
     @Nullable
     private View findHost() {
@@ -407,6 +432,16 @@ public class GlassDrawable extends GradientDrawable {
     }
 
     /**
+     * The canvas origin's position in the host view, for hosts that translate the canvas before
+     * drawing this, such as a CellLayout drawing a delegated folder preview in its cell. The
+     * wallpaper slice is shifted back so it lines up with the wallpaper behind.
+     */
+    public void setHostOffset(float x, float y) {
+        mHostOffsetX = x;
+        mHostOffsetY = y;
+    }
+
+    /**
      * For surfaces over the home wallpaper: blurs the wallpaper by drawing a slice of the
      * {@link HomeBackdrop}, so the compositor doesn't have to. See {@link #setUseHomeBackdrop}.
      */
@@ -415,29 +450,51 @@ public class GlassDrawable extends GradientDrawable {
         invalidateSelf();
     }
 
-    /** Draws the backdrop slice. Returns false when the backdrop can't be used here. */
-    private boolean drawHomeBackdrop(@NonNull Canvas canvas, @NonNull Path shape) {
+    /** {@link #drawHomeBackdrop} results. */
+    private static final int HOME_NONE = 0;
+    private static final int HOME_DRAWN = 1;
+    private static final int HOME_WAITING = 2;
+
+    /**
+     * Draws the backdrop slice. Returns {@link #HOME_DRAWN} when it drew, {@link #HOME_WAITING}
+     * when the surface should show its plain tint until the backdrop loads, or
+     * {@link #HOME_NONE} when the compositor blur should be used instead.
+     */
+    private int drawHomeBackdrop(@NonNull Canvas canvas, @NonNull Path shape) {
         if (!mUseHomeBackdrop || Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !isVisible()) {
-            return false;
+            return HOME_NONE;
         }
         HomeBackdrop backdrop = HomeBackdrop.current();
         View host = findHost();
-        if (backdrop == null || host == null) return false;
+        if (backdrop == null || host == null) return HOME_NONE;
+        if (!isWindowBlurEnabled(host)) {
+            // Battery saver: the plain tint, like the compositor path. Redrawn when it returns.
+            backdrop.awaitLoad(host);
+            return HOME_NONE;
+        }
         if (backdrop.isLoading() && !backdrop.isReady()) {
             // Wait for the first load (about a second) with the tint only. A compositor region
             // made now and dropped later keeps the window's blur machinery busy every frame.
             backdrop.awaitLoad(host);
-            return canvas.isHardwareAccelerated();
+            if (!canvas.isHardwareAccelerated()) return HOME_NONE;
+            // Regions from before (a delegated folder preview, say) would blur under the tint.
+            if (mBlurHost != null || !mBlurs.isEmpty()) releaseBlur();
+            return HOME_WAITING;
         }
-        if (!backdrop.drawSlice(canvas, host, shape)) return false;
+        if (!backdrop.drawSlice(canvas, host, shape, mFade, mHostOffsetX, mHostOffsetY)) {
+            return HOME_NONE;
+        }
         // Compositor regions from before the backdrop was ready would still blur.
         if (mBlurHost != null || !mBlurs.isEmpty()) releaseBlur();
-        return true;
+        return HOME_DRAWN;
     }
 
     /** Draws the compositor blur. Returns false when it isn't available on this canvas. */
     private boolean drawBlur(@NonNull Canvas canvas, @NonNull Rect bounds, float[] radii) {
         View host = findHost();
+        // Registered before the availability check, so a surface first drawn while window blur
+        // is off (battery saver) still redraws with blur when it comes back.
+        if (host != null && canvas.isHardwareAccelerated()) sAvailabilityHosts.add(host);
         // Drag previews, widget previews and screenshots draw into bitmaps. The compositor blur
         // only exists on the window's hardware canvas, so those get the tint only.
         if (!isVisible() || !canvas.isHardwareAccelerated() || host == null
@@ -551,7 +608,11 @@ public class GlassDrawable extends GradientDrawable {
             // Map the view's parent space into this host's local space; drawing the view's
             // node then applies the view's own position and transform.
             mSourceMatrix.reset();
-            ((View) v.getParent()).transformMatrixToGlobal(mSourceMatrix);
+            View parent = (View) v.getParent();
+            parent.transformMatrixToGlobal(mSourceMatrix);
+            // The parent draws its children scrolled (workspace pages); the global transform
+            // above leaves the parent's own scroll out.
+            mSourceMatrix.preTranslate(-parent.getScrollX(), -parent.getScrollY());
             host.transformMatrixToLocal(mSourceMatrix);
             rc.save();
             rc.concat(mSourceMatrix);
@@ -563,6 +624,8 @@ public class GlassDrawable extends GradientDrawable {
             // The view's own canvas content, which isn't part of any child.
             mSourceMatrix.reset();
             v.transformMatrixToGlobal(mSourceMatrix);
+            // A view's own content is drawn after its scroll, which the transform leaves out.
+            mSourceMatrix.preTranslate(-v.getScrollX(), -v.getScrollY());
             host.transformMatrixToLocal(mSourceMatrix);
             rc.save();
             rc.concat(mSourceMatrix);
@@ -639,7 +702,11 @@ public class GlassDrawable extends GradientDrawable {
         mRectF.set(mRegion);
         Path shape = resolveShape(bounds, radii);
         // The launcher's own blurred wallpaper is far cheaper than a compositor blur region.
-        boolean blurring = drawHomeBackdrop(canvas, shape) || drawBlur(canvas, bounds, radii);
+        // While it loads, the surface shows its plain tint and no glass layers.
+        int home = drawHomeBackdrop(canvas, shape);
+        boolean blurring = home == HOME_DRAWN
+                || (home == HOME_NONE && drawBlur(canvas, bounds, radii));
+
         if (blurring && mBlurWindowContent) {
             drawBackdrop(canvas, shape);
         }

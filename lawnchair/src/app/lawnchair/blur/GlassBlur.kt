@@ -81,9 +81,20 @@ fun PreferenceManager.isGlassSurfaceEnabled(surface: GlassSurface): Boolean = wh
     GlassSurface.WALLPAPER -> glassSurfaceWallpaper.get()
 }
 
+/**
+ * Launcher surfaces blur through the window compositor (BackgroundBlurDrawable and window
+ * background blur), which needs API 31. Below that they keep their normal drawables, so the
+ * opacity caps and clear layers that assume a blur behind them don't apply either.
+ */
+val isLauncherGlassSupported: Boolean
+    get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+/** Whether [surface] can be glass on this device: settings sheets from API 29, the rest from 31. */
+fun isGlassSupported(surface: GlassSurface): Boolean = if (surface == GlassSurface.SHEETS) isGlassBlurSupported else isLauncherGlassSupported
+
 /** Non-Compose lookup, for Launcher3 views. */
 fun PreferenceManager.glassConfigFor(surface: GlassSurface): GlassBlurConfig? {
-    if (!isGlassBlurSupported || !glassBlurEnabled.get() || !isGlassSurfaceEnabled(surface)) return null
+    if (!isGlassSupported(surface) || !glassBlurEnabled.get() || !isGlassSurfaceEnabled(surface)) return null
     return GlassBlurConfig(
         radiusDp = glassBlurRadius.get(),
         maxOpacity = glassMaxOpacity.get() / 100f,
@@ -112,7 +123,7 @@ fun rememberGlassConfig(surface: GlassSurface): GlassBlurConfig? {
     val style = prefs.glassBlurStyle.getAdapter().state.value
     val textureOn = prefs.glassTextureEnabled.getAdapter().state.value
     val texture = prefs.glassTextureIntensity.getAdapter().state.value
-    if (!isGlassBlurSupported || !enabled || !surfaceEnabled) return null
+    if (!isGlassSupported(surface) || !enabled || !surfaceEnabled) return null
     return GlassBlurConfig(
         radiusDp = radius,
         maxOpacity = maxOpacity / 100f,

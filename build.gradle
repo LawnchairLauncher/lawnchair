@@ -486,7 +486,6 @@ dependencies {
         exclude group: "com.github.skydoves", module: "balloon"
     }
 
-    implementation libs.hoko.blur
 
     implementation libs.androidx.window
 

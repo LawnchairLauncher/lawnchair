@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.lawnchair.blur.GLASS_STYLE_LIQUID
 import app.lawnchair.blur.GLASS_STYLE_STANDARD
 import app.lawnchair.blur.isGlassBlurSupported
+import app.lawnchair.blur.isLauncherGlassSupported
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
@@ -138,27 +139,33 @@ fun GlassBlurPreferences(
                 SmootherHomeBlurPreference()
                 SwitchPreference(
                     adapter = prefs.glassSurfaceDock.getAdapter(),
+                    enabled = isLauncherGlassSupported,
                     label = stringResource(id = R.string.glass_surface_dock),
                     description = stringResource(id = R.string.glass_surface_dock_description),
                 )
                 SwitchPreference(
                     adapter = prefs.glassSurfaceSearch.getAdapter(),
+                    enabled = isLauncherGlassSupported,
                     label = stringResource(id = R.string.glass_surface_search),
                 )
                 SwitchPreference(
                     adapter = prefs.glassSurfaceFolders.getAdapter(),
+                    enabled = isLauncherGlassSupported,
                     label = stringResource(id = R.string.glass_surface_folders),
                 )
                 SwitchPreference(
                     adapter = prefs.glassSurfacePopups.getAdapter(),
+                    enabled = isLauncherGlassSupported,
                     label = stringResource(id = R.string.glass_surface_popups),
                 )
                 SwitchPreference(
                     adapter = prefs.glassSurfaceWidgets.getAdapter(),
+                    enabled = isLauncherGlassSupported,
                     label = stringResource(id = R.string.glass_surface_widgets),
                 )
                 SwitchPreference(
                     adapter = prefs.glassSurfaceDrawer.getAdapter(),
+                    enabled = isLauncherGlassSupported,
                     label = stringResource(id = R.string.glass_surface_drawer),
                     description = stringResource(id = R.string.glass_surface_drawer_description),
                 )

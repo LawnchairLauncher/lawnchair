@@ -26,7 +26,7 @@ import androidx.core.graphics.ColorUtils
 import app.lawnchair.blur.GlassNoise
 import app.lawnchair.blur.GlassSurface
 import app.lawnchair.blur.glassConfigFor
-import app.lawnchair.blur.isGlassBlurSupported
+import app.lawnchair.blur.isLauncherGlassSupported
 import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.theme.ResourceToken
 import app.lawnchair.theme.UiColorMode
@@ -145,6 +145,10 @@ object BlurTokens {
     @JvmStatic
     fun isGlass(context: Context, surface: GlassSurface): Boolean = PreferenceManager.getInstance(context).glassConfigFor(surface) != null
 
+    /** Whether Glass & blur is on and supported here. */
+    @JvmStatic
+    fun isGlassEnabled(context: Context): Boolean = isLauncherGlassSupported && PreferenceManager.getInstance(context).glassBlurEnabled.get()
+
     /**
      * Whether there is a blur behind the drawer, recents, folders and widget picker. With Glass
      * & blur off it's Launcher3's default; with it on, its drawer surface switch decides.
@@ -152,7 +156,7 @@ object BlurTokens {
     @JvmStatic
     fun isDepthBlurEnabled(context: Context): Boolean {
         val prefs = PreferenceManager.getInstance(context)
-        val glassActive = isGlassBlurSupported && prefs.glassBlurEnabled.get()
+        val glassActive = isLauncherGlassSupported && prefs.glassBlurEnabled.get()
         return !glassActive || prefs.glassConfigFor(GlassSurface.DRAWER) != null
     }
 
