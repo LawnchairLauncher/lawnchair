@@ -161,7 +161,13 @@ class FirstScreenBroadcastHelperTest {
                 packageManagerHelper = mockPmHelper,
                 firstScreenItems = firstScreenItems,
                 userKeyToSessionMap = null,
-                allWidgets = listOf(),
+                allWidgets =
+                    listOf(
+                        LauncherAppWidgetInfo().apply {
+                            providerName = expectedComponentName
+                            screenId = 0
+                        }
+                    ),
             )
 
         val expectedResult =
