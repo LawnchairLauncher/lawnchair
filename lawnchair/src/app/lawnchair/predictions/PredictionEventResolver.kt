@@ -19,7 +19,6 @@ import com.android.launcher3.logger.LauncherAtom.ItemInfo.ItemCase.TASK
 import com.android.launcher3.pm.UserCache
 import com.android.launcher3.util.UserIconInfo
 import com.android.launcher3.util.UserIconInfo.TYPE_CLONED
-import com.android.launcher3.util.UserIconInfo.TYPE_PRIVATE
 import com.android.launcher3.util.UserIconInfo.TYPE_WORK
 import com.android.systemui.shared.system.SysUiStatsLog.LAUNCHER_UICHANGED__USER_TYPE__TYPE_CLONED
 import com.android.systemui.shared.system.SysUiStatsLog.LAUNCHER_UICHANGED__USER_TYPE__TYPE_PRIVATE
@@ -42,10 +41,12 @@ class PredictionEventResolver(private val userCache: UserCache) {
     )
 
     /**
-     * Resolves an [ItemInfo] atom into a [ResolvedEvent], or `null`.
+     * Resolves an [ItemInfo] atom into a [ResolvedEvent], or `null`. Apps in the private space are
+     * left out, so that nothing about them is stored.
      */
     fun resolve(atomInfo: ItemInfo?): ResolvedEvent? {
         if (atomInfo == null) return null
+        if (atomInfo.userType == LAUNCHER_UICHANGED__USER_TYPE__TYPE_PRIVATE) return null
         return ResolvedEvent(
             location = resolveLocation(atomInfo),
             componentName = resolveComponentName(atomInfo),
@@ -73,7 +74,6 @@ class PredictionEventResolver(private val userCache: UserCache) {
         val userType = when (atomInfo.userType) {
             LAUNCHER_UICHANGED__USER_TYPE__TYPE_WORK -> TYPE_WORK
             LAUNCHER_UICHANGED__USER_TYPE__TYPE_CLONED -> TYPE_CLONED
-            LAUNCHER_UICHANGED__USER_TYPE__TYPE_PRIVATE -> TYPE_PRIVATE
             else -> UserIconInfo.TYPE_MAIN
         }
 
