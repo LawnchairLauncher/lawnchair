@@ -386,6 +386,16 @@ class LawnchairBackup(
                     Log.e(TAG, "Couldn't remove the failed restore's databases; trying again on the next start")
                     return false
                 }
+                // SharedPreferences loads a leftover `.bak` instead of its file, and a write cut short
+                // while the failed restore ran (e.g. by the restart) leaves one with the rejected
+                // settings. An original `.bak`, if there was one, is copied back below.
+                val replacedBackups = File(swapDir, SWAP_REPLACED_FILE_NAME).takeIf { it.exists() }?.readLines().orEmpty()
+                    .filter { it.isNotBlank() }
+                    .map { File("$it.bak") }
+                if (!replacedBackups.all { !it.exists() || it.delete() }) {
+                    Log.e(TAG, "Couldn't remove the failed restore's settings backup; trying again on the next start")
+                    return false
+                }
             }
             val retry = File(swapDir, SWAP_RETRY_FILE_NAME)
             // A restore that failed verification ran on its files for a while, like a start that ran
