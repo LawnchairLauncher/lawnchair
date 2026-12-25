@@ -100,22 +100,36 @@ class CalendarEventsProvider(context: Context) :
                 ?.joinToString(prefix = " AND ${CalendarContract.Instances.CALENDAR_ID} NOT IN (", postfix = ")")
                 .orEmpty()
         val event = try {
-            context.contentResolver.query(
+            val candidates = context.contentResolver.query(
                 uri,
                 PROJECTION,
                 selection,
                 arrayOf(now.toString()),
                 "${CalendarContract.Instances.BEGIN} ASC",
             )?.use { cursor ->
-                // The first is the event in progress, or else the next one to start.
-                if (!cursor.moveToFirst()) return@use null
-                Event(
-                    id = cursor.getLong(0),
-                    title = cursor.getString(1),
-                    begin = cursor.getLong(2),
-                    end = cursor.getLong(3),
-                )
+                buildList {
+                    while (cursor.moveToNext()) {
+                        add(
+                            Event(
+                                id = cursor.getLong(0),
+                                title = cursor.getString(1),
+                                begin = cursor.getLong(2),
+                                end = cursor.getLong(3),
+                                calendarId = cursor.getLong(4),
+                            ),
+                        )
+                    }
+                }
+            }.orEmpty()
+            // A sync can give a hidden calendar a new ID after excludedIds was read, so with
+            // calendars hidden, only events whose calendar is shown in a list read now are kept.
+            val shownIds = if (excludedCalendars.isEmpty()) {
+                null
+            } else {
+                calendars(context).filter { it.key !in excludedCalendars }.mapTo(mutableSetOf()) { it.id }
             }
+            // The first is the event in progress, or else the next one to start.
+            candidates.firstOrNull { shownIds == null || it.calendarId in shownIds }
         } catch (e: SecurityException) {
             // Calendar access was taken away; requiresSetup asks for it again.
             Log.w(TAG, "No calendar access", e)
@@ -162,7 +176,8 @@ class CalendarEventsProvider(context: Context) :
 
     /**
      * Opens [event] in the app chosen in settings ([openWith], a package name). When that's empty,
-     * or the app can't open it, Android picks the app as usual.
+     * Android picks the app as usual; when the chosen app can't open it (e.g. it was uninstalled),
+     * the user picks one, rather than Android passing the event to an app quietly.
      */
     private fun openEventIntent(event: Event, openWith: String): Intent {
         val intent = eventIntent(event.id)
@@ -171,7 +186,8 @@ class CalendarEventsProvider(context: Context) :
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (openWith.isEmpty()) return intent
         val chosen = Intent(intent).setPackage(openWith)
-        return if (context.packageManager.resolveActivity(chosen, 0) != null) chosen else intent
+        if (context.packageManager.resolveActivity(chosen, 0) != null) return chosen
+        return Intent.createChooser(intent, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
     override suspend fun requiresSetup(): Boolean = context.checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED
@@ -193,6 +209,7 @@ class CalendarEventsProvider(context: Context) :
         val title: String?,
         val begin: Long,
         val end: Long,
+        val calendarId: Long,
     )
 
     companion object {
@@ -271,6 +288,7 @@ class CalendarEventsProvider(context: Context) :
             CalendarContract.Instances.TITLE,
             CalendarContract.Instances.BEGIN,
             CalendarContract.Instances.END,
+            CalendarContract.Instances.CALENDAR_ID,
         )
     }
 }
