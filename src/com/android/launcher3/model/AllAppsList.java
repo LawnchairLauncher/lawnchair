@@ -171,12 +171,9 @@ public class AllAppsList {
             mIconCache.getTitleAndIcon(info, activityInfo, DEFAULT_LOOKUP_FLAG);
             info.sectionName = mIndex.computeSectionName(info.title == null ? "" : info.title);
         } else {
-            try {
-                info.title = activityInfo != null ? activityInfo.getLabel() : "";
-            } catch (Throwable t) {
-                info.title = "";
-            }
-            info.sectionName = mIndex.computeSectionName(info.title == null ? "" : info.title);
+            // The title is loaded with the icon later. If it was set here already, IconCache would keep
+            // it and ignore a custom app name.
+            info.title = "";
         }
 
         data.add(info);
