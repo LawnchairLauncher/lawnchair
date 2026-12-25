@@ -380,7 +380,12 @@ class LawnchairBackup(
             if (failedRestore) {
                 val databasesDir = databasesDir(context)
                 val originalNames = File(swapDir, databasesDir.name).list().orEmpty().toSet()
-                databasesDir.listFiles { file -> file.name !in originalNames }.orEmpty().forEach { it.deleteRecursively() }
+                val rejected = databasesDir.listFiles { file -> file.name !in originalNames }.orEmpty()
+                if (!rejected.map { it.deleteRecursively() }.all { it }) {
+                    // Left there, the launcher could adopt or open one of them over the originals.
+                    Log.e(TAG, "Couldn't remove the failed restore's databases; trying again on the next start")
+                    return false
+                }
             }
             val retry = File(swapDir, SWAP_RETRY_FILE_NAME)
             // A restore that failed verification ran on its files for a while, like a start that ran
