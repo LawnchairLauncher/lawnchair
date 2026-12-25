@@ -333,18 +333,19 @@
     <!-- Icon pack settings -->
     <string name="icon_pack">Icoonpakket</string>
     <string name="get_more_icon_packs">Verkrijg meer iconen</string>
-    <string name="fallback_icon_source_title">Terugvallen op icoonbron</string>
+    <string name="themed_icons_system">Icons from supported apps</string>
+    <string name="themed_icons_source_title">Themed icon pack</string>
+    <string name="what_to_apply_first">What to apply first</string>
     <string name="system_icons">Systeemiconen</string>
     <string name="force_monochrome_label">Monochroom afdwingen</string>
     <string name="force_monochrome_description">Niet-ondersteunde apps de huidige accentkleur geven</string>
     <string name="enforce_themed_icons_title">Gethematiseerde iconen afdwingen</string>
-    <string name="enforce_themed_icons_description">Zelfs voor niet-ondersteunde apps (niet aanbevolen)</string>
+    <string name="enforce_themed_icons_description">Restyle unsupported apps to match themed icons</string>
     <string name="themed_icon_title">Thema-iconen</string>
-    <string name="themed_icons_description">Pas ondersteunde app-iconen aan die overeenkomen met het thema en kleurenschema van uw apparaat. Deze pictogrammen worden toegepast bovenop uw bestaande pictogrampakketten.</string>
+    <string name="themed_icons_description">Themes supported app icons to match your color scheme</string>
     <string name="themed_icons_off_label">Uitgeschakeld</string>
     <string name="themed_icons_home_label">Startscherm</string>
     <string name="themed_icons_home_and_drawer_label">Startscherm en app-lade</string>
-    <string name="themed_icons_no_fallback">Geen terugval</string>
     <string name="lawnicons_not_installed_description">Geen ondersteunde icoonpakketten</string>
     <string name="advanced_icon_settings_title">Geavanceerde icooninstellingen</string>
     <string name="reshape_unthemed_icons_title">Ongethematiseerde iconen hervormen</string>
@@ -586,10 +587,9 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">Startscherm-rotatie</string>
     <string name="home_screen_rotation_description">Startscherm-rotatie toestaan wanneer het apparaat wordt gedraaid</string>
-    <string name="pan_to_move_icon_label">Kantelen om door pagina\'s te bladeren</string>
-    <string name="pan_to_move_icon_description">Kantel je telefoon naar links of rechts om tussen pagina\'s te bewegen tijdens het opnieuw inrichten van apps/widgets</string>
+    <string name="pan_to_move_icon_label">Tilt to switch pages</string>
+    <string name="pan_to_move_icon_description">When moving items, tilt left for the previous page or right for the next page</string>
     <string name="pan_to_move_sensitivity_label">Kantelgevoeligheid</string>
-    <string name="pan_to_move_sensor_unavailable">Niet beschikbaar omdat er geen bewegingssensor geregistreerd kon worden.</string>
     <string name="auto_updater_label">Automatisch op updates controleren</string>
     <string name="auto_updater_description">Controleert op Nightly-updates bij het openen van het Over scherm</string>
     <string name="live_information_label">Huidige informatie</string>

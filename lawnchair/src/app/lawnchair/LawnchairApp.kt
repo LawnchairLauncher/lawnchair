@@ -71,6 +71,10 @@ class LawnchairApp : LauncherApplication() {
     val isVibrateOnIconAnimation: Boolean by unsafeLazy { getSystemUiBoolean("config_vibrateOnIconAnimation", false) }
 
     override fun onCreate() {
+        // A restored backup is moved into place before super.onCreate() starts loading the
+        // launcher's settings and databases (see LawnchairBackup.restore).
+        val isMainProcess = isMainProcess()
+        if (isMainProcess) LawnchairBackup.applyPendingRestore(this)
         super.onCreate()
         instance = this
         QuickStepContract.sRecentsDisabled = !recentsEnabled
@@ -79,6 +83,15 @@ class LawnchairApp : LauncherApplication() {
         // Framework crash workaround on Android 15 and below, see DecorReattachGuard.
         DecorReattachGuard.install(this)
         scheduleBaselineProfileInstall()
+        if (isMainProcess) LawnchairBackup.finishPendingRestore(this)
+    }
+
+    private fun isMainProcess(): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        Application.getProcessName() == packageName
+    } else {
+        // API 26–27 has no Application.getProcessName().
+        getSystemService(ActivityManager::class.java)?.runningAppProcesses
+            ?.any { it.pid == Process.myPid() && it.processName == packageName } == true
     }
 
     /**
@@ -88,14 +101,7 @@ class LawnchairApp : LauncherApplication() {
      * seconds after start, on a background thread. It is a no-op once written for this install.
      */
     private fun scheduleBaselineProfileInstall() {
-        val isMainProcess = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            Application.getProcessName() == packageName
-        } else {
-            // API 26–27 has no Application.getProcessName().
-            getSystemService(ActivityManager::class.java)?.runningAppProcesses
-                ?.any { it.pid == Process.myPid() && it.processName == packageName } == true
-        }
-        if (!isMainProcess) return
+        if (!isMainProcess()) return
         Executors.ORDERED_BG_EXECUTOR.handler.postDelayed(
             {
                 try {
@@ -179,13 +185,12 @@ class LawnchairApp : LauncherApplication() {
         }
     }
 
-    fun cleanUpDatabases() {
-        val idp = InvariantDeviceProfile.INSTANCE.get(this)
-        val dbName = idp.dbFile
-        val dbFile = getDatabasePath(dbName)
+    fun cleanUpDatabases(openDbName: String?) {
+        if (openDbName.isNullOrEmpty() || openDbName != InvariantDeviceProfile.INSTANCE.get(this).dbFile) return
+        val dbFile = getDatabasePath(openDbName)
         dbFile?.parentFile?.listFiles()?.forEach { file ->
             val name = file.name
-            if (name.startsWith("launcher") && !name.startsWith(dbName)) {
+            if (name.startsWith("launcher") && !name.startsWith(openDbName)) {
                 file.delete()
             }
         }

@@ -41,7 +41,7 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private suspend fun refreshWallpapers() {
-        val topWallpapers = wallpaperManagerCompat.service.dao.getTopWallpapers()
+        val topWallpapers = wallpaperManagerCompat.service.loadTopWallpapers()
         wallpapers.value = topWallpapers
     }
 

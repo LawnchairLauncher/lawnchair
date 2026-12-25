@@ -132,6 +132,8 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
     fun bind(target: SearchTargetCompat, callback: (info: ItemInfoWithIcon) -> Unit) {
         this.callback = callback
         bind(target, emptyList())
+        // This line fixes icon clicks not working. ItemClickHandler currently can't open search actions, so we force it to fall back to the full row action for simplicity.
+        setOnClickListener(if (target.searchAction != null) View.OnClickListener { (parent as View).callOnClick() } else this)
         if (!hasFlag(flags, SearchResultView.FLAG_HIDE_ICON)) {
             isVisible = true
             val lp = layoutParams as ViewGroup.MarginLayoutParams

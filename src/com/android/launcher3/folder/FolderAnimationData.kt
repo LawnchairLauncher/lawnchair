@@ -18,12 +18,13 @@ package com.android.launcher3.folder
 
 import android.graphics.Rect
 import android.view.View
-import com.android.launcher3.R
 import com.android.launcher3.Utilities
 import com.android.launcher3.folder.FolderAnimationSpringBuilderManager.Companion.getBubbleTextView
 import com.android.launcher3.folder.FolderAnimationSpringBuilderManager.Companion.getPreviewIconsOnPage
 import com.android.launcher3.views.BaseDragLayer
 
+import app.lawnchair.gestures.folder.CoverCloseMorphData
+import app.lawnchair.gestures.folder.FolderCoverMode
 import app.lawnchair.util.getFolderAnimDuration
 
 /** Position and Scale values for animating opened/closed [Folder] */
@@ -54,6 +55,8 @@ data class FolderAnimationData(
     val contentOffsetY: Int,
     /** default duration */
     val defaultDuration: Int,
+    /** LC-Note: cover morph data when closing in cover mode */
+    val coverMorphData: CoverCloseMorphData? = null,
 ) {
 
     companion object Factory {
@@ -109,6 +112,10 @@ data class FolderAnimationData(
             val scaledContentHeight = contentAreaHeight.toFloat() * initialFolderScale
             val contentHeightDifference = contentAreaHeight.toFloat() - scaledContentHeight
             val folderRadiusDifference = previewBackground.scaledRadius - previewBackground.radius
+
+            val xDistance = (initialX - layoutParams.x).toFloat()
+            val yDistance = (initialY - layoutParams.y).toFloat()
+
             /**
              * Background can have a scaled radius in drag and drop mode, so we need to add the
              * difference to keep the preview items centered.
@@ -117,8 +124,8 @@ data class FolderAnimationData(
                 isOpening = isOpening,
                 startScale = if (isOpening) initialFolderScale else 1f,
                 folderScale = initialFolderScale / scaleRelativeToDragLayer,
-                xDistance = (initialX - layoutParams.x).toFloat(),
-                yDistance = (initialY - layoutParams.y).toFloat(),
+                xDistance = xDistance,
+                yDistance = yDistance,
                 contentHeightDifference = contentHeightDifference,
                 folderRadiusDifference = folderRadiusDifference,
                 initialFolderScale = initialFolderScale,
@@ -130,6 +137,20 @@ data class FolderAnimationData(
                 contentOffsetY = contentOffsetY,
                 defaultDuration =
                     getFolderAnimDuration(context),
+                coverMorphData =
+                    // LC-Note: use different animation for cover mode
+                    if (isOpening) {
+                        null
+                    } else {
+                        FolderCoverMode.computeSpringCoverCloseMorphData(
+                            folder = this,
+                            dragLayer = mActivityContext.dragLayer,
+                            deviceProfile = mActivityContext.deviceProfile,
+                            xDistance = xDistance,
+                            yDistance = yDistance,
+                            contentEndScale = initialFolderScale,
+                        )
+                    },
             )
         }
     }

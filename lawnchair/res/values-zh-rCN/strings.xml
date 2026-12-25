@@ -118,9 +118,9 @@
     <string name="app_drawer_folder_settings">应用抽屉文件夹</string>
     <string name="add_folder">新建文件夹</string>
     <string name="edit_folder">编辑文件夹</string>
-    <string name="enable_cover_mode">Enable cover mode</string>
-    <string name="disable_cover_mode">Disable cover mode</string>
-    <string name="launch_cover_app">Open cover app</string>
+    <string name="enable_cover_mode">启用封面模式</string>
+    <string name="disable_cover_mode">停用封面模式</string>
+    <string name="launch_cover_app">打开封面应用</string>
     <string name="add_label">添加</string>
     <string name="edit_label">编辑</string>
     <string name="apply_label">应用</string>
@@ -128,8 +128,8 @@
     <string name="folder_list_note">左滑编辑，右滑删除，或点击以更新内容</string>
     <string name="apps_in_folder_label">隐藏应用文件夹</string>
     <string name="apps_in_folder_description">分配给文件夹的应用程序被排除在应用抽屜之外</string>
-    <string name="hide_single_app_folders_label">Hide single-app folders</string>
-    <string name="hide_single_app_folders_description">Folders containing only one app are not shown in the app drawer</string>
+    <string name="hide_single_app_folders_label">隐藏仅含一个应用的文件夹</string>
+    <string name="hide_single_app_folders_description">应用抽屉中不会显示仅含一个应用的文件夹</string>
     <string name="folders_filter_duplicates">仅显示唯一应用</string>
     <string name="folder_manage_apps">管理应用程式</string>
     <string name="my_folder_label">我的文件夹</string>
@@ -154,7 +154,7 @@
     -->
     <string name="settings">设置</string>
     <!-- Shown on large screens until a settings page is picked from the menu beside it. -->
-    <string name="settings_pick_a_page">Pick a setting from the menu</string>
+    <string name="settings_pick_a_page">请从菜单中选择一个设置页面</string>
     <string name="general_label">通用</string>
     <string name="general_description">颜色、图标包与通知圆点</string>
     <string name="home_screen_label">主屏幕</string>
@@ -189,10 +189,10 @@
     <string name="smartspace_calendar_description">允许显示非公历系统的日期</string>
     <string name="workspace_increase_max_grid_size_label">增加网格大小上限</string>
     <string name="workspace_increase_max_grid_size_description">主屏幕网格最大尺寸从 10 &#xd7; 10 提升至 20 &#xd7; 20</string>
-    <string name="always_use_default_home_page_label">Always use default home page</string>
-    <string name="always_use_default_home_page_description">Open the default home page on launch, when swiping up on a home screen page, and when returning from other apps</string>
+    <string name="always_use_default_home_page_label">始终进入默认主屏幕页面</string>
+    <string name="always_use_default_home_page_description">启动时、在主屏幕页面上向上滑动时，或从其他应用返回时，都会进入默认主屏幕页面</string>
     <string name="always_reload_icons_label">始终重载图标</string>
-    <string name="always_reload_icons_description">Avoid caching to reload icons immediately when theme or accent color changes</string>
+    <string name="always_reload_icons_description">停用图标缓存，以便在主题或强调色变化时立即重新加载图标</string>
     <string name="always_reload_icons_warning">开启后图标会定期刷新，可能影响性能。如果您的图标包更新不频繁，建议关闭此功能。</string>
     <string name="show_deck_layout">桌面模式</string>
     <string name="show_deck_layout_description">显示一个外观选项，开启时隐藏抽屉，并将 App 显示到桌面上</string>
@@ -326,23 +326,24 @@
     <string name="icon_shape_clipboard_import_error">剪贴板不包含有效的图标形状</string>
     <!-- Icon pack settings -->
     <string name="icon_pack">图标包</string>
-    <string name="get_more_icon_packs">Get more icons</string>
-    <string name="fallback_icon_source_title">Fallback icon source</string>
+    <string name="get_more_icon_packs">获取更多图标</string>
+    <string name="themed_icons_system">受支持应用提供的图标</string>
+    <string name="themed_icons_source_title">主题图标包</string>
+    <string name="what_to_apply_first">图标来源优先顺序</string>
     <string name="system_icons">系统图标</string>
     <string name="force_monochrome_label">强制单色</string>
     <string name="force_monochrome_description">使用当前主题色给不支持的图标重新着色。</string>
-    <string name="enforce_themed_icons_title">Enforce themed icons</string>
-    <string name="enforce_themed_icons_description">Even to unsupported apps (not recommended)</string>
+    <string name="enforce_themed_icons_title">强制应用主题图标</string>
+    <string name="enforce_themed_icons_description">让不支持主题图标的应用也采用相同的图标风格</string>
     <string name="themed_icon_title">主题图标</string>
-    <string name="themed_icons_description">Adapt supported app icons to match your device\'s theme and color scheme. These icons are applied on top of your existing icon packs.</string>
+    <string name="themed_icons_description">按当前配色方案调整受支持的应用图标</string>
     <string name="themed_icons_off_label">关</string>
     <string name="themed_icons_home_label">主屏幕</string>
     <string name="themed_icons_home_and_drawer_label">主屏幕和应用抽屉</string>
-    <string name="themed_icons_no_fallback">No fallback</string>
     <string name="lawnicons_not_installed_description">没有支持的图标包</string>
-    <string name="advanced_icon_settings_title">Advanced icon settings</string>
-    <string name="reshape_unthemed_icons_title">Reshape unthemed icons</string>
-    <string name="reshape_unthemed_icons_description">By adding a background</string>
+    <string name="advanced_icon_settings_title">高级图标设置</string>
+    <string name="reshape_unthemed_icons_title">调整未应用主题的图标形状</string>
+    <string name="reshape_unthemed_icons_description">通过添加背景来调整图标形状</string>
     <!-- Fonts -->
     <string name="pref_fonts_add_fonts">添加字体</string>
     <string name="pref_fonts_add_fonts_summary">支持 OTF 和 TTF 格式字体</string>
@@ -580,10 +581,9 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">主屏幕旋转</string>
     <string name="home_screen_rotation_description">允许在设备旋转时旋转主屏幕</string>
-    <string name="pan_to_move_icon_label">Tilt to swipe pages</string>
-    <string name="pan_to_move_icon_description">Tilt your phone left or right to move between pages during rearrangement of apps/widgets</string>
-    <string name="pan_to_move_sensitivity_label">Tilt sensitivity</string>
-    <string name="pan_to_move_sensor_unavailable">Pan to move is unavailable because no motion sensor could be registered.</string>
+    <string name="pan_to_move_icon_label">Tilt to switch pages</string>
+    <string name="pan_to_move_icon_description">When moving items, tilt left for the previous page or right for the next page</string>
+    <string name="pan_to_move_sensitivity_label">倾斜灵敏度</string>
     <string name="auto_updater_label">自动检查更新</string>
     <string name="auto_updater_description">打开关于屏幕时检查每日更新</string>
     <string name="live_information_label">实时信息</string>
@@ -723,15 +723,15 @@
     <string name="folder_preview_bg_color_label">图标背景颜色</string>
     <string name="max_folder_columns">最大文件夹列数</string>
     <string name="max_folder_rows">最大文件夹行数</string>
-    <string name="folder_animation_speed_label">Folder animation speed</string>
-    <string name="folder_animation_speed_slow">Slow</string>
+    <string name="folder_animation_speed_label">文件夹动画速度</string>
+    <string name="folder_animation_speed_slow">慢</string>
     <string name="folder_animation_speed_default">默认</string>
-    <string name="folder_animation_speed_fast">Fast</string>
+    <string name="folder_animation_speed_fast">快</string>
     <!-- Quickstep settings -->
     <string name="quickswitch_ignored_warning">这些设置将被忽略，因为 Lawnchair 未被设置为“最近任务”屏幕提供方</string>
     <string name="quickstep_incompatible">不兼容的系统集成</string>
     <string name="quickstep_incompatible_description">您的设备已配置为使用由 %1$s 提供的系统手势，称为 Quickstep，但此版本的 %1$s 与您的 Android 版本不兼容。要继续使用您的设备，请卸载 %1$s 的更新或禁用 %1$s 作为系统手势提供程序。</string>
-    <string name="custom_translucent_background_alpha_label">Custom background opacity</string>
+    <string name="custom_translucent_background_alpha_label">自定义背景不透明度</string>
     <string name="translucent_background_alpha">背景不透明度</string>
     <string name="recents_actions_label">快捷操作</string>
     <string name="action_share">分享</string>

@@ -26,6 +26,7 @@ import static com.android.launcher3.allapps.UserProfileManager.STATE_DISABLED;
 import static com.android.launcher3.allapps.UserProfileManager.STATE_ENABLED;
 
 import android.content.Context;
+import android.text.TextUtils;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -160,6 +161,13 @@ public abstract class BaseAllAppsAdapter<T extends Context & ActivityContext> ex
          * as well. Returning true will prevent redrawing of thee item.
          */
         public boolean isContentSame(AdapterItem other) {
+            // LC-Note: Folder items carry their data in folderInfo, not itemInfo, so they were
+            // always considered unchanged and never redrawn after a folder edit.
+            if (viewType == VIEW_TYPE_FOLDER) {
+                return folderInfo.id == other.folderInfo.id
+                        && TextUtils.equals(folderInfo.title, other.folderInfo.title)
+                        && folderInfo.getContents().equals(other.folderInfo.getContents());
+            }
             return itemInfo == null && other.itemInfo == null;
         }
 
@@ -284,16 +292,9 @@ public abstract class BaseAllAppsAdapter<T extends Context & ActivityContext> ex
                 AdapterItem adapterItem = mApps.getAdapterItems().get(position);
                 BubbleTextView icon = (BubbleTextView) holder.itemView;
                 icon.reset();
-                // Work/Private contexts already imply the profile; skip redundant user badges.
-                // Keep badges on home, search, and personal icons (including clones).
-                PrivateProfileManager privateProfileManager = mApps.getPrivateProfileManager();
-                boolean skipUserBadge = !mApps.hasSearchResults()
-                        && (mApps.isWorkAppsList()
-                                || (privateProfileManager != null
-                                        && privateProfileManager.isPrivateSpaceItem(adapterItem)));
-                icon.setSkipUserBadge(skipUserBadge);
                 icon.applyFromApplicationInfo(adapterItem.itemInfo);
                 icon.setOnFocusChangeListener(mIconFocusListener);
+                PrivateProfileManager privateProfileManager = mApps.getPrivateProfileManager();
                 if (privateProfileManager != null) {
                     // Set the alpha of the private space icon to 0 upon expanding the header so the
                     // alpha can animate -> 1. This should only be in effect when doing a

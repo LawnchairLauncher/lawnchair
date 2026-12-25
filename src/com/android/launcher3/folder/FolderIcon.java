@@ -41,7 +41,6 @@ import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.os.Looper;
 import android.util.AttributeSet;
-import android.util.Log;
 import android.util.Property;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
@@ -100,8 +99,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
 
-import app.lawnchair.folder.FolderCoverMode;
-import app.lawnchair.folder.FolderLongPress;
+import app.lawnchair.gestures.folder.FolderCoverMode;
+import app.lawnchair.gestures.folder.FolderLongPress;
 
 /**
  * An icon that can appear on in the workspace representing an {@link Folder}.
@@ -321,8 +320,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         getFolder().addFolderContent(destInfo);
         // This will animate the first item from it's position as an icon into its
         // position as the first item in the preview
-        mPreviewItemManager.createFirstItemAnimation(false /* reverse */, null)
-                .start();
+        startFirstItemAnimation(false /* reverse */, null);
 
         // This will animate the dragView (srcView) into the new folder
         onDrop(srcInfo, d, dstRect, scaleRelativeToDragLayer, 1,
@@ -331,8 +329,18 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
     public void performDestroyAnimation(Runnable onCompleteRunnable) {
         // This will animate the final item in the preview to be full size.
-        mPreviewItemManager.createFirstItemAnimation(true /* reverse */, onCompleteRunnable)
-                .start();
+        startFirstItemAnimation(true /* reverse */, onCompleteRunnable);
+    }
+
+    // LC-Note: the preview can come back empty (see the b/383526431 log in
+    // FolderGridOrganizer), and createFirstItemAnimation reads its first item. Skip the
+    // animation then instead of crashing, but still run the completion callback.
+    private void startFirstItemAnimation(boolean reverse, Runnable onCompleteRunnable) {
+        if (!mPreviewItemManager.hasPreviewItems()) {
+            if (onCompleteRunnable != null) onCompleteRunnable.run();
+            return;
+        }
+        mPreviewItemManager.createFirstItemAnimation(reverse, onCompleteRunnable).start();
     }
 
     public void onDragExit() {
@@ -839,10 +847,13 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     /**
      * Lawnchair: Draws the cover app's icon in place of the folder's grid preview.
      */
-    private void drawCoverIcon(Canvas canvas) {
+    public void drawCoverIcon(Canvas canvas) {
+        if (mCoverDrawable == null) return;
+
         int iconSize = mActivity.getDeviceProfile().iconSizePx;
         int left = (getWidth() - iconSize) / 2;
         int top = getPaddingTop();
+
         mCoverDrawable.setBounds(left, top, left + iconSize, top + iconSize);
         mCoverDrawable.draw(canvas);
     }

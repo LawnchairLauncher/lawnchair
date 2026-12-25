@@ -44,6 +44,7 @@ class LawnchairAlphabeticalAppsList<T>(
     private val viewModel = FolderViewModel(context.applicationContext as Application)
     private val folderList = mutableListOf<FolderEntry>()
     private val filteredList = mutableListOf<AppInfo>()
+    private val pendingKeyUpdates = mutableSetOf<String>()
 
     init {
         context.deviceProfile.inv.addOnChangeListener(this)
@@ -68,6 +69,7 @@ class LawnchairAlphabeticalAppsList<T>(
             if (folders != null) {
                 folderList.clear()
                 folderList.addAll(folders)
+                pendingKeyUpdates.clear()
                 updateAdapterItems()
             }
         }
@@ -111,8 +113,12 @@ class LawnchairAlphabeticalAppsList<T>(
             folderList.forEach { folderEntry ->
                 val resolvedApps = folderEntry.itemComponentKeys.mapNotNull { keyString ->
                     val componentKey = ComponentKey.fromString(keyString) ?: return@mapNotNull null
-                    appsStore.getApp(componentKey) as? AppInfo
-                }
+                    appsStore.getApp(componentKey) ?: findReplacement(componentKey)?.also { app ->
+                        if (pendingKeyUpdates.add("${folderEntry.id}/$keyString")) {
+                            viewModel.replaceStaleKey(folderEntry.id, keyString, app.toComponentKey().toString())
+                        }
+                    }
+                }.distinct()
 
                 val minFolderSize = if (prefs.hideSingleAppFolders.get()) 2 else 1
                 if (resolvedApps.size >= minFolderSize) {
@@ -134,6 +140,10 @@ class LawnchairAlphabeticalAppsList<T>(
         }
 
         return position
+    }
+
+    private fun findReplacement(key: ComponentKey): AppInfo? = appsStore.apps.singleOrNull {
+        it.user == key.user && it.componentName?.packageName == key.componentName.packageName
     }
 
     override fun onIdpChanged(modelPropertiesChanged: Boolean) {

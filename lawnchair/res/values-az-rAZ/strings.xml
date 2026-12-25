@@ -333,18 +333,19 @@
     <!-- Icon pack settings -->
     <string name="icon_pack">İkon paketi</string>
     <string name="get_more_icon_packs">Daha çox ikon əldə et</string>
-    <string name="fallback_icon_source_title">Ehtiyat ikon mənbəyi</string>
+    <string name="themed_icons_system">Icons from supported apps</string>
+    <string name="themed_icons_source_title">Themed icon pack</string>
+    <string name="what_to_apply_first">What to apply first</string>
     <string name="system_icons">Sistem ikonları</string>
     <string name="force_monochrome_label">Monoxrom rejimini məcburi tətbiq et</string>
     <string name="force_monochrome_description">Dəstəklənməyən tətbiqləri cari vurğu rəngi ilə yenidən rəngləndir.</string>
     <string name="enforce_themed_icons_title">Tematik ikonları məcburi tətbiq et</string>
-    <string name="enforce_themed_icons_description">Hətta dəstəklənməyən tətbiqlərdə də (tövsiyə edilmir)</string>
+    <string name="enforce_themed_icons_description">Restyle unsupported apps to match themed icons</string>
     <string name="themed_icon_title">Tematik ikonlar</string>
-    <string name="themed_icons_description">Dəstəklənən tətbiq ikonlarını cihazınızın mövzusuna və rəng sxeminə uyğunlaşdırır. Bu ikonlar mövcud ikon paketlərinizin üzərinə tətbiq olunur.</string>
+    <string name="themed_icons_description">Themes supported app icons to match your color scheme</string>
     <string name="themed_icons_off_label">Söndürülüb</string>
     <string name="themed_icons_home_label">Əsas ekran</string>
     <string name="themed_icons_home_and_drawer_label">Əsas ekran və tətbiq siyirməsi</string>
-    <string name="themed_icons_no_fallback">Ehtiyat mənbə yoxdur</string>
     <string name="lawnicons_not_installed_description">Dəstəklənən ikon paketi tapılmadı</string>
     <string name="advanced_icon_settings_title">Təkmil ikon parametrləri</string>
     <string name="reshape_unthemed_icons_title">Tematik olmayan ikonların formasını dəyiş</string>
@@ -586,10 +587,9 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">Əsas ekranın döndərilməsi</string>
     <string name="home_screen_rotation_description">Cihaz döndərildikdə əsas ekranın da döndərilməsinə icazə ver</string>
-    <string name="pan_to_move_icon_label">Səhifələri keçmək üçün əy</string>
-    <string name="pan_to_move_icon_description">Tətbiqləri və ya vidcetləri yenidən yerləşdirərkən səhifələr arasında keçmək üçün telefonu sola və ya sağa əyin</string>
+    <string name="pan_to_move_icon_label">Tilt to switch pages</string>
+    <string name="pan_to_move_icon_description">When moving items, tilt left for the previous page or right for the next page</string>
     <string name="pan_to_move_sensitivity_label">Əyilmə həssaslığı</string>
-    <string name="pan_to_move_sensor_unavailable">Hərəkət sensoru qeydiyyatdan keçirilə bilmədiyi üçün əyilmə ilə hərəkət funksiyası əlçatan deyil.</string>
     <string name="auto_updater_label">Yeniləmələri avtomatik yoxla</string>
     <string name="auto_updater_description">Haqqında səhifəsi açıldıqda Nightly yeniləmələrini yoxlayır</string>
     <string name="live_information_label">Canlı məlumat</string>
