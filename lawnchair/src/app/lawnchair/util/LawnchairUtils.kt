@@ -58,6 +58,7 @@ import com.android.launcher3.BaseActivity
 import com.android.launcher3.BuildConfig
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
+import com.android.launcher3.folder.FolderSpringAnimatorSet
 import com.android.launcher3.util.Executors.MAIN_EXECUTOR
 import com.android.launcher3.util.Themes
 import com.android.launcher3.views.ActivityContext
@@ -253,7 +254,9 @@ private fun isCustomFolderDark(context: Context, isInAppDrawer: Boolean): Boolea
         val drawer = getAllAppsBackgroundColor(context, ColorTokens.SurfaceDimColor.resolveColor(context))
         ColorUtils.compositeColors(drawer, wallpaper)
     } else {
-        wallpaper
+        // An open folder on the home screen has a scrim behind it.
+        val scrim = ColorUtils.setAlphaComponent(Color.BLACK, (FolderSpringAnimatorSet.getScrimAlpha(context) * 255).roundToInt())
+        ColorUtils.compositeColors(scrim, wallpaper)
     }
     val background = ColorUtils.compositeColors(
         ColorUtils.setAlphaComponent(custom, getFolderBackgroundAlpha(context)),
