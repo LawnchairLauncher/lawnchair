@@ -5,6 +5,8 @@ import android.content.pm.ShortcutInfo
 import app.lawnchair.launcher
 import app.lawnchair.ui.preferences.components.HiddenAppsInSearch
 import com.android.launcher3.model.data.AppInfo
+import com.android.launcher3.model.data.ItemInfoWithIcon.FLAG_DISABLED_QUIET_USER
+import com.android.launcher3.pm.UserCache
 import com.android.launcher3.popup.PopupPopulator
 import com.android.launcher3.search.StringMatcherUtility
 import com.android.launcher3.shortcuts.ShortcutRequest
@@ -47,6 +49,14 @@ object SearchUtils {
             .withContainer(app.targetComponent)
             .query(ShortcutRequest.PUBLISHED)
         return PopupPopulator.sortAndFilterShortcuts(shortcuts)
+    }
+}
+
+/** Leaves out the apps of the private space while it is locked. */
+fun List<AppInfo>.withoutLockedPrivateSpace(context: Context): List<AppInfo> {
+    val userCache = UserCache.INSTANCE.get(context)
+    return filterNot {
+        it.runtimeStatusFlags and FLAG_DISABLED_QUIET_USER != 0 && userCache.getUserInfo(it.user).isPrivate
     }
 }
 
