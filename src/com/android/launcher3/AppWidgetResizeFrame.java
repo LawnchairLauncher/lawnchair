@@ -134,6 +134,8 @@ public class AppWidgetResizeFrame extends AbstractFloatingView implements View.O
 
     private int mRunningHInc;
     private int mRunningVInc;
+    // LC-Note: The widget's row span when the frame opened, see onDetachedFromWindow.
+    private int mInitialVSpan = -1;
     private int mMinHSpan;
     private int mMinVSpan;
     private int mMaxHSpan;
@@ -278,6 +280,9 @@ public class AppWidgetResizeFrame extends AbstractFloatingView implements View.O
             DragLayer dragLayer, boolean force, boolean unlimited) {
         mCellLayout = cellLayout;
         mWidgetView = widgetView;
+        if (widgetView.getLayoutParams() instanceof CellLayoutLayoutParams wlp) {
+            mInitialVSpan = wlp.cellVSpan;
+        }
         LauncherAppWidgetProviderInfo info = (LauncherAppWidgetProviderInfo)
                 widgetView.getAppWidgetInfo();
         mDragLayer = dragLayer;
@@ -613,8 +618,11 @@ public class AppWidgetResizeFrame extends AbstractFloatingView implements View.O
 
         // We are done with resizing the widget. Save the widget size & position to LauncherModel
         resizeWidgetIfNeeded(true);
-        // LC-Note: At a Glance keeps the size the user picks as its smallest size.
-        SmartspaceWidgetSizer.onResizedByUser(mWidgetView);
+        // LC-Note: At a Glance keeps the height the user picks as its smallest size; a frame closed
+        // without a height change keeps the one it had.
+        boolean heightChanged = mWidgetView.getLayoutParams() instanceof CellLayoutLayoutParams wlp
+                && wlp.cellVSpan != mInitialVSpan;
+        SmartspaceWidgetSizer.onResizedByUser(mWidgetView, heightChanged);
         mLauncher.getStatsLogManager()
                 .logger()
                 .withInstanceId(logInstanceId)

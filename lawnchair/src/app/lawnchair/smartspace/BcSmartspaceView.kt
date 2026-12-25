@@ -210,6 +210,9 @@ class BcSmartspaceView @JvmOverloads constructor(
      * shown, one more per card on a row of its own, otherwise the size the user set (see
      * [SmartspaceWidgetSizer]).
      */
+    // Posted by SmartspaceWidgetSizer to try a skipped fit again.
+    val refitRunnable = Runnable { refitWidget() }
+
     fun refitWidget() {
         if (previewMode) return
         val rows = if (displayMode == SmartspaceDisplayMode.STACKED || ownRows.childCount > 0) cardRows() else 0

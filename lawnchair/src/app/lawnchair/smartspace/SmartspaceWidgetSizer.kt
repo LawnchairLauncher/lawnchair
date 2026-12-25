@@ -11,7 +11,9 @@ import com.android.launcher3.R
 import com.android.launcher3.ShortcutAndWidgetContainer
 import com.android.launcher3.celllayout.CellLayoutLayoutParams
 import com.android.launcher3.model.data.LauncherAppWidgetInfo
+import com.android.launcher3.statemanager.StateManager
 import com.android.launcher3.widget.LauncherAppWidgetHostView
+import java.util.WeakHashMap
 
 /**
  * Sizes At a Glance on the home screen to its rows of cards: one grid row per card in
@@ -25,6 +27,12 @@ import com.android.launcher3.widget.LauncherAppWidgetHostView
 object SmartspaceWidgetSizer {
 
     private const val PREFS_NAME = "smartspace_widget_rows"
+    private const val RETRY_DELAY_MS = 500L
+
+    // Views whose fit was skipped while the launcher was away from the home screen, and the
+    // listener (one per launcher) that fits them again once it's back.
+    private val pendingFits = WeakHashMap<BcSmartspaceView, Unit>()
+    private val retryListeners = WeakHashMap<Launcher, StateManager.StateListener<LauncherState>>()
 
     /**
      * Resizes the widget [view] is in to fit [cardRows] rows, or to its user-set size when
@@ -36,10 +44,19 @@ object SmartspaceWidgetSizer {
         val cellLayout = hostView.parent?.parent as? CellLayout ?: return
         val lp = hostView.layoutParams as? CellLayoutLayoutParams ?: return
         val launcher = runCatching { Launcher.getLauncher(view.context) }.getOrNull() ?: return
-        // Leave the widget alone while the user is moving or resizing things.
-        if (!launcher.isInState(LauncherState.NORMAL) || launcher.isWorkspaceLocked ||
+        // Leave the widget alone while the user is moving or resizing things, and fit it once
+        // that's over: the cards it shows may have changed meanwhile.
+        if (!launcher.isInState(LauncherState.NORMAL)) {
+            retryOnHomeScreen(launcher, view)
+            return
+        }
+        if (launcher.isWorkspaceLocked ||
             AbstractFloatingView.getOpenView<AbstractFloatingView>(launcher, AbstractFloatingView.TYPE_WIDGET_RESIZE_FRAME) != null
         ) {
+            (view as? BcSmartspaceView)?.let { smartspace ->
+                smartspace.removeCallbacks(smartspace.refitRunnable)
+                smartspace.postDelayed(smartspace.refitRunnable, RETRY_DELAY_MS)
+            }
             return
         }
 
@@ -63,15 +80,34 @@ object SmartspaceWidgetSizer {
     }
 
     /**
-     * Records the size the user resized [view]'s widget to as its smallest size, then fits it to
-     * its cards again.
+     * After the resize frame on [view]'s widget closed: when the user changed its height
+     * ([heightChanged]), records that height as its smallest size; either way fits it to its cards
+     * again.
      */
     @JvmStatic
-    fun onResizedByUser(view: View) {
+    fun onResizedByUser(view: View, heightChanged: Boolean) {
         val hostView = findHostView(view) ?: return
         val info = hostView.tag as? LauncherAppWidgetInfo ?: return
-        prefs(view.context).edit { putInt(info.appWidgetId.toString(), info.spanY) }
+        if (heightChanged) prefs(view.context).edit { putInt(info.appWidgetId.toString(), info.spanY) }
         hostView.findViewById<BcSmartspaceView>(R.id.bc_smartspace_view)?.refitWidget()
+    }
+
+    private fun retryOnHomeScreen(launcher: Launcher, view: View) {
+        val smartspace = view as? BcSmartspaceView ?: return
+        pendingFits[smartspace] = Unit
+        if (retryListeners.containsKey(launcher)) return
+        val listener = object : StateManager.StateListener<LauncherState> {
+            override fun onStateTransitionComplete(finalState: LauncherState) {
+                if (finalState != LauncherState.NORMAL) return
+                launcher.stateManager.removeStateListener(this)
+                retryListeners.remove(launcher)
+                val views = pendingFits.keys.toList()
+                pendingFits.clear()
+                views.filter { it.isAttachedToWindow }.forEach { it.refitWidget() }
+            }
+        }
+        retryListeners[launcher] = listener
+        launcher.stateManager.addStateListener(listener)
     }
 
     private fun baseRows(context: Context, info: LauncherAppWidgetInfo): Int {

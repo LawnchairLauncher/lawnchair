@@ -65,9 +65,15 @@ public class MediaListener extends MediaController.Callback {
         mFlowCollector.start();
     }
 
+    /**
+     * Stops listening: unregisters from every media session, so a paused listener gets no more
+     * playback callbacks and holds no controllers.
+     */
     public void onPause() {
-        updateTracking();
         mFlowCollector.stop();
+        updateControllers(Collections.emptyList());
+        mTracking = null;
+        mHandler.removeCallbacks(mOnChange);
     }
 
     public MediaNotificationController getTracking() {

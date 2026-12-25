@@ -42,11 +42,14 @@ class BlankActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         intent.getStringExtra("permission")?.let { permission ->
-            registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val request = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
                 resultReceiver.send(if (granted) RESULT_OK else RESULT_CANCELED, null)
                 resultSent = true
                 finish()
-            }.launch(permission)
+            }
+            // Recreated (e.g. rotated) while the prompt is up: the request is still pending, and its
+            // result comes to this instance through the same registration.
+            if (savedInstanceState == null) request.launch(permission)
             return
         }
         if (!intent.hasExtra("dialogTitle")) {
@@ -125,6 +128,8 @@ class BlankActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
 
+        // A pending permission request carries over to the recreated activity, which answers it.
+        if (isChangingConfigurations && intent.hasExtra("permission")) return
         if (!resultSent && intent.hasExtra("callback")) {
             resultSent = true
             resultReceiver.send(RESULT_CANCELED, null)
