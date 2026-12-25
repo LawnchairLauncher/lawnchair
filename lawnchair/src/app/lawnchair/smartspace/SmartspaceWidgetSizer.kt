@@ -65,9 +65,10 @@ object SmartspaceWidgetSizer {
         var rows = maxOf(baseRows, cardRows).coerceAtMost(cellLayout.countY - lp.cellY).coerceAtLeast(1)
         if (rows > lp.cellVSpan) {
             var free = lp.cellVSpan
-            // The cells' own occupancy: CellLayout.isRegionVacant counts every cell as vacant when
-            // widget overlap is allowed, and growing must still stop at whatever is there.
-            while (free < rows && cellLayout.occupied.isRegionVacant(lp.cellX, lp.cellY + free, lp.cellHSpan, 1)) free++
+            // Checked against the items themselves: CellLayout.isRegionVacant counts every cell as
+            // vacant when widget overlap is allowed, and with overlapping items the occupancy grid
+            // can show a cell as free that another item still covers.
+            while (free < rows && !rowHasOtherItems(cellLayout, hostView, lp.cellX, lp.cellY + free, lp.cellHSpan)) free++
             rows = free
         }
         if (rows == lp.cellVSpan) return
@@ -93,6 +94,20 @@ object SmartspaceWidgetSizer {
         val info = hostView.tag as? LauncherAppWidgetInfo ?: return
         if (heightChanged) prefs(view.context).edit { putInt(info.appWidgetId.toString(), info.spanY) }
         hostView.findViewById<BcSmartspaceView>(R.id.bc_smartspace_view)?.refitWidget()
+    }
+
+    // Whether an item other than [self] covers part of row [y] in the columns [x] to [x] + [spanX].
+    private fun rowHasOtherItems(cellLayout: CellLayout, self: View, x: Int, y: Int, spanX: Int): Boolean {
+        val items = cellLayout.shortcutsAndWidgets
+        for (i in 0 until items.childCount) {
+            val child = items.getChildAt(i)
+            if (child === self) continue
+            val clp = child.layoutParams as? CellLayoutLayoutParams ?: continue
+            if (y >= clp.cellY && y < clp.cellY + clp.cellVSpan && x < clp.cellX + clp.cellHSpan && clp.cellX < x + spanX) {
+                return true
+            }
+        }
+        return false
     }
 
     private fun retryOnHomeScreen(launcher: Launcher, view: View) {
