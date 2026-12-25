@@ -54,16 +54,20 @@ public class FolderAdaptiveIcon extends AdaptiveIconDrawable {
 
     private final Drawable mBadge;
     private final Path mMask;
+    // LC: False for cover-mode folders, which draw their cover app without a folder plate.
+    private final boolean mHasPlate;
     private final ConstantState mConstantState;
     private static final Rect sTmpRect = new Rect();
 
-    private FolderAdaptiveIcon(Drawable bg, Drawable fg, Drawable badge, Path mask) {
+    private FolderAdaptiveIcon(Drawable bg, Drawable fg, Drawable badge, Path mask,
+            boolean hasPlate) {
         super(bg, fg);
         mBadge = badge;
         mMask = mask;
+        mHasPlate = hasPlate;
 
         mConstantState = new MyConstantState(bg.getConstantState(), fg.getConstantState(),
-                badge.getConstantState(), mask);
+                badge.getConstantState(), mask, hasPlate);
     }
 
     @Override
@@ -73,6 +77,11 @@ public class FolderAdaptiveIcon extends AdaptiveIconDrawable {
 
     public Drawable getBadge() {
         return mBadge;
+    }
+
+    /** LC: Whether the folder plate is drawn; cover-mode folders show only their cover app. */
+    public boolean hasPlate() {
+        return mHasPlate;
     }
 
     public static @Nullable FolderAdaptiveIcon createFolderAdaptiveIcon(
@@ -107,13 +116,15 @@ public class FolderAdaptiveIcon extends AdaptiveIconDrawable {
 
         // Initialize the actual draw commands on the UI thread to avoid race conditions with
         // FolderIcon draw pass
+        boolean[] hasPlate = {true};
         try {
             MAIN_EXECUTOR.submit(() -> {
                 FolderIcon icon = activity.findFolderIcon(folderId);
                 if (icon == null) {
                     throw new IllegalArgumentException("Folder not found with id: " + folderId);
                 }
-                initLayersOnUiThread(icon, requestedSize, bgCanvas, fgCanvas, badgeCanvas);
+                hasPlate[0] = initLayersOnUiThread(icon, requestedSize, bgCanvas, fgCanvas,
+                        badgeCanvas);
             }).get();
         } catch (Exception e) {
             Log.e(TAG, "Unable to create folder icon", e);
@@ -141,11 +152,12 @@ public class FolderAdaptiveIcon extends AdaptiveIconDrawable {
                 new BitmapRendererDrawable(
                         c -> c.drawBitmap(fgBitmap, -shift, -shift, foregroundPaint)),
                 new BitmapRendererDrawable(c -> c.drawPicture(badge)),
-                mask);
+                mask, hasPlate[0]);
     }
 
+    /** Returns whether the folder plate was drawn. */
     @UiThread
-    private static void initLayersOnUiThread(FolderIcon icon, int size,
+    private static boolean initLayersOnUiThread(FolderIcon icon, int size,
             Canvas backgroundCanvas, Canvas foregroundCanvas, Canvas badgeCanvas) {
         icon.getPreviewBounds(sTmpRect);
         final int previewSize = sTmpRect.width();
@@ -168,6 +180,7 @@ public class FolderAdaptiveIcon extends AdaptiveIconDrawable {
         // LC-Note: Don't draw preview or background in cover mode if cover icon is available
         if (FolderCoverMode.INSTANCE.getCoverItem(icon) != null) {
             icon.drawCoverIcon(foregroundCanvas);
+            return false;
         } else {
             icon.getPreviewItemManager().draw(foregroundCanvas);
 
@@ -176,6 +189,7 @@ public class FolderAdaptiveIcon extends AdaptiveIconDrawable {
             backgroundCanvas.translate(previewShiftX, previewShiftY);
             icon.getFolderBackground().drawBackground(backgroundCanvas);
             backgroundCanvas.restore();
+            return true;
         }
     }
 
@@ -189,18 +203,21 @@ public class FolderAdaptiveIcon extends AdaptiveIconDrawable {
         private final ConstantState mFg;
         private final ConstantState mBadge;
         private final Path mMask;
+        private final boolean mHasPlate;
 
-        MyConstantState(ConstantState bg, ConstantState fg, ConstantState badge, Path mask) {
+        MyConstantState(ConstantState bg, ConstantState fg, ConstantState badge, Path mask,
+                boolean hasPlate) {
             mBg = bg;
             mFg = fg;
             mBadge = badge;
             mMask = mask;
+            mHasPlate = hasPlate;
         }
 
         @Override
         public Drawable newDrawable() {
             return new FolderAdaptiveIcon(mBg.newDrawable(), mFg.newDrawable(),
-                    mBadge.newDrawable(), mMask);
+                    mBadge.newDrawable(), mMask, mHasPlate);
         }
 
         @Override

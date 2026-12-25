@@ -230,7 +230,9 @@ public class DepthController extends BaseDepthControllerImpl implements StateHan
     @Override
     protected void applyDepthAndBlur() {
         try {
-            if (LawnchairQuickstepCompat.ATLEAST_R && mEnableDepth) {
+            // LC: The Glass & blur home wallpaper needs the window blur even when the depth
+            // effect is off; the base then leaves out the depth part.
+            if (LawnchairQuickstepCompat.ATLEAST_R && (mEnableDepth || hasHomeWallpaperBlur())) {
                 ensureDependencies();
                 super.applyDepthAndBlur();
             } else if (mLauncher.getStateManager().getState() == LauncherState.NORMAL
@@ -247,6 +249,11 @@ public class DepthController extends BaseDepthControllerImpl implements StateHan
                 }
             }
         }
+    }
+
+    @Override
+    protected boolean isDepthEffectEnabled() {
+        return mEnableDepth;
     }
 
     @Override

@@ -304,7 +304,9 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
                 mBgSpringDrawable.setBounds(bounds);
                 // LC: The folder's own background is a solid bitmap. With glass on for folders, use a
                 // live glass background in the folder shape instead, so the dragged folder blurs.
-                if (adaptiveIcon instanceof FolderAdaptiveIcon) {
+                // Cover-mode folders have no plate, so they keep their empty background.
+                if (adaptiveIcon instanceof FolderAdaptiveIcon
+                        && ((FolderAdaptiveIcon) adaptiveIcon).hasPlate()) {
                     GradientDrawable glass = BlurTokens.FolderPreviewBackground.resolve(getContext());
                     if (glass instanceof GlassDrawable) {
                         GlassDrawable g = (GlassDrawable) glass;

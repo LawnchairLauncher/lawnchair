@@ -43,6 +43,7 @@ import android.util.SparseArray;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -171,6 +172,15 @@ public class WidgetsFullSheet extends BaseWidgetSheet
     protected LinearLayout mSearchScrollView;
     // Reference to the mSearchScrollView when it is is a sticky header.
     private @Nullable StickyHeaderLayout mStickyHeaderLayout;
+    // LC: Glass header clipping, see setupViews.
+    private final int[] mHeaderLocation = new int[2];
+    private final int[] mListLocation = new int[2];
+    private final Rect mListClip = new Rect();
+    private final Rect mCurrentListClip = new Rect();
+    private final ViewTreeObserver.OnPreDrawListener mClipListsUnderHeader = () -> {
+        clipListsUnderStickyHeader();
+        return true;
+    };
     protected WidgetRecommendationsView mWidgetRecommendationsView;
     protected LinearLayout mWidgetRecommendationsContainer;
     protected View mTabBar;
@@ -296,6 +306,21 @@ public class WidgetsFullSheet extends BaseWidgetSheet
         // LC: With glass, the sheet's blur shows through instead of an opaque band.
         mSearchBarContainer.setBackgroundColor(BlurTokens.isGlass(getContext(), GlassSurface.WIDGETS)
                 ? Color.TRANSPARENT : ColorTokens.ColorBackground.resolveColor(getContext()));
+        if (BlurTokens.isGlass(getContext(), GlassSurface.WIDGETS) && mStickyHeaderLayout != null) {
+            // LC: The clear header no longer hides the rows that scroll under it, so the lists
+            // are clipped to below the sticky part of the header instead.
+            addOnAttachStateChangeListener(new OnAttachStateChangeListener() {
+                @Override
+                public void onViewAttachedToWindow(@NonNull View v) {
+                    v.getViewTreeObserver().addOnPreDrawListener(mClipListsUnderHeader);
+                }
+
+                @Override
+                public void onViewDetachedFromWindow(@NonNull View v) {
+                    v.getViewTreeObserver().removeOnPreDrawListener(mClipListsUnderHeader);
+                }
+            });
+        }
 
         mSearchBar = mSearchScrollView.findViewById(R.id.widgets_search_bar);
 
@@ -902,6 +927,34 @@ public class WidgetsFullSheet extends BaseWidgetSheet
     public int getHeaderViewHeight() {
         return measureHeightWithVerticalMargins(mHeaderTitle)
                 + measureHeightWithVerticalMargins(mSearchBarContainer);
+    }
+
+    /** LC: Clips each widget list so no row draws under the sticky part of the glass header. */
+    private void clipListsUnderStickyHeader() {
+        StickyHeaderLayout header = mStickyHeaderLayout;
+        if (header == null || !header.isAttachedToWindow()) return;
+        float stickyBottom = Math.max(stickyBottomOf(mSearchBarContainer), stickyBottomOf(mTabBar));
+        header.getLocationInWindow(mHeaderLocation);
+        int edge = mHeaderLocation[1] + Math.round(stickyBottom);
+        for (int i = 0; i < mAdapters.size(); i++) {
+            WidgetsRecyclerView list = mAdapters.valueAt(i).mWidgetsRecyclerView;
+            if (list == null || !list.isAttachedToWindow()) continue;
+            list.getLocationInWindow(mListLocation);
+            int top = edge - mListLocation[1];
+            boolean clipped = list.getClipBounds(mCurrentListClip);
+            if (top <= 0) {
+                if (clipped) list.setClipBounds(null);
+                continue;
+            }
+            mListClip.set(0, top, list.getWidth(), list.getHeight());
+            if (!clipped || !mCurrentListClip.equals(mListClip)) list.setClipBounds(mListClip);
+        }
+    }
+
+    /** LC: Bottom of a sticky header child in the header's coordinates, or 0 when hidden. */
+    private static float stickyBottomOf(@Nullable View child) {
+        if (child == null || child.getVisibility() != VISIBLE) return 0f;
+        return child.getBottom() + child.getTranslationY();
     }
 
     /** private the height, in pixel, + the vertical margins of a given view. */

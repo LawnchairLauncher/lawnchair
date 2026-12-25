@@ -205,6 +205,8 @@ public class PreviewBackground extends DelegatedCellDrawing {
         mStrokeColor = ColorTokens.FolderIconBorderColor.resolveColor(context);
         mBgColor = LawnchairUtilsKt.resolveFolderPreviewColor(context);
         GradientDrawable glass = BlurTokens.FolderPreviewBackground.resolve(context);
+        // The old glass still holds blur regions and listeners on its host; drop them first.
+        if (mGlass != null) mGlass.release();
         mGlass = glass instanceof GlassDrawable ? (GlassDrawable) glass : null;
         updateGlassCallback();
         ta.recycle();
@@ -284,8 +286,14 @@ public class PreviewBackground extends DelegatedCellDrawing {
     }
 
     private void updateGlassCallback() {
-        // The glass finds the window to blur through its callback.
-        if (mGlass != null) mGlass.setCallback(mInvalidateDelegate);
+        // The glass finds the window to blur through its callback. The folder-creation preview
+        // has no invalidate delegate and is drawn by the CellLayout it is delegated to.
+        if (mGlass == null) return;
+        View host = mInvalidateDelegate != null ? mInvalidateDelegate : mDrawingDelegate;
+        if (mGlass.getCallback() != host) {
+            mGlass.release();
+            mGlass.setCallback(host);
+        }
     }
 
     void setInvalidateDelegate(View invalidateDelegate) {
@@ -314,6 +322,13 @@ public class PreviewBackground extends DelegatedCellDrawing {
 
         getShape().drawShape(canvas, getOffsetX(), getOffsetY(), getScaledRadius(), mPaint);
         drawShadow(canvas);
+    }
+
+    /** LC: The plain filled plate, for the folder icon behind other glass surfaces. */
+    void drawFlatBackground(Canvas canvas) {
+        mPaint.setStyle(Paint.Style.FILL);
+        mPaint.setColor(getBgColor());
+        getShape().drawShape(canvas, getOffsetX(), getOffsetY(), getScaledRadius(), mPaint);
     }
 
     /** LC: Set while the icon is drawn into its drag bitmap. */
@@ -489,6 +504,7 @@ public class PreviewBackground extends DelegatedCellDrawing {
         mDrawingDelegate = delegate;
         mDelegateCellX = cellX;
         mDelegateCellY = cellY;
+        updateGlassCallback();
 
         invalidate();
     }
@@ -500,6 +516,7 @@ public class PreviewBackground extends DelegatedCellDrawing {
 
         mDrawingDelegate = null;
         isClipping = false;
+        updateGlassCallback();
         invalidate();
     }
 

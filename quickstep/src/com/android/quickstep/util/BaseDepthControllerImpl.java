@@ -226,6 +226,16 @@ public class BaseDepthControllerImpl implements BaseDepthController {
 
     protected void onInvalidSurface() { }
 
+    /** LC: Whether the launcher depth (zoom and blur) follows its state. */
+    protected boolean isDepthEffectEnabled() {
+        return true;
+    }
+
+    /** LC: Whether Glass & blur keeps the home wallpaper blurred. */
+    protected boolean hasHomeWallpaperBlur() {
+        return mHomeWallpaperBlurRadius > 0;
+    }
+
     protected void applyDepthAndBlur() {
         applyDepthAndBlur(null, /* applyImmediately */ false, /* skipSimilarBlur */ true);
     }
@@ -245,13 +255,15 @@ public class BaseDepthControllerImpl implements BaseDepthController {
 
     private void applyDepthAndBlurInternal(SurfaceControl.Transaction transaction,
             boolean applyImmediately, boolean skipSimilarBlur) {
-        float depth = mDepth;
+        // LC: With the depth effect off, only the Glass & blur home wallpaper radius applies.
+        boolean depthEnabled = isDepthEffectEnabled();
+        float depth = depthEnabled ? mDepth : 0f;
         float wallpaperZoom = depth;
         if (Flags.enableExpressiveFolderExpansion()) {
             wallpaperZoom = Math.max(wallpaperZoom, mWallpaperZoomOnly.value);
         }
         IBinder windowToken = mLauncher.getRootView().getWindowToken();
-        if (windowToken != null && Utilities.ATLEAST_R) {
+        if (depthEnabled && windowToken != null && Utilities.ATLEAST_R) {
             if (enableScalingRevealHomeAnimation()) {
                 mWallpaperManager.setWallpaperZoomOut(windowToken, wallpaperZoom);
             } else {
@@ -288,8 +300,12 @@ public class BaseDepthControllerImpl implements BaseDepthController {
         // Always keep mCurrentBlur and workspace RenderEffects in sync with depth, even when the
         // SurfaceControl is temporarily unavailable. Otherwise setDepth(0) can early-return later
         // (same depth) and leave workspace/hotseat stuck blurred until the activity restarts.
+        // LC: The home wallpaper radius can hold the window blur steady while the depth blur
+        // changes, so the workspace effect follows the depth blur on its own.
         if (!skipUpdate) {
             mCurrentBlur = newBlur;
+        }
+        if (!skipUpdate || depthBlur != mCurrentDepthBlur) {
             mCurrentDepthBlur = depthBlur;
             blurWorkspaceDepthTargets();
         }

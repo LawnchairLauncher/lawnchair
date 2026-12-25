@@ -84,6 +84,8 @@ public class GlassDrawable extends GradientDrawable {
 
     private int mTintColor = Color.WHITE;
     private int mAlpha = 255;
+    /** Fade of the whole surface, see {@link #setFade}. */
+    private float mFade = 1f;
 
     private final Paint mTintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     @Nullable private final Paint mGrainPaint;
@@ -228,6 +230,30 @@ public class GlassDrawable extends GradientDrawable {
         if (colors != null) setColor(colors.getDefaultColor());
     }
 
+    /** The tint set through {@link #setColor}; the parent's own fill stays transparent. */
+    @Nullable
+    @Override
+    public ColorStateList getColor() {
+        return ColorStateList.valueOf(mTintColor);
+    }
+
+    /**
+     * Fades the whole glass surface (blur, tint, grain and Liquid layers) without touching the
+     * host view's content, for backgrounds that hide while their view stays visible.
+     */
+    public void setFade(float fade) {
+        fade = Math.max(0f, Math.min(1f, fade));
+        if (mFade == fade) return;
+        mFade = fade;
+        syncBlurAlpha();
+        invalidateSelf();
+    }
+
+    /** Removes the compositor blur regions now, for a drawable that is replaced or reparented. */
+    public void release() {
+        releaseBlur();
+    }
+
     /** Scales the tint only, like a background opacity setting. The blur follows the view. */
     @Override
     public void setAlpha(int alpha) {
@@ -312,7 +338,7 @@ public class GlassDrawable extends GradientDrawable {
 
     private void syncBlurAlpha() {
         if (mBlurs.isEmpty() || mBlurHost == null) return;
-        int alpha = Math.round(255 * visibleAlpha(mBlurHost));
+        int alpha = Math.round(255 * visibleAlpha(mBlurHost) * mFade);
         for (int i = 0; i < mBlurs.size(); i++) mBlurs.get(i).setAlpha(alpha);
     }
 
@@ -502,6 +528,16 @@ public class GlassDrawable extends GradientDrawable {
             rc.restore();
             return;
         }
+        if (v instanceof GlassBackdropContent) {
+            // The view's own canvas content, which isn't part of any child.
+            mSourceMatrix.reset();
+            v.transformMatrixToGlobal(mSourceMatrix);
+            host.transformMatrixToLocal(mSourceMatrix);
+            rc.save();
+            rc.concat(mSourceMatrix);
+            ((GlassBackdropContent) v).drawGlassBackdropContent(rc);
+            rc.restore();
+        }
         if (v instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) v;
             for (int i = 0; i < group.getChildCount(); i++) {
@@ -556,6 +592,11 @@ public class GlassDrawable extends GradientDrawable {
     public void draw(@NonNull Canvas canvas) {
         Rect bounds = getBounds();
         if (bounds.isEmpty()) return;
+        if (mFade <= 0f) {
+            // Faded out: the regions' alpha is 0, so the compositor drops them.
+            syncBlurAlpha();
+            return;
+        }
 
         // The compositor blur ignores canvas clips. Follow the clip by hand so reveal
         // animations (folders) don't show a blurred rectangle outside the visible shape.
@@ -578,15 +619,22 @@ public class GlassDrawable extends GradientDrawable {
         mTintPaint.setColor(mTintColor);
         // View alpha is applied by the view's RenderNode; it must not be baked in here, because
         // alpha animations don't redraw this drawable.
-        mTintPaint.setAlpha(Math.round(tint * 255));
+        mTintPaint.setAlpha(Math.round(tint * mFade * 255));
         canvas.drawPath(shape, mTintPaint);
 
+        // Grain and Liquid layers belong to the glass; without blur the default look stays.
+        boolean layers = blurring && (mGrainPaint != null || mRimPaint != null);
+        if (!layers) return;
+        int save = mFade < 1f
+                ? canvas.saveLayerAlpha(mRectF, Math.round(mFade * 255))
+                : canvas.save();
         if (mGrainPaint != null) {
             canvas.drawPath(shape, mGrainPaint);
         }
         if (mRimPaint != null) {
             drawLiquid(canvas, shape, bounds);
         }
+        canvas.restoreToCount(save);
     }
 
     /**

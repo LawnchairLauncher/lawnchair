@@ -251,8 +251,9 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                     SideEffect {
                         glassBackground.setColor(backgroundColor)
                         glassBackground.cornerRadius = style.cornerRadiusPx
-                        // Fades out while typing, like the flat background did.
-                        glassBackground.alpha = backgroundAlpha * 255 / 100
+                        // Fades out while typing, like the flat background did. The fade covers
+                        // the blur, grain and Liquid layers too; the text and icons stay.
+                        glassBackground.setFade(backgroundAlpha / 100f)
                         qsbShell.background = glassBackground
                     }
                 }
