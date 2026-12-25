@@ -82,6 +82,7 @@ import com.android.launcher3.util.TouchController
 import com.android.launcher3.views.ActivityContext
 import com.android.launcher3.views.OptionsPopupView
 import com.android.launcher3.views.OptionsPopupView.OptionItem
+import com.android.launcher3.widget.LauncherAppWidgetHostView
 import com.android.launcher3.widget.LauncherWidgetHolder
 import com.android.launcher3.widget.RoundedCornerEnforcement
 import com.android.systemui.plugins.shared.LauncherOverlayManager
@@ -222,7 +223,14 @@ class LawnchairLauncher : QuickstepLauncher() {
             QuickStepContract.sCustomCornerRadius = it.toFloat()
         }
         preferenceManager2.roundedWidgets.onEach(launchIn = lifecycleScope) {
-            RoundedCornerEnforcement.sRoundedCornerEnabled = it
+            if (RoundedCornerEnforcement.sRoundedCornerEnabled != it) {
+                RoundedCornerEnforcement.sRoundedCornerEnabled = it
+                // Widgets apply their corners on layout.
+                workspace.mapOverItems { _, view ->
+                    if (view is LauncherAppWidgetHostView) view.requestLayout()
+                    false
+                }
+            }
         }
         val isWorkspaceDarkText = Themes.getAttrBoolean(this, R.attr.isWorkspaceDarkText)
         preferenceManager2.darkStatusBar.onEach(launchIn = lifecycleScope) { darkStatusBar ->
