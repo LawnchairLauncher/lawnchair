@@ -14,6 +14,7 @@ import androidx.core.graphics.drawable.toBitmap
 import app.lawnchair.LawnchairProto.BackupInfo
 import app.lawnchair.data.AppDatabase
 import app.lawnchair.util.hasFlag
+import app.lawnchair.util.restartLauncher
 import app.lawnchair.util.scaleDownTo
 import app.lawnchair.util.scaleDownToDisplaySize
 import app.lawnchair.wallpaper.WallpaperColorsCompat
@@ -151,6 +152,7 @@ class LawnchairBackup(
         private const val SWAP_REPLACED_FILE_NAME = "replaced"
         private const val SWAP_STAGING_ID_FILE_NAME = "staging_id"
         private const val SWAP_RETRY_FILE_NAME = "retry"
+        private const val SWAP_FAILED_FILE_NAME = "failed"
         private const val SWAP_RETURNED_FILE_NAME = "returned"
         private val SQLITE_SIDE_FILE_SUFFIXES = listOf("-journal", "-wal", "-shm")
 
@@ -192,10 +194,11 @@ class LawnchairBackup(
          *
          * It's all or nothing. Nothing is replaced unless the staged layout database opens and
          * every staged file was first copied next to its destination. The current files are then
-         * moved aside, the copies renamed into place, and the moved files deleted only once that
-         * is done and recorded. A failure puts the current files back; so does the next start
-         * after a process that ended part way (see [rollBackSwap]), which then applies the staged
-         * files again.
+         * moved aside and the copies renamed into place. The moved files are kept until
+         * [finishPendingRestore] has verified the restored layout, so a restore that fails there
+         * puts them back. A failure puts the current files back; so does the next start after a
+         * process that ended part way (see [rollBackSwap]), which then applies the staged files
+         * again.
          */
         fun applyPendingRestore(context: Context) {
             // Leave a staged restore for later while files from an earlier swap aren't all back.
@@ -276,9 +279,10 @@ class LawnchairBackup(
                 // Which restore this swap installed, so it's never applied again (see rollBackSwap).
                 File(stagingDir, PENDING_RESTORE_READY_FILE_NAME).copyTo(File(swapDir, SWAP_STAGING_ID_FILE_NAME), overwrite = true)
                 File(swapDir, SWAP_COMMITTED_FILE_NAME).createNewFile()
-                // Retire this restore before cleaning up, so it can't be applied a second time;
-                // if that fails, the next start finishes both (see rollBackSwap).
-                if (retireStaging(stagingDir)) deleteWithMarkerLast(swapDir, SWAP_COMMITTED_FILE_NAME)
+                // Retire this restore, so it can't be applied a second time; if that fails, the
+                // next start does it (see rollBackSwap). The moved files stay until
+                // finishPendingRestore has verified the restored layout.
+                retireStaging(stagingDir)
             } catch (t: Throwable) {
                 Log.e(TAG, "Failed to apply the restored backup", t)
                 runCatching { rollBackSwap(context) }.onFailure { Log.e(TAG, "Couldn't roll back the restore", it) }
@@ -293,10 +297,12 @@ class LawnchairBackup(
 
         /**
          * Settles a swap that [applyPendingRestore] didn't get to the end of. Once it was committed,
-         * only the moved-aside files are left to delete. Otherwise the files the swap put in place
-         * are removed and the moved files go back where they were. Returns false, keeping what
-         * isn't back yet for the next start, if a file can't be moved back. Safe to run again if
-         * it's cut short itself.
+         * only the moved-aside files are left to delete, once [finishPendingRestore] has verified
+         * the restored layout; until then they're kept. Otherwise (also after a failed
+         * verification) the files the swap put in place are removed and the moved files go back
+         * where they were. Returns false, keeping what isn't back yet for the next start, if a file
+         * can't be moved back or the restored layout isn't verified yet. Safe to run again if it's
+         * cut short itself.
          */
         private fun rollBackSwap(context: Context): Boolean {
             val swapDir = swapDir(context)
@@ -317,6 +323,9 @@ class LawnchairBackup(
                 if (installedId != null && stagedReady.isFile && stagedReady.readText() == installedId) {
                     if (!retireStaging(stagingDir)) return false
                 }
+                // Until the restored layout is verified, the moved files are what a failed
+                // verification puts back: keep them, and let a newly staged restore wait.
+                if (awaitingVerification(context)) return false
                 // Until it's gone, a new swap can't use the directory; try again on the next start.
                 return deleteWithMarkerLast(swapDir, SWAP_COMMITTED_FILE_NAME)
             }
@@ -348,7 +357,10 @@ class LawnchairBackup(
                 }
             }
             val retry = File(swapDir, SWAP_RETRY_FILE_NAME)
-            val isRetry = retry.exists()
+            // A restore that failed verification ran on its files for a while, like a start that ran
+            // while a rollback waited (see finishPendingRestore).
+            val failedRestore = File(swapDir, SWAP_FAILED_FILE_NAME).exists()
+            val isRetry = retry.exists() || failedRestore
             // When the swap began; anything SQLite wrote after that isn't the original's.
             val swapStarted = File(swapDir, SWAP_REPLACED_FILE_NAME).takeIf { it.exists() }?.lastModified() ?: swapDir.lastModified()
             val originalDirs = (destinations.mapNotNull { it.parentFile } + databasesDir(context)).associateBy { it.name }
@@ -384,6 +396,7 @@ class LawnchairBackup(
             val returned = File(swapDir, SWAP_RETURNED_FILE_NAME)
             returned.createNewFile()
             if (!returned.exists()) return false
+            if (failedRestore) showRestoreFailed(context)
             return deleteWithMarkerLast(swapDir, SWAP_RETURNED_FILE_NAME)
         }
 
@@ -440,9 +453,10 @@ class LawnchairBackup(
         /**
          * Completes a restore applied by [applyPendingRestore], once the app is set up: records
          * the backup's grid so it isn't migrated, and prepares the restored launcher database.
-         * Runs again on the next start if the process ended before it was done. If it fails, or
-         * the previous attempt never finished, the restored layout is dropped, so the launcher
-         * starts from its default layout instead of failing on every start.
+         * Runs again on the next start if the process ended before it was done. Once the restored
+         * layout is verified, the files the restore replaced are deleted. If it fails, or the
+         * previous attempt never finished, the previous layout and settings are put back (see
+         * [failRestore]) instead of failing on every start.
          */
         fun finishPendingRestore(context: Context) {
             val pending = pendingFinishFile(context)
@@ -455,31 +469,66 @@ class LawnchairBackup(
                 if (runCatching { started.readText().trim() }.getOrNull() == FINISH_DONE) {
                     // Finished before; only the marker couldn't be deleted then.
                     started.delete()
+                    deleteWithMarkerLast(swapDir, SWAP_COMMITTED_FILE_NAME)
                     return
                 }
-                Log.e(TAG, "The last attempt to finish the restore didn't complete; dropping the restored layout")
-                discardRestoredLayout(context)
-                showRestoreFailed(context)
-                started.delete()
-                pending.delete()
+                Log.e(TAG, "The last attempt to finish the restore didn't complete; putting the previous layout back")
+                failRestore(context)
                 return
             }
             if (!pending.exists() || !pending.renameTo(started)) return
-            try {
+            val verified = try {
                 val info = started.inputStream().use { BackupInfo.parseFrom(it) }
                 DeviceGridState(info.gridState).writeToPrefs(context, true)
                 // performRestore reports most failures by returning false rather than throwing.
                 check(RestoreDbTask.performRestore(context, ModelDbController(context))) {
                     "The restored launcher database failed verification"
                 }
+                true
             } catch (t: Throwable) {
-                Log.e(TAG, "Failed to finish restoring the backup; dropping the restored layout", t)
-                discardRestoredLayout(context)
-                showRestoreFailed(context)
-            } finally {
-                // Nothing is left to do either way; if the marker stays, say so for the next start.
-                if (!started.delete()) runCatching { started.writeText(FINISH_DONE) }
+                Log.e(TAG, "Failed to finish restoring the backup; putting the previous layout back", t)
+                false
             }
+            if (!verified) {
+                failRestore(context)
+                return
+            }
+            // Done; if the marker stays, say so for the next start. The files the restore replaced
+            // aren't needed any more.
+            if (!started.delete()) runCatching { started.writeText(FINISH_DONE) }
+            deleteWithMarkerLast(swapDir, SWAP_COMMITTED_FILE_NAME)
+        }
+
+        // A committed swap's restore hasn't passed finishPendingRestore yet.
+        private fun awaitingVerification(context: Context): Boolean {
+            val pending = pendingFinishFile(context)
+            val started = File(pending.path + STARTED_SUFFIX)
+            if (pending.exists()) return true
+            return started.exists() && runCatching { started.readText().trim() }.getOrNull() != FINISH_DONE
+        }
+
+        /**
+         * Undoes a restore whose layout failed verification. While the swap still holds the files
+         * it replaced, it's marked failed and the app restarts, and on that start [rollBackSwap]
+         * puts the previous layout and settings back. Without them (a restore applied before they
+         * were kept) only the restored layout is dropped, so the launcher starts from its default
+         * layout.
+         */
+        private fun failRestore(context: Context) {
+            val swapDir = swapDir(context)
+            val committed = File(swapDir, SWAP_COMMITTED_FILE_NAME)
+            val failed = File(swapDir, SWAP_FAILED_FILE_NAME)
+            if (committed.exists() && File(swapDir, SWAP_MOVED_FILE_NAME).exists()) {
+                // Without the committed marker, the next start rolls the swap back.
+                if ((failed.exists() || failed.createNewFile()) && committed.delete()) {
+                    restartLauncher(context)
+                    return
+                }
+            }
+            discardRestoredLayout(context)
+            showRestoreFailed(context)
+            val started = File(pendingFinishFile(context).path + STARTED_SUFFIX)
+            if (!clearFinishRecords(context)) runCatching { started.writeText(FINISH_DONE) }
         }
 
         // Deletes the finishing records; returns whether none is left.
