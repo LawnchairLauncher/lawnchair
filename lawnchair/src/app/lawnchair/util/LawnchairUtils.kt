@@ -244,23 +244,29 @@ fun resolveFolderBackgroundColor(context: Context): Int {
  * Whether the content of an open folder needs the colors for a dark background,
  * or `null` without a custom folder color, as the colors of the theme fit then.
  */
-private fun isCustomFolderDark(context: Context): Boolean? {
+private fun isCustomFolderDark(context: Context, isInAppDrawer: Boolean): Boolean? {
     val custom = getCustomFolderColor(context)
     if (custom == 0) return null
     // The wallpaper is visible behind a folder that isn't opaque, its dark-text hint stands in for its color.
     val wallpaper = if (Themes.getAttrBoolean(context, R.attr.isWorkspaceDarkText)) Color.WHITE else Color.BLACK
+    val backdrop = if (isInAppDrawer) {
+        val drawer = getAllAppsBackgroundColor(context, ColorTokens.SurfaceDimColor.resolveColor(context))
+        ColorUtils.compositeColors(drawer, wallpaper)
+    } else {
+        wallpaper
+    }
     val background = ColorUtils.compositeColors(
         ColorUtils.setAlphaComponent(custom, getFolderBackgroundAlpha(context)),
-        wallpaper,
+        backdrop,
     )
     return ColorUtils.calculateContrast(context.getColor(R.color.folder_text_color_dark), background) >
         ColorUtils.calculateContrast(context.getColor(R.color.folder_text_color_light), background)
 }
 
 /** Keeps the text on an open folder, and its hint if there is one, readable on a custom folder color. */
-fun overrideFolderTextColor(textView: TextView) {
+fun overrideFolderTextColor(textView: TextView, isInAppDrawer: Boolean) {
     val context = textView.context
-    val isDark = isCustomFolderDark(context) ?: return
+    val isDark = isCustomFolderDark(context, isInAppDrawer) ?: return
     textView.setTextColor(
         context.getColor(if (isDark) R.color.folder_text_color_dark else R.color.folder_text_color_light),
     )

@@ -314,7 +314,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
             defaultIconSize = mDeviceProfile.iconSizePx;
         }
         if (mDisplay == DISPLAY_FOLDER || mDisplay == DISPLAY_DRAWER_FOLDER) {
-            LawnchairUtilsKt.overrideFolderTextColor(this);
+            LawnchairUtilsKt.overrideFolderTextColor(this, mDisplay == DISPLAY_DRAWER_FOLDER);
         }
         FontManager.INSTANCE.get(context).overrideFont(this, attrs);
 

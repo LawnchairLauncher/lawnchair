@@ -363,7 +363,6 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
                 | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
                 | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
         mFolderName.forceDisableSuggestions(true);
-        LawnchairUtilsKt.overrideFolderTextColor(mFolderName);
 
         @ColorInt
         int accentColor = Themes.getColorAccent(mFolderName.getContext());
@@ -686,6 +685,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
 
     void bind(FolderInfo info) {
         mInfo = info;
+        LawnchairUtilsKt.overrideFolderTextColor(mFolderName, isInAppDrawer());
         mFromTitle = info.title;
         mFromLabelState = info.getFromLabelState();
         updateItemLocationsInDatabaseBatch(true);
