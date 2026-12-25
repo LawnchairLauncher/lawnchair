@@ -73,6 +73,7 @@ class NovaBackupConverter(
         private const val NOVA_COL_ICON = "icon"
         private const val NOVA_COL_APP_WIDGET_PROVIDER = "appWidgetProvider"
         private const val NOVA_SMART_FOLDER_MARKER = "FOLDER%3A-"
+        private val DB_SUFFIXES = listOf("", "-wal", "-shm", "-journal")
     }
 
     private val novaGridRegex = Regex("(\\d+)x(\\d+)")
@@ -164,11 +165,33 @@ class NovaBackupConverter(
                 DeviceGridState.KEY_DEVICE_TYPE,
                 DeviceGridState.KEY_GRID_TYPE,
             )
-            // Finish already queued grid work before capturing the selection to recover on failure.
-            val previous = withContext(MODEL_EXECUTOR.asCoroutineDispatcher()) {
-                prefs.sp.all.filterKeys { it in gridKeys || it in selectionKeys }
+            val recoveryRef = AtomicReference<DatabaseRecovery?>()
+            val previous = try {
+                // Finish already queued grid work before capturing the selection, original DB,
+                // and any older pending restore to recover on failure.
+                withContext(MODEL_EXECUTOR.asCoroutineDispatcher()) {
+                    val capturedPrefs = prefs.sp.all.filterKeys { it in gridKeys || it in selectionKeys }
+                    val previousDbFile = (capturedPrefs[DeviceGridState.KEY_DB_FILE] as? String)
+                        ?.takeIf { it.isNotEmpty() }
+                        ?: DeviceGridState(InvariantDeviceProfile.INSTANCE.get(context)).dbFile
+                    recoveryRef.set(DatabaseRecovery.capture(context, previousDbFile))
+                    capturedPrefs
+                }
+            } catch (failure: Throwable) {
+                try {
+                    withContext(NonCancellable) {
+                        recoveryRef.getAndSet(null)?.let { captured ->
+                            withContext(MODEL_EXECUTOR.asCoroutineDispatcher()) {
+                                captured.finishRollback(failure)
+                            }
+                        }
+                    }
+                } catch (rollbackFailure: Throwable) {
+                    failure.addSuppressed(rollbackFailure)
+                }
+                throw failure
             }
-            val pendingSwap = AtomicReference<InstalledDatabase?>()
+            val recovery = checkNotNull(recoveryRef.get())
             try {
                 // Publish all grid preferences together before any layout reload can observe them.
                 writeGridToLawnchairPrefs(info)
@@ -180,26 +203,26 @@ class NovaBackupConverter(
                     val gridState = DeviceGridState(InvariantDeviceProfile.INSTANCE.get(context))
                     gridState.writeToPrefs(context, true)
                     gridState.writeToPrefs(context)
-                    pendingSwap.set(installRestoredDatabase(stagedDbFile, gridState.dbFile))
+                    installRestoredDatabase(stagedDbFile, gridState.dbFile, recovery)
                 }
             } catch (failure: Throwable) {
                 try {
                     withContext(NonCancellable) {
-                        // Roll back the database before restoring preferences so grid reloads
-                        // never observe or migrate the cancelled import.
-                        pendingSwap.getAndSet(null)?.let { swap ->
-                            withContext(MODEL_EXECUTOR.asCoroutineDispatcher()) {
-                                swap.rollback(context, failure)
-                            }
+                        // Restore the pre-import active database and selection keys before grid
+                        // recovery so reloads load the exact original workspace without migrating.
+                        withContext(MODEL_EXECUTOR.asCoroutineDispatcher()) {
+                            recovery.rollbackDatabases(context, failure)
+                            restorePreferences(prefs, selectionKeys, previous)
                         }
                         withContext(Dispatchers.Main) {
                             restorePreferences(prefs, gridKeys, previous)
                             InvariantDeviceProfile.INSTANCE.get(context).onPreferencesChanged(context)
                         }
-                        // Restoring the grid can queue migration work that writes selection keys.
-                        // Recover the exact old selection only after that work has finished.
+                        // Keep any older pending restore hidden until the recovery reload finishes
+                        // so ModelDbController cannot consume it during rollback.
                         withContext(MODEL_EXECUTOR.asCoroutineDispatcher()) {
                             restorePreferences(prefs, selectionKeys, previous)
+                            recovery.finishRollback(failure)
                         }
                     }
                 } catch (rollbackFailure: Throwable) {
@@ -207,15 +230,18 @@ class NovaBackupConverter(
                 }
                 throw failure
             }
-            pendingSwap.getAndSet(null)?.commit()
 
-            withContext(Dispatchers.Main) {
-                info.iconPackPackage?.let { prefs.iconPackPackage.set(it) }
-                // An imported desktop owns its top row; don't put onboarding behind its widgets.
-                PreferenceManager2.getInstance(context).enableSmartspace.set(false)
+            // Once the database is committed, complete the remaining post-restore steps even if
+            // the caller cancels so the import is not left partially configured.
+            withContext(NonCancellable) {
+                recovery.commit()
+                withContext(Dispatchers.Main) {
+                    info.iconPackPackage?.let { prefs.iconPackPackage.set(it) }
+                    // An imported desktop owns its top row; don't put onboarding behind its widgets.
+                    PreferenceManager2.getInstance(context).enableSmartspace.set(false)
+                }
+                pinImportedDeepShortcuts(importedDeepShortcuts)
             }
-
-            pinImportedDeepShortcuts(importedDeepShortcuts)
         } finally {
             tempDir.deleteRecursively()
         }
@@ -252,39 +278,77 @@ class NovaBackupConverter(
         check(editor.commit()) { "Unable to restore pre-import preferences" }
     }
 
-    private class InstalledDatabase(
-        private val target: File,
+    private class DatabaseRecovery(
+        private val previousDbFile: String,
         private val recovery: File,
-        private val preserved: List<Pair<File, File>>,
+        private val originalFiles: List<Pair<File, File>>,
+        private val pendingRestoreFiles: List<Pair<File, File>>,
     ) {
+        private val preservedTargetFiles = mutableListOf<Pair<File, File>>()
+        private var targetDbFile: String? = null
+        private var installed = false
+        private var canCleanUp = true
+
+        fun incomingFile(): File = File(recovery, "incoming.db")
+
+        fun prepareTarget(context: Context, databaseName: String) {
+            targetDbFile = databaseName
+            val database = context.getDatabasePath(databaseName)
+            val isOriginal = databaseName == previousDbFile
+            DB_SUFFIXES.forEachIndexed { index, suffix ->
+                val original = File(database.path + suffix)
+                if (original.exists()) {
+                    val prefix = if (isOriginal) "replaced" else "target"
+                    val saved = File(recovery, "$prefix-$index")
+                    check(original.renameTo(saved)) { "Unable to preserve launcher database: $original" }
+                    if (!isOriginal) {
+                        preservedTargetFiles += original to saved
+                    }
+                }
+            }
+        }
+
+        fun markInstalled() {
+            installed = true
+        }
+
         fun commit() {
             runCatching { recovery.deleteRecursively() }
         }
 
-        fun rollback(context: Context, failure: Throwable, installed: Boolean = true) {
-            var canCleanUp = true
-            fun runRollback(action: () -> Unit) {
-                try {
-                    action()
-                } catch (rollbackFailure: Throwable) {
-                    canCleanUp = false
-                    failure.addSuppressed(rollbackFailure)
-                }
+        fun rollbackDatabases(context: Context, failure: Throwable) {
+            runRollback(failure) {
+                LauncherAppState.getInstance(context).model.modelDbController.closeDb()
             }
-            if (installed) {
-                runRollback {
-                    LauncherAppState.getInstance(context).model.modelDbController.closeDb()
-                }
-                listOf("", "-wal", "-shm", "-journal").forEach { suffix ->
-                    runRollback {
-                        val file = File(target.path + suffix)
-                        check(!file.exists() || file.delete()) { "Unable to remove failed launcher installation: $file" }
+            val dbNamesToClean = buildSet {
+                add(previousDbFile)
+                targetDbFile?.let { if (installed) add(it) }
+            }
+            dbNamesToClean.forEach { name ->
+                val database = context.getDatabasePath(name)
+                DB_SUFFIXES.forEach { suffix ->
+                    runRollback(failure) {
+                        val file = File(database.path + suffix)
+                        check(!file.exists() || file.delete()) { "Unable to remove launcher database file: $file" }
                     }
                 }
             }
-            preserved.asReversed().forEach { (original, saved) ->
-                runRollback {
+            preservedTargetFiles.asReversed().forEach { (original, saved) ->
+                runRollback(failure) {
                     check(saved.renameTo(original)) { "Unable to recover launcher database: $original" }
+                }
+            }
+            originalFiles.asReversed().forEach { (original, saved) ->
+                runRollback(failure) {
+                    check(saved.renameTo(original)) { "Unable to recover launcher database: $original" }
+                }
+            }
+        }
+
+        fun finishRollback(failure: Throwable) {
+            pendingRestoreFiles.asReversed().forEach { (original, saved) ->
+                runRollback(failure) {
+                    check(saved.renameTo(original)) { "Unable to recover pending restore: $original" }
                 }
             }
             if (canCleanUp) {
@@ -294,48 +358,73 @@ class NovaBackupConverter(
                 Log.e(TAG, "Launcher database rollback failed; recovery files kept at ${recovery.path}", failure)
             }
         }
+
+        private fun runRollback(failure: Throwable, action: () -> Unit) {
+            try {
+                action()
+            } catch (rollbackFailure: Throwable) {
+                canCleanUp = false
+                failure.addSuppressed(rollbackFailure)
+            }
+        }
+
+        companion object {
+            fun capture(context: Context, previousDbFile: String): DatabaseRecovery {
+                val directory = requireNotNull(context.getDatabasePath(previousDbFile).parentFile).apply { mkdirs() }
+                val recovery = createTempDirectory(directory.toPath(), ".nova-install-").toFile()
+                val originalFiles = mutableListOf<Pair<File, File>>()
+                val pendingRestoreFiles = mutableListOf<Pair<File, File>>()
+                try {
+                    LauncherAppState.getInstance(context).model.modelDbController.closeDb()
+                    val previousDatabase = context.getDatabasePath(previousDbFile)
+                    DB_SUFFIXES.forEachIndexed { index, suffix ->
+                        val original = File(previousDatabase.path + suffix)
+                        if (original.exists()) {
+                            val saved = File(recovery, "original-$index")
+                            original.copyTo(saved)
+                            originalFiles += original to saved
+                        }
+                    }
+                    // Hide any older pending restore until the import either commits or finishes rolling back.
+                    if (previousDbFile != LawnchairBackup.RESTORED_DB_FILE_NAME) {
+                        val pendingRestore = context.getDatabasePath(LawnchairBackup.RESTORED_DB_FILE_NAME)
+                        DB_SUFFIXES.forEachIndexed { index, suffix ->
+                            val original = File(pendingRestore.path + suffix)
+                            if (original.exists()) {
+                                val saved = File(recovery, "pending-$index")
+                                check(original.renameTo(saved)) { "Unable to preserve pending restore: $original" }
+                                pendingRestoreFiles += original to saved
+                            }
+                        }
+                    }
+                    return DatabaseRecovery(previousDbFile, recovery, originalFiles, pendingRestoreFiles)
+                } catch (failure: Throwable) {
+                    DatabaseRecovery(previousDbFile, recovery, emptyList(), pendingRestoreFiles).finishRollback(failure)
+                    throw failure
+                }
+            }
+        }
     }
 
     /**
-     * Runs on the model executor and retains the previous files until the caller either commits
-     * the import or rolls both the database and preferences back.
+     * Runs on the model executor and installs the staged database into [databaseName], relying on
+     * [recovery] to preserve the previous files until the caller either commits or rolls back.
      */
-    private fun installRestoredDatabase(source: File, databaseName: String): InstalledDatabase {
+    private fun installRestoredDatabase(source: File, databaseName: String, recovery: DatabaseRecovery) {
         val target = context.getDatabasePath(databaseName)
-        val directory = requireNotNull(target.parentFile).apply { mkdirs() }
-        val recovery = createTempDirectory(directory.toPath(), ".nova-install-").toFile()
-        val incoming = File(recovery, "incoming.db")
-        val preserved = mutableListOf<Pair<File, File>>()
-        var installed = false
+        val incoming = recovery.incomingFile()
+        // A failed source copy must not disturb the live database or its open connection.
+        source.copyTo(incoming)
+        LauncherAppState.getInstance(context).model.modelDbController.closeDb()
+        recovery.prepareTarget(context, databaseName)
+        check(incoming.renameTo(target)) { "Unable to install imported launcher database" }
+        recovery.markInstalled()
+        val controller = ModelDbController(context)
         try {
-            // A failed source copy must not disturb the live database or its open connection.
-            source.copyTo(incoming)
-            LauncherAppState.getInstance(context).model.modelDbController.closeDb()
-            // Hide any older pending restore too, so opening the target cannot consume it.
-            listOf(databaseName, LawnchairBackup.RESTORED_DB_FILE_NAME).distinct().forEach { name ->
-                val database = context.getDatabasePath(name)
-                listOf("", "-wal", "-shm", "-journal").forEach { suffix ->
-                    val original = File(database.path + suffix)
-                    if (original.exists()) {
-                        val saved = File(recovery, "previous-${preserved.size}")
-                        check(original.renameTo(saved)) { "Unable to preserve launcher database: $original" }
-                        preserved += original to saved
-                    }
-                }
-            }
-            check(incoming.renameTo(target)) { "Unable to install imported launcher database" }
-            installed = true
-            val controller = ModelDbController(context)
-            try {
-                check(RestoreDbTask.performRestore(context, controller)) { "Unable to restore imported layout" }
-                controller.clearEmptyDbFlag()
-            } finally {
-                controller.closeDb()
-            }
-            return InstalledDatabase(target, recovery, preserved)
-        } catch (failure: Throwable) {
-            InstalledDatabase(target, recovery, preserved).rollback(context, failure, installed)
-            throw failure
+            check(RestoreDbTask.performRestore(context, controller)) { "Unable to restore imported layout" }
+            controller.clearEmptyDbFlag()
+        } finally {
+            controller.closeDb()
         }
     }
 
