@@ -51,6 +51,8 @@ import com.android.launcher3.util.MultiPropertyFactory;
 import com.android.launcher3.util.MultiPropertyFactory.MultiProperty;
 import com.android.systemui.shared.system.BlurUtils;
 
+import app.lawnchair.theme.blur.BlurTokens;
+
 /**
  * Utility class for applying depth effect
  */
@@ -95,6 +97,13 @@ public class BaseDepthControllerImpl implements BaseDepthController {
      * Blur radius when completely zoomed out, in pixels.
      */
     protected final int mMaxBlurRadius;
+    /**
+     * LC: Glass & blur home wallpaper radius. The window blur never goes below it while nothing
+     * is behind the launcher, so the wallpaper stays blurred on the home screen.
+     */
+    private final int mHomeWallpaperBlurRadius;
+    /** LC: Depth part of {@link #mCurrentBlur}, without the home wallpaper radius. */
+    private int mCurrentDepthBlur;
     protected final WallpaperManager mWallpaperManager;
     protected boolean mCrossWindowBlursEnabled;
 
@@ -144,11 +153,13 @@ public class BaseDepthControllerImpl implements BaseDepthController {
             } else {
                 mCrossWindowBlursEnabled = false;
             }
-            mMaxBlurRadius = activity.getResources().getDimensionPixelSize(
-                    R.dimen.max_depth_blur_radius_enhanced);
+            mMaxBlurRadius = BlurTokens.depthBlurRadius(activity, activity.getResources()
+                    .getDimensionPixelSize(R.dimen.max_depth_blur_radius_enhanced));
         } else {
-            mMaxBlurRadius = activity.getResources().getInteger(R.integer.max_depth_blur_radius);
+            mMaxBlurRadius = BlurTokens.depthBlurRadius(activity,
+                    activity.getResources().getInteger(R.integer.max_depth_blur_radius));
         }
+        mHomeWallpaperBlurRadius = BlurTokens.homeWallpaperBlurRadius(activity);
         mWallpaperManager = activity.getSystemService(WallpaperManager.class);
 
         MultiPropertyFactory<BaseDepthControllerImpl> depthProperty =
@@ -263,9 +274,13 @@ public class BaseDepthControllerImpl implements BaseDepthController {
         }
 
         int previousBlur = mCurrentBlur;
-        int newBlur = BlurUtils.supportsBlursOnWindows() && mCrossWindowBlursEnabled
-                && !hasOpaqueBg && !mPauseBlurs
-                ? (int) (blurAmount * mMaxBlurRadius) : 0;
+        boolean canBlur = BlurUtils.supportsBlursOnWindows() && mCrossWindowBlursEnabled
+                && !hasOpaqueBg && !mPauseBlurs;
+        int depthBlur = canBlur ? (int) (blurAmount * mMaxBlurRadius) : 0;
+        // LC: Keep the home wallpaper blurred. Skip it while an app is behind the launcher, or
+        // the app would be blurred too.
+        int homeBlur = canBlur && !mHasContentBehindLauncher ? mHomeWallpaperBlurRadius : 0;
+        int newBlur = Math.max(depthBlur, homeBlur);
         int delta = Math.abs(newBlur - previousBlur);
         boolean skipUpdate = skipSimilarBlur && delta < Utilities.dpToPx(1) && newBlur != 0
                 && previousBlur != 0 && blurAmount != 1f;
@@ -275,6 +290,7 @@ public class BaseDepthControllerImpl implements BaseDepthController {
         // (same depth) and leave workspace/hotseat stuck blurred until the activity restarts.
         if (!skipUpdate) {
             mCurrentBlur = newBlur;
+            mCurrentDepthBlur = depthBlur;
             blurWorkspaceDepthTargets();
         }
 
@@ -386,7 +402,7 @@ public class BaseDepthControllerImpl implements BaseDepthController {
         // is settled. Always clear once we are on NORMAL with no active transition, or depth is 0.
         if (!Flags.allAppsBlur()
                 || mDepth <= 0f
-                || mCurrentBlur <= 0
+                || mCurrentDepthBlur <= 0
                 || (settledState == LauncherState.NORMAL && !stateManager.isInTransition())) {
             clearWorkspaceRenderEffects();
             return false;
@@ -401,7 +417,7 @@ public class BaseDepthControllerImpl implements BaseDepthController {
         }
 
         RenderEffect blurEffect = RenderEffect.createBlurEffect(
-                mCurrentBlur, mCurrentBlur, Shader.TileMode.DECAL);
+                mCurrentDepthBlur, mCurrentDepthBlur, Shader.TileMode.DECAL);
         mLauncher.getDepthBlurTargets().forEach(target -> target.setRenderEffect(blurEffect));
         return true;
     }
@@ -437,7 +453,7 @@ public class BaseDepthControllerImpl implements BaseDepthController {
         if (Float.compare(mDepth, depthF) == 0) {
             // Depth is unchanged, but a previous apply may have returned early (invalid surface)
             // leaving blur stuck. Force a re-apply when clearing.
-            if (depthF == 0f && mCurrentBlur != 0) {
+            if (depthF == 0f && mCurrentDepthBlur != 0) {
                 applyDepthAndBlur();
             }
             return;

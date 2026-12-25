@@ -441,6 +441,8 @@ dependencies {
     implementation platform(libs.compose.bom)
     implementation libs.compose.ui
     implementation libs.compose.ui.util
+    implementation libs.blur.engine.view
+    implementation libs.blur.engine.compose
     implementation libs.compose.ui.graphics
     implementation libs.bundles.graphics
     debugImplementation libs.compose.ui.tooling

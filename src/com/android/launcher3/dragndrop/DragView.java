@@ -40,6 +40,8 @@ import android.graphics.ColorFilter;
 import android.graphics.Path;
 import android.graphics.Picture;
 import android.graphics.Rect;
+import com.android.launcher3.graphics.ShapeDelegate;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
@@ -71,6 +73,10 @@ import com.android.launcher3.util.RunnableList;
 import com.android.launcher3.views.ActivityContext;
 import com.android.launcher3.views.BaseDragLayer;
 
+import app.lawnchair.theme.blur.BlurTokens;
+import app.lawnchair.theme.blur.GlassDrawable;
+import app.lawnchair.theme.blur.GlassShapeFit;
+import app.lawnchair.util.LawnchairUtilsKt;
 import app.lawnchair.icons.CustomAdaptiveIconDrawable;
 
 /** A custom view for rendering an icon, folder, shortcut or widget during drag-n-drop. */
@@ -296,6 +302,20 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
                     mBgSpringDrawable = new ColorDrawable(Color.TRANSPARENT);
                 }
                 mBgSpringDrawable.setBounds(bounds);
+                // LC: The folder's own background is a solid bitmap. With glass on for folders, use a
+                // live glass background in the folder shape instead, so the dragged folder blurs.
+                if (adaptiveIcon instanceof FolderAdaptiveIcon) {
+                    GradientDrawable glass = BlurTokens.FolderPreviewBackground.resolve(getContext());
+                    if (glass instanceof GlassDrawable) {
+                        GlassDrawable g = (GlassDrawable) glass;
+                        ShapeDelegate shape = themeManager.getFolderShape();
+                        g.setBlurRegions(GlassShapeFit.regions(shape));
+                        g.setUnitShapePath(GlassShapeFit.unitPath(shape));
+                        g.setColor(LawnchairUtilsKt.resolveFolderPreviewColor(getContext()));
+                        g.setBounds(shrunkBounds);
+                        mBgSpringDrawable = g;
+                    }
+                }
                 mFgSpringDrawable = adaptiveIcon.getForeground();
                 if (mFgSpringDrawable == null) {
                     mFgSpringDrawable = new ColorDrawable(Color.TRANSPARENT);
@@ -306,6 +326,8 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
                     // TODO: Consider fade-in animation
                     // Assign the variable on the UI thread to avoid race conditions.
                     mScaledMaskPath = mask;
+                    // The glass background finds the window to blur through its callback.
+                    mBgSpringDrawable.setCallback(DragView.this);
                     // Avoid relayout as we do not care about children affecting layout
                     removeAllViewsInLayout();
 

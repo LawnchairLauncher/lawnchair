@@ -20,6 +20,7 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import app.lawnchair.LawnchairLauncher
+import app.lawnchair.blur.GLASS_STYLE_STANDARD
 import app.lawnchair.font.FontCache
 import app.lawnchair.util.getApkVersionComparison
 import app.lawnchair.util.isGestureNavContractCompatible
@@ -189,6 +190,24 @@ class PreferenceManager @Inject constructor(
     val enableWallpaperBlur = BoolPref("pref_enableWallpaperBlur", false, recreate)
     val wallpaperBlur = IntPref("pref_wallpaperBlur", 25, recreate)
     val wallpaperBlurFactorThreshold = FloatPref("pref_wallpaperBlurFactor", 3.0F, recreate)
+
+    // Glass & Blur (blur-engine). Everything is off unless the master switch is on.
+    val glassBlurEnabled = BoolPref("pref_glassBlurEnabled", false, recreate)
+    val glassBlurStyle = StringPref("pref_glassBlurStyle", GLASS_STYLE_STANDARD, recreate)
+    val glassBlurRadius = IntPref("pref_glassBlurRadius", 24, recreate)
+    val glassMaxOpacity = IntPref("pref_glassMaxOpacity", 80, recreate)
+    val glassTextureEnabled = BoolPref("pref_glassTextureEnabled", false, recreate)
+    val glassTextureIntensity = IntPref("pref_glassTextureIntensity", 20, recreate)
+    val glassSurfaceSheets = BoolPref("pref_glassSurfaceSheets", true, recreate)
+    val glassSurfaceFolders = BoolPref("pref_glassSurfaceFolders", true, recreate)
+    val glassSurfaceDock = BoolPref("pref_glassSurfaceDock", true, recreate)
+    val glassSurfaceSearch = BoolPref("pref_glassSurfaceSearch", true, recreate)
+    val glassSurfaceDrawer = BoolPref("pref_glassSurfaceDrawer", true, recreate)
+    val glassSurfacePopups = BoolPref("pref_glassSurfacePopups", true, recreate)
+    val glassSurfaceWidgets = BoolPref("pref_glassSurfaceWidgets", true, recreate)
+
+    // Off by default: it blurs the home screen wallpaper all the time, not only behind a surface.
+    val glassSurfaceWallpaper = BoolPref("pref_glassSurfaceWallpaper", false, recreate)
 
     val drawerList = BoolPref("pref_drawerList", true, recreate)
     val folderApps = BoolPref("pref_hideFolderApps", true, reloadGrid)

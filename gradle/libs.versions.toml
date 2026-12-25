@@ -66,6 +66,8 @@ androidx-uiautomator = "androidx.test.uiautomator:uiautomator:2.4.1"
 androidx-window = "androidx.window:window:1.5.1"
 
 # Compose
+blur-engine-view = "io.github.mrsluffy:blur-view:1.0.1"
+blur-engine-compose = "io.github.mrsluffy:blur-compose:1.0.1"
 compose-bom = "androidx.compose:compose-bom:2026.12.00"
 compose-foundation = { module = "androidx.compose.foundation:foundation" }
 compose-foundation-layout = { module = "androidx.compose.foundation:foundation-layout" }

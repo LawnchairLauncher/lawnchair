@@ -25,6 +25,7 @@ import static com.android.launcher3.views.RecyclerViewFastScroller.FastScrollerL
 import static java.lang.Math.abs;
 import static java.util.Collections.emptyList;
 
+import android.graphics.Color;
 import android.animation.Animator;
 import android.content.Context;
 import android.content.res.Resources;
@@ -93,6 +94,8 @@ import java.util.Map;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
 
+import app.lawnchair.blur.GlassSurface;
+import app.lawnchair.theme.blur.BlurTokens;
 import app.lawnchair.font.FontManager;
 import app.lawnchair.theme.color.tokens.ColorTokens;
 import app.lawnchair.theme.drawable.DrawableTokens;
@@ -231,8 +234,15 @@ public class WidgetsFullSheet extends BaseWidgetSheet
 
         mWidgetRecommendationsContainer = mSearchScrollView.findViewById(
                 R.id.widget_recommendations_container);
+        // LC: Themed (and translucent with glass) instead of the XML surface color.
+        mWidgetRecommendationsContainer.setBackground(
+                DrawableTokens.WidgetsRecommendationBackground.resolve(getContext()));
         mWidgetRecommendationsView = mSearchScrollView.findViewById(
                 R.id.widget_recommendations_view);
+        // LC: The container is the card. With glass, an opaque inner copy would hide the blur.
+        if (BlurTokens.isGlass(getContext(), GlassSurface.WIDGETS)) {
+            mWidgetRecommendationsView.setBackground(null);
+        }
         // To save the currently displayed page, so that, it can be requested when rebinding
         // recommendations with different size constraints.
         mWidgetRecommendationsView.addPageSwitchListener(
@@ -278,10 +288,14 @@ public class WidgetsFullSheet extends BaseWidgetSheet
 
         mTabBar = mSearchScrollView.findViewById(R.id.tabs);
         if (mTabBar != null) {
-            mTabBar.setBackground(DrawableTokens.BgWidgetsFullSheet.resolve(getContext()));
+            // LC: The tab bar sits on the sheet. With glass it is clear, so glass never stacks.
+            mTabBar.setBackground(BlurTokens.isGlass(getContext(), GlassSurface.WIDGETS) ? null
+                    : DrawableTokens.BgWidgetsFullSheet.resolve(getContext()));
         }
         mSearchBarContainer = mSearchScrollView.findViewById(R.id.search_bar_container);
-        mSearchBarContainer.setBackgroundColor(ColorTokens.ColorBackground.resolveColor(getContext()));
+        // LC: With glass, the sheet's blur shows through instead of an opaque band.
+        mSearchBarContainer.setBackgroundColor(BlurTokens.isGlass(getContext(), GlassSurface.WIDGETS)
+                ? Color.TRANSPARENT : ColorTokens.ColorBackground.resolveColor(getContext()));
 
         mSearchBar = mSearchScrollView.findViewById(R.id.widgets_search_bar);
 
