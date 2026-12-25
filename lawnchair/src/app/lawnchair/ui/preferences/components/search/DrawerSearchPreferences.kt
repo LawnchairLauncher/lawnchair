@@ -54,7 +54,7 @@ fun DrawerSearchPreference(
                 adapter = prefs2.autoShowKeyboardInDrawer.getAdapter(),
                 label = stringResource(id = R.string.pref_search_auto_show_keyboard),
             )
-            SearchProvider(
+            DrawerSearchAlgorithmPreference(
                 context = context,
             )
             SwitchPreference(
@@ -64,35 +64,52 @@ fun DrawerSearchPreference(
             )
         }
 
-        val searchAlgorithm = preferenceManager2().searchAlgorithm.getAdapter().state.value
-        val navController = LocalNavController.current
-        PreferenceGroup(heading = stringResource(id = R.string.show_search_result_types)) {
-            if (searchAlgorithm != LawnchairSearchAlgorithm.ASI_SEARCH) {
-                val canDisable = searchAlgorithm != LawnchairSearchAlgorithm.APP_SEARCH
-                val adapter = prefs.searchResultApps.getAdapter()
+        DrawerSearchResultTypesPreference(
+            prefs = prefs,
+            prefs2 = prefs2,
+            context = context,
+        )
+    }
+}
 
-                TwoTargetSwitchPreference(
-                    checked = if (canDisable) adapter.state.value else true,
-                    onCheckedChange = if (canDisable) adapter::onChange else ({}),
-                    enabled = canDisable,
-                    label = stringResource(R.string.search_pref_result_apps_and_shortcuts_title),
-                    onClick = {
-                        navController.navigate(SearchProviderPreference(SearchProviderId.APPS))
-                    },
+@Composable
+internal fun DrawerSearchResultTypesPreference(
+    prefs: PreferenceManager,
+    prefs2: PreferenceManager2,
+    context: Context,
+    modifier: Modifier = Modifier,
+) {
+    val searchAlgorithm = prefs2.searchAlgorithm.getAdapter().state.value
+    val navController = LocalNavController.current
+    PreferenceGroup(
+        heading = stringResource(id = R.string.show_search_result_types),
+        modifier = modifier,
+    ) {
+        if (searchAlgorithm != LawnchairSearchAlgorithm.ASI_SEARCH) {
+            val canDisable = searchAlgorithm != LawnchairSearchAlgorithm.APP_SEARCH
+            val adapter = prefs.searchResultApps.getAdapter()
+
+            TwoTargetSwitchPreference(
+                checked = if (canDisable) adapter.state.value else true,
+                onCheckedChange = if (canDisable) adapter::onChange else ({}),
+                enabled = canDisable,
+                label = stringResource(R.string.search_pref_result_apps_and_shortcuts_title),
+                onClick = {
+                    navController.navigate(SearchProviderPreference(SearchProviderId.APPS))
+                },
+            )
+        }
+        when (searchAlgorithm) {
+            LawnchairSearchAlgorithm.LOCAL_SEARCH -> {
+                LocalSearchSettings(
+                    prefs = prefs,
+                    prefs2 = prefs2,
+                    context = context,
                 )
             }
-            when (searchAlgorithm) {
-                LawnchairSearchAlgorithm.LOCAL_SEARCH -> {
-                    LocalSearchSettings(
-                        prefs = prefs,
-                        prefs2 = prefs2,
-                        context = context,
-                    )
-                }
 
-                LawnchairSearchAlgorithm.ASI_SEARCH -> {
-                    ASISearchSettings(prefs)
-                }
+            LawnchairSearchAlgorithm.ASI_SEARCH -> {
+                ASISearchSettings(prefs)
             }
         }
     }
@@ -119,7 +136,7 @@ private fun ASISearchSettings(prefs: PreferenceManager) {
 }
 
 @Composable
-private fun SearchProvider(
+internal fun DrawerSearchAlgorithmPreference(
     context: Context,
 ) {
     val searchAlgorithmEntries = remember {

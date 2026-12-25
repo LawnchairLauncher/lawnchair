@@ -6,6 +6,7 @@ import android.view.animation.Interpolator
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import app.lawnchair.preferences2.PreferenceManager2
+import app.lawnchair.qsb.SharedQsbPolicy
 import com.android.app.animation.Interpolators
 import com.android.launcher3.LauncherState
 import com.android.launcher3.Utilities
@@ -29,7 +30,11 @@ class SearchBarStateHandler(private val launcher: LawnchairLauncher) : StateMana
     }
 
     override fun setState(state: LauncherState) {
-        if (launcher.isInState(LauncherState.NORMAL) && state == LauncherState.ALL_APPS && autoShowKeyboard) {
+        if (launcher.isInState(LauncherState.NORMAL) &&
+            state == LauncherState.ALL_APPS &&
+            autoShowKeyboard &&
+            !SharedQsbPolicy.isExternalSharedQsb(launcher, preferenceManager2)
+        ) {
             showKeyboard()
         }
     }
@@ -118,6 +123,7 @@ class SearchBarStateHandler(private val launcher: LawnchairLauncher) : StateMana
     }
     private fun shouldAnimateKeyboardShow(toState: LauncherState): Boolean {
         if (!autoShowKeyboard || !Utilities.ATLEAST_R) return false
+        if (SharedQsbPolicy.isExternalSharedQsb(launcher, preferenceManager2)) return false
 
         // If you are in Workspace and going somewhere that isn't AllApps, then false!
         if (!launcher.isInState(LauncherState.NORMAL) || toState != LauncherState.ALL_APPS) return false
