@@ -46,10 +46,12 @@ import app.lawnchair.preferences2.firstCached
 import app.lawnchair.root.RootHelperManager
 import app.lawnchair.root.RootNotAvailableException
 import app.lawnchair.theme.ThemeProvider
+import app.lawnchair.theme.blur.HomeBackdrop
 import app.lawnchair.ui.popup.LauncherOptionsPopup
 import app.lawnchair.ui.popup.LawnchairShortcut
 import app.lawnchair.util.getThemedIconPacksInstalled
 import app.lawnchair.util.unsafeLazy
+import app.lawnchair.views.HomeBackdropView
 import app.lawnchair.views.LawnchairFloatingSurfaceView
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.BaseActivity
@@ -142,6 +144,25 @@ class LawnchairLauncher : QuickstepLauncher() {
         }
         override fun onStateTransitionComplete(finalState: LauncherState) {}
     }
+    private var homeBackdrop: HomeBackdrop? = null
+
+    /** Recents can show an app behind the launcher, which the opaque backdrop would hide. */
+    private val homeBackdropStateListener = object : StateManager.StateListener<LauncherState> {
+        override fun onStateTransitionStart(toState: LauncherState) {
+            if (toState.isRecentsViewVisible) {
+                findViewById<HomeBackdropView>(R.id.home_backdrop)?.setShown(false, animate = false)
+                // Recents needs the compositor blur again.
+                depthController.reapplyBlur()
+            }
+        }
+
+        override fun onStateTransitionComplete(finalState: LauncherState) {
+            findViewById<HomeBackdropView>(R.id.home_backdrop)
+                ?.setShown(!finalState.isRecentsViewVisible, animate = true)
+            depthController.reapplyBlur()
+        }
+    }
+
     private val clearSearchStateListener = object : StateManager.StateListener<LauncherState> {
         override fun onStateTransitionComplete(finalState: LauncherState) {
             if (finalState == LauncherState.NORMAL && mAppsView != null && mAppsView.isSearching) {
@@ -167,6 +188,18 @@ class LawnchairLauncher : QuickstepLauncher() {
             defaultOverlay.setEnableFeed(enable)
         }.launchIn(scope = lifecycleScope)
         launcher.stateManager.addStateListener(clearSearchStateListener)
+
+        // Glass & blur: the launcher blurs the static wallpaper itself, see HomeBackdrop.
+        homeBackdrop = HomeBackdrop.start(this, depthController.depthBlurRadiusPx)?.also { backdrop ->
+            val backdropView = findViewById<HomeBackdropView>(R.id.home_backdrop)
+            backdrop.onDepth = { backdropView?.setDepth(it) }
+            backdrop.onChanged = Runnable {
+                findViewById<HomeBackdropView>(R.id.home_backdrop)?.refresh()
+                // The compositor no longer needs to blur the home wallpaper, or needs to again.
+                depthController.reapplyBlur()
+            }
+            launcher.stateManager.addStateListener(homeBackdropStateListener)
+        }
 
         if (prefs.autoLaunchRoot.get()) {
             lifecycleScope.launch {
@@ -473,6 +506,8 @@ class LawnchairLauncher : QuickstepLauncher() {
         super.onResume()
         restartIfPending()
         refreshPredictionContainersFromModel()
+        // Wallpaper access may have been granted in settings since.
+        homeBackdrop?.onResume()
 
         dragLayer.viewTreeObserver.addOnDrawListener(
             object : ViewTreeObserver.OnDrawListener {
@@ -503,6 +538,8 @@ class LawnchairLauncher : QuickstepLauncher() {
         super.onDestroy()
         // Only actually closes if required, safe to call if not enabled
         SmartspacerClient.close()
+        HomeBackdrop.stop(homeBackdrop)
+        homeBackdrop = null
     }
 
     override fun getDefaultOverlay(): LauncherOverlayManager = defaultOverlay

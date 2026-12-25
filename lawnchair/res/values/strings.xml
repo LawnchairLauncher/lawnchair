@@ -755,7 +755,7 @@
 
     <string name="wallpaper_scrolling_label">Scroll wallpaper</string>
     <string name="wallpaper_depth_effect_label">Wallpaper depth effect</string>
-    <string name="wallpaper_depth_effect_description">Zoom in and out of the wallpaper when transitioning between areas of the launcher</string>
+    <string name="wallpaper_depth_effect_description">Zoom and blur the wallpaper when moving between areas of the launcher, like the app drawer and recents</string>
     <string name="show_sys_ui_scrim">Top shadow</string>
 
     <string name="infinite_scrolling_label">Infinite scrolling</string>
@@ -1133,9 +1133,12 @@
     <string name="glass_surface_dock_description">Applies when Dock → Show background is on</string>
     <string name="glass_surface_search">Search bars</string>
     <string name="glass_surface_drawer">App drawer, recents and folders backdrop</string>
+    <string name="glass_surface_drawer_description">Off removes the blur behind them. The wallpaper zoom stays</string>
     <string name="glass_surface_popups">Popup menus and snackbars</string>
     <string name="glass_surface_widgets">Widget picker</string>
     <string name="glass_surface_wallpaper">Home screen wallpaper</string>
     <string name="glass_surface_wallpaper_description">Keeps the wallpaper blurred behind icons and widgets. Needs Android 12 or newer</string>
+    <string name="glass_smoother_home_label">Smoother home screen blur</string>
+    <string name="glass_smoother_home_description">Allow wallpaper access so Lawnchair blurs your wallpaper once itself, instead of the system blurring it on every frame. Live wallpapers keep the system blur</string>
     <string name="glass_blur_system_note">The home screen surfaces blur the wallpaper through the system compositor. Battery saver turns window blur off; the surfaces then use a solid tint.</string>
 </resources>

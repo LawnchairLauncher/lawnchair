@@ -118,6 +118,8 @@ public class GlassDrawable extends GradientDrawable {
 
     /** Whether to also blur the launcher's own content behind this surface (icons, widgets). */
     private boolean mBlurWindowContent;
+    /** Whether to draw a slice of the launcher's blurred wallpaper when it is ready. */
+    private boolean mUseHomeBackdrop;
     @Nullable private RenderNode mBackdrop;
     @Nullable private RenderEffect mBackdropEffect;
     private boolean mBackdropFailed;
@@ -404,6 +406,35 @@ public class GlassDrawable extends GradientDrawable {
         return mRadii;
     }
 
+    /**
+     * For surfaces over the home wallpaper: blurs the wallpaper by drawing a slice of the
+     * {@link HomeBackdrop}, so the compositor doesn't have to. See {@link #setUseHomeBackdrop}.
+     */
+    public void setUseHomeBackdrop(boolean use) {
+        mUseHomeBackdrop = use;
+        invalidateSelf();
+    }
+
+    /** Draws the backdrop slice. Returns false when the backdrop can't be used here. */
+    private boolean drawHomeBackdrop(@NonNull Canvas canvas, @NonNull Path shape) {
+        if (!mUseHomeBackdrop || Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !isVisible()) {
+            return false;
+        }
+        HomeBackdrop backdrop = HomeBackdrop.current();
+        View host = findHost();
+        if (backdrop == null || host == null) return false;
+        if (backdrop.isLoading() && !backdrop.isReady()) {
+            // Wait for the first load (about a second) with the tint only. A compositor region
+            // made now and dropped later keeps the window's blur machinery busy every frame.
+            backdrop.awaitLoad(host);
+            return canvas.isHardwareAccelerated();
+        }
+        if (!backdrop.drawSlice(canvas, host, shape)) return false;
+        // Compositor regions from before the backdrop was ready would still blur.
+        if (mBlurHost != null || !mBlurs.isEmpty()) releaseBlur();
+        return true;
+    }
+
     /** Draws the compositor blur. Returns false when it isn't available on this canvas. */
     private boolean drawBlur(@NonNull Canvas canvas, @NonNull Rect bounds, float[] radii) {
         View host = findHost();
@@ -605,10 +636,10 @@ public class GlassDrawable extends GradientDrawable {
         float maxRadius = Math.min(mRegion.width(), mRegion.height()) / 2f;
         float[] radii = resolveRadii(maxRadius);
 
-        boolean blurring = drawBlur(canvas, bounds, radii);
-
         mRectF.set(mRegion);
         Path shape = resolveShape(bounds, radii);
+        // The launcher's own blurred wallpaper is far cheaper than a compositor blur region.
+        boolean blurring = drawHomeBackdrop(canvas, shape) || drawBlur(canvas, bounds, radii);
         if (blurring && mBlurWindowContent) {
             drawBackdrop(canvas, shape);
         }

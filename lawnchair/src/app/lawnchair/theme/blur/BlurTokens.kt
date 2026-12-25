@@ -26,6 +26,7 @@ import androidx.core.graphics.ColorUtils
 import app.lawnchair.blur.GlassNoise
 import app.lawnchair.blur.GlassSurface
 import app.lawnchair.blur.glassConfigFor
+import app.lawnchair.blur.isGlassBlurSupported
 import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.theme.ResourceToken
 import app.lawnchair.theme.UiColorMode
@@ -45,6 +46,7 @@ data class BlurDrawableToken(
     private val token: DrawableToken<GradientDrawable>,
     private val surface: GlassSurface,
     private val blurWindowContent: Boolean = false,
+    private val homeBackdrop: Boolean = false,
 ) : DrawableToken<GradientDrawable> {
 
     override fun resolve(context: Context, scheme: ColorScheme, uiColorMode: UiColorMode): GradientDrawable {
@@ -53,6 +55,7 @@ data class BlurDrawableToken(
         return GlassDrawable(glass, context.resources.displayMetrics.density).apply {
             copyShapeFrom(drawable)
             setBlurWindowContent(blurWindowContent)
+            setUseHomeBackdrop(homeBackdrop)
         }
     }
 }
@@ -83,6 +86,13 @@ fun DrawableToken<GradientDrawable>.withBlur(surface: GlassSurface) = BlurDrawab
 fun DrawableToken<GradientDrawable>.withContentBlur(surface: GlassSurface) = BlurDrawableToken(this, surface, blurWindowContent = true)
 
 /**
+ * Like [withBlur], for surfaces that sit over the home wallpaper (dock, search bars, folder
+ * icons). They draw the launcher's own blurred wallpaper ([HomeBackdrop]) when it is ready, so
+ * the compositor doesn't blur while the home screen scrolls.
+ */
+fun DrawableToken<GradientDrawable>.withHomeBlur(surface: GlassSurface) = BlurDrawableToken(this, surface, homeBackdrop = true)
+
+/**
  * A background inside a glass surface (rows, cards, tab bars, search boxes). It gets no blur of
  * its own, so glass never stacks, but its opacity is capped so the parent's blur shows through.
  */
@@ -106,16 +116,19 @@ object BlurTokens {
 
     @JvmField
     val DockBackground = NewDrawable { _, _, _ -> GradientDrawable() }
-        .withBlur(GlassSurface.DOCK)
+        .withHomeBlur(GlassSurface.DOCK)
 
     @JvmField
     val SearchBarBackground = NewDrawable { _, _, _ -> GradientDrawable() }
-        .withBlur(GlassSurface.SEARCH)
+        .withHomeBlur(GlassSurface.SEARCH)
 
-    /** The closed folder icon. Same switch as the open folder panel. */
+    /**
+     * The closed folder icon. Same switch as the open folder panel. Drag previews move without
+     * redrawing, so they turn the home backdrop off and use the compositor blur.
+     */
     @JvmField
     val FolderPreviewBackground = NewDrawable { _, _, _ -> GradientDrawable() }
-        .withBlur(GlassSurface.FOLDERS)
+        .withHomeBlur(GlassSurface.FOLDERS)
 
     /**
      * [color] as a layer inside a glass surface: unchanged when glass is off, otherwise its opacity
@@ -131,6 +144,17 @@ object BlurTokens {
     /** Whether Glass & blur is on for [surface]. */
     @JvmStatic
     fun isGlass(context: Context, surface: GlassSurface): Boolean = PreferenceManager.getInstance(context).glassConfigFor(surface) != null
+
+    /**
+     * Whether there is a blur behind the drawer, recents, folders and widget picker. With Glass
+     * & blur off it's Launcher3's default; with it on, its drawer surface switch decides.
+     */
+    @JvmStatic
+    fun isDepthBlurEnabled(context: Context): Boolean {
+        val prefs = PreferenceManager.getInstance(context)
+        val glassActive = isGlassBlurSupported && prefs.glassBlurEnabled.get()
+        return !glassActive || prefs.glassConfigFor(GlassSurface.DRAWER) != null
+    }
 
     /** The Glass & blur radius drives the depth (wallpaper) blur of the drawer, recents and folders. */
     @JvmStatic

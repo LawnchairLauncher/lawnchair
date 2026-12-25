@@ -310,6 +310,8 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
                     GradientDrawable glass = BlurTokens.FolderPreviewBackground.resolve(getContext());
                     if (glass instanceof GlassDrawable) {
                         GlassDrawable g = (GlassDrawable) glass;
+                        // The drag view moves without redrawing; keep the compositor blur.
+                        g.setUseHomeBackdrop(false);
                         ShapeDelegate shape = themeManager.getFolderShape();
                         g.setBlurRegions(GlassShapeFit.regions(shape));
                         g.setUnitShapePath(GlassShapeFit.unitPath(shape));

@@ -18,15 +18,24 @@ package app.lawnchair.ui.preferences.destinations
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.lawnchair.blur.GLASS_STYLE_LIQUID
 import app.lawnchair.blur.GLASS_STYLE_STANDARD
 import app.lawnchair.blur.isGlassBlurSupported
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
+import app.lawnchair.ui.preferences.components.WallpaperAccessPermissionDialog
+import app.lawnchair.ui.preferences.components.controls.ClickablePreference
 import app.lawnchair.ui.preferences.components.controls.ListPreference
 import app.lawnchair.ui.preferences.components.controls.ListPreferenceEntry
 import app.lawnchair.ui.preferences.components.controls.MainSwitchPreference
@@ -36,6 +45,8 @@ import app.lawnchair.ui.preferences.components.controls.WarningPreference
 import app.lawnchair.ui.preferences.components.layout.ExpandAndShrink
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
+import app.lawnchair.util.FileAccessManager
+import app.lawnchair.util.FileAccessState
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
 
@@ -124,6 +135,7 @@ fun GlassBlurPreferences(
                     // Window blur behind the launcher needs Android 12.
                     enabled = Utilities.ATLEAST_S,
                 )
+                SmootherHomeBlurPreference()
                 SwitchPreference(
                     adapter = prefs.glassSurfaceDock.getAdapter(),
                     label = stringResource(id = R.string.glass_surface_dock),
@@ -148,6 +160,7 @@ fun GlassBlurPreferences(
                 SwitchPreference(
                     adapter = prefs.glassSurfaceDrawer.getAdapter(),
                     label = stringResource(id = R.string.glass_surface_drawer),
+                    description = stringResource(id = R.string.glass_surface_drawer_description),
                 )
                 SwitchPreference(
                     adapter = prefs.glassSurfaceSheets.getAdapter(),
@@ -155,6 +168,47 @@ fun GlassBlurPreferences(
                 )
             }
         }
+    }
+}
+
+/**
+ * Offers wallpaper access when a home screen surface is glass. With it, the launcher blurs the
+ * static wallpaper once itself (HomeBackdrop) instead of the compositor blurring every frame.
+ */
+@Composable
+private fun SmootherHomeBlurPreference() {
+    if (!Utilities.ATLEAST_S) return
+    val prefs = preferenceManager()
+    val homeGlass = listOf(
+        prefs.glassSurfaceWallpaper,
+        prefs.glassSurfaceDock,
+        prefs.glassSurfaceSearch,
+        prefs.glassSurfaceFolders,
+        prefs.glassSurfaceDrawer,
+    ).any { it.getAdapter().state.value }
+    val context = LocalContext.current
+    val fileAccessManager = remember { FileAccessManager.getInstance(context) }
+    val wallpaperAccess by fileAccessManager.wallpaperAccessState.collectAsStateWithLifecycle()
+    val allFilesAccess by fileAccessManager.allFilesAccessState.collectAsStateWithLifecycle()
+    var showDialog by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        fileAccessManager.refresh()
+        onPauseOrDispose { }
+    }
+
+    ExpandAndShrink(visible = homeGlass && wallpaperAccess == FileAccessState.Denied) {
+        ClickablePreference(
+            label = stringResource(id = R.string.glass_smoother_home_label),
+            subtitle = stringResource(id = R.string.glass_smoother_home_description),
+            onClick = { showDialog = true },
+        )
+    }
+    if (showDialog) {
+        WallpaperAccessPermissionDialog(
+            managedFilesChecked = allFilesAccess != FileAccessState.Denied,
+            onDismiss = { showDialog = false },
+            onPermissionRequest = { fileAccessManager.refresh() },
+        )
     }
 }
 

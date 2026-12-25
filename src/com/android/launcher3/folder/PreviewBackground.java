@@ -348,6 +348,8 @@ public class PreviewBackground extends DelegatedCellDrawing {
         GradientDrawable d = BlurTokens.FolderPreviewBackground.resolve(mContext);
         if (!(d instanceof GlassDrawable)) return null;
         GlassDrawable glass = (GlassDrawable) d;
+        // The drag view moves without redrawing, so a backdrop slice would stay behind.
+        glass.setUseHomeBackdrop(false);
         ShapeDelegate shape = getShape();
         glass.setBlurRegions(GlassShapeFit.regions(shape));
         glass.setUnitShapePath(GlassShapeFit.unitPath(shape));
