@@ -153,6 +153,7 @@ class LawnchairBackup(
         private const val SWAP_STAGING_ID_FILE_NAME = "staging_id"
         private const val SWAP_RETRY_FILE_NAME = "retry"
         private const val SWAP_FAILED_FILE_NAME = "failed"
+        private const val SWAP_VERIFIED_FILE_NAME = "verified"
         private const val SWAP_RETURNED_FILE_NAME = "returned"
         private val SQLITE_SIDE_FILE_SUFFIXES = listOf("-journal", "-wal", "-shm")
 
@@ -335,6 +336,20 @@ class LawnchairBackup(
                 return deleteWithMarkerLast(swapDir, SWAP_RETURNED_FILE_NAME)
             }
             Log.w(TAG, "Rolling back a restore that didn't complete")
+            // A restore that failed verification must not be applied again after the rollback:
+            // retire its staging if it's still there (see SWAP_STAGING_ID_FILE_NAME), or wait.
+            val failedRestore = File(swapDir, SWAP_FAILED_FILE_NAME).exists()
+            if (failedRestore) {
+                val installedId = File(swapDir, SWAP_STAGING_ID_FILE_NAME).takeIf { it.exists() }?.readText()
+                val stagingDir = pendingRestoreDir(context)
+                val stagedReady = File(stagingDir, PENDING_RESTORE_READY_FILE_NAME)
+                if (installedId != null && stagedReady.isFile && stagedReady.readText() == installedId &&
+                    !retireStaging(stagingDir)
+                ) {
+                    Log.e(TAG, "Couldn't retire the failed restore; trying again on the next start")
+                    return false
+                }
+            }
             val destinations = getFiles(context, forRestore = true).values
             destinations.forEach { File(it.path + RESTORING_SUFFIX).delete() }
             // The finish record of the restore being rolled back must go with it, or the next
@@ -356,10 +371,17 @@ class LawnchairBackup(
                     return false
                 }
             }
+            // A failed restore ran on its files, and the launcher may have renamed the restored
+            // database to the live one's name: every database file that isn't one of the moved
+            // originals is the restore's (or a later start's), on every attempt.
+            if (failedRestore) {
+                val databasesDir = databasesDir(context)
+                val originalNames = File(swapDir, databasesDir.name).list().orEmpty().toSet()
+                databasesDir.listFiles { file -> file.name !in originalNames }.orEmpty().forEach { it.deleteRecursively() }
+            }
             val retry = File(swapDir, SWAP_RETRY_FILE_NAME)
             // A restore that failed verification ran on its files for a while, like a start that ran
             // while a rollback waited (see finishPendingRestore).
-            val failedRestore = File(swapDir, SWAP_FAILED_FILE_NAME).exists()
             val isRetry = retry.exists() || failedRestore
             // When the swap began; anything SQLite wrote after that isn't the original's.
             val swapStarted = File(swapDir, SWAP_REPLACED_FILE_NAME).takeIf { it.exists() }?.lastModified() ?: swapDir.lastModified()
@@ -466,7 +488,9 @@ class LawnchairBackup(
             val swapDir = swapDir(context)
             if (!swapDir.list().isNullOrEmpty() && !File(swapDir, SWAP_COMMITTED_FILE_NAME).exists()) return
             if (started.exists()) {
-                if (runCatching { started.readText().trim() }.getOrNull() == FINISH_DONE) {
+                if (runCatching { started.readText().trim() }.getOrNull() == FINISH_DONE ||
+                    File(swapDir, SWAP_VERIFIED_FILE_NAME).exists()
+                ) {
                     // Finished before; only the marker couldn't be deleted then.
                     started.delete()
                     deleteWithMarkerLast(swapDir, SWAP_COMMITTED_FILE_NAME)
@@ -493,14 +517,17 @@ class LawnchairBackup(
                 failRestore(context)
                 return
             }
-            // Done; if the marker stays, say so for the next start. The files the restore replaced
-            // aren't needed any more.
+            // Done. Recorded in the swap first, so a start that finds the finish record still there
+            // (it couldn't be deleted or marked done) doesn't take this for an unfinished attempt.
+            // The files the restore replaced aren't needed any more.
+            runCatching { File(swapDir, SWAP_VERIFIED_FILE_NAME).createNewFile() }
             if (!started.delete()) runCatching { started.writeText(FINISH_DONE) }
             deleteWithMarkerLast(swapDir, SWAP_COMMITTED_FILE_NAME)
         }
 
         // A committed swap's restore hasn't passed finishPendingRestore yet.
         private fun awaitingVerification(context: Context): Boolean {
+            if (File(swapDir(context), SWAP_VERIFIED_FILE_NAME).exists()) return false
             val pending = pendingFinishFile(context)
             val started = File(pending.path + STARTED_SUFFIX)
             if (pending.exists()) return true
@@ -510,9 +537,10 @@ class LawnchairBackup(
         /**
          * Undoes a restore whose layout failed verification. While the swap still holds the files
          * it replaced, it's marked failed and the app restarts, and on that start [rollBackSwap]
-         * puts the previous layout and settings back. Without them (a restore applied before they
-         * were kept) only the restored layout is dropped, so the launcher starts from its default
-         * layout.
+         * puts the previous layout and settings back. If the swap can't be marked, its files and the
+         * finishing records stay, so the next start tries again; until then the launcher runs on its
+         * default layout. Without saved files (a restore applied before they were kept) only the
+         * restored layout is dropped, so the launcher starts from its default layout.
          */
         private fun failRestore(context: Context) {
             val swapDir = swapDir(context)
@@ -524,6 +552,10 @@ class LawnchairBackup(
                     restartLauncher(context)
                     return
                 }
+                Log.e(TAG, "Couldn't mark the failed restore for rollback; trying again on the next start")
+                discardRestoredLayout(context)
+                showRestoreFailed(context)
+                return
             }
             discardRestoredLayout(context)
             showRestoreFailed(context)
