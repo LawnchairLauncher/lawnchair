@@ -8,6 +8,12 @@
     <include domain="database" path="." />
     <exclude domain="database" path="app_icons.db" />
     <exclude domain="database" path="app_icons.db-journal" />
+    <!-- A Lawnchair backup restore's staging database (LawnchairBackup.RESTORED_DB_FILE_NAME) only
+         means something together with that restore's own records, which stay on the device. -->
+    <exclude domain="database" path="restored.db" />
+    <exclude domain="database" path="restored.db-journal" />
+    <exclude domain="database" path="restored.db-wal" />
+    <exclude domain="database" path="restored.db-shm" />
     <include domain="sharedpref" path="com.android.launcher3.prefs.xml" />
     <!-- Lawnchair's settings (PreferenceManager2's DataStore). -->
     <include domain="file" path="datastore/preferences.preferences_pb" />
