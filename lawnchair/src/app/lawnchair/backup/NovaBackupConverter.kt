@@ -26,6 +26,7 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.URISyntaxException
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicReference
 import java.util.zip.ZipInputStream
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.io.path.createTempDirectory
@@ -167,6 +168,7 @@ class NovaBackupConverter(
             val previous = withContext(MODEL_EXECUTOR.asCoroutineDispatcher()) {
                 prefs.sp.all.filterKeys { it in gridKeys || it in selectionKeys }
             }
+            val pendingSwap = AtomicReference<InstalledDatabase?>()
             try {
                 // Publish all grid preferences together before any layout reload can observe them.
                 writeGridToLawnchairPrefs(info)
@@ -178,11 +180,18 @@ class NovaBackupConverter(
                     val gridState = DeviceGridState(InvariantDeviceProfile.INSTANCE.get(context))
                     gridState.writeToPrefs(context, true)
                     gridState.writeToPrefs(context)
-                    installRestoredDatabase(stagedDbFile, gridState.dbFile)
+                    pendingSwap.set(installRestoredDatabase(stagedDbFile, gridState.dbFile))
                 }
             } catch (failure: Throwable) {
                 try {
                     withContext(NonCancellable) {
+                        // Roll back the database before restoring preferences so grid reloads
+                        // never observe or migrate the cancelled import.
+                        pendingSwap.getAndSet(null)?.let { swap ->
+                            withContext(MODEL_EXECUTOR.asCoroutineDispatcher()) {
+                                swap.rollback(context, failure)
+                            }
+                        }
                         withContext(Dispatchers.Main) {
                             restorePreferences(prefs, gridKeys, previous)
                             InvariantDeviceProfile.INSTANCE.get(context).onPreferencesChanged(context)
@@ -198,6 +207,7 @@ class NovaBackupConverter(
                 }
                 throw failure
             }
+            pendingSwap.getAndSet(null)?.commit()
 
             withContext(Dispatchers.Main) {
                 info.iconPackPackage?.let { prefs.iconPackPackage.set(it) }
@@ -242,15 +252,61 @@ class NovaBackupConverter(
         check(editor.commit()) { "Unable to restore pre-import preferences" }
     }
 
-    /** Runs on the model executor and retains the previous files until restore processing succeeds. */
-    private fun installRestoredDatabase(source: File, databaseName: String) {
+    private class InstalledDatabase(
+        private val target: File,
+        private val recovery: File,
+        private val preserved: List<Pair<File, File>>,
+    ) {
+        fun commit() {
+            runCatching { recovery.deleteRecursively() }
+        }
+
+        fun rollback(context: Context, failure: Throwable, installed: Boolean = true) {
+            var canCleanUp = true
+            fun runRollback(action: () -> Unit) {
+                try {
+                    action()
+                } catch (rollbackFailure: Throwable) {
+                    canCleanUp = false
+                    failure.addSuppressed(rollbackFailure)
+                }
+            }
+            if (installed) {
+                runRollback {
+                    LauncherAppState.getInstance(context).model.modelDbController.closeDb()
+                }
+                listOf("", "-wal", "-shm", "-journal").forEach { suffix ->
+                    runRollback {
+                        val file = File(target.path + suffix)
+                        check(!file.exists() || file.delete()) { "Unable to remove failed launcher installation: $file" }
+                    }
+                }
+            }
+            preserved.asReversed().forEach { (original, saved) ->
+                runRollback {
+                    check(saved.renameTo(original)) { "Unable to recover launcher database: $original" }
+                }
+            }
+            if (canCleanUp) {
+                // Never discard the only previous copy if rollback itself fails.
+                runCatching { recovery.deleteRecursively() }
+            } else {
+                Log.e(TAG, "Launcher database rollback failed; recovery files kept at ${recovery.path}", failure)
+            }
+        }
+    }
+
+    /**
+     * Runs on the model executor and retains the previous files until the caller either commits
+     * the import or rolls both the database and preferences back.
+     */
+    private fun installRestoredDatabase(source: File, databaseName: String): InstalledDatabase {
         val target = context.getDatabasePath(databaseName)
         val directory = requireNotNull(target.parentFile).apply { mkdirs() }
         val recovery = createTempDirectory(directory.toPath(), ".nova-install-").toFile()
         val incoming = File(recovery, "incoming.db")
         val preserved = mutableListOf<Pair<File, File>>()
         var installed = false
-        var canCleanUp = true
         try {
             // A failed source copy must not disturb the live database or its open connection.
             source.copyTo(incoming)
@@ -276,35 +332,10 @@ class NovaBackupConverter(
             } finally {
                 controller.closeDb()
             }
+            return InstalledDatabase(target, recovery, preserved)
         } catch (failure: Throwable) {
-            fun rollback(action: () -> Unit) {
-                try {
-                    action()
-                } catch (rollbackFailure: Throwable) {
-                    canCleanUp = false
-                    failure.addSuppressed(rollbackFailure)
-                }
-            }
-            if (installed) {
-                listOf("", "-wal", "-shm", "-journal").forEach { suffix ->
-                    rollback {
-                        val file = File(target.path + suffix)
-                        check(!file.exists() || file.delete()) { "Unable to remove failed launcher installation: $file" }
-                    }
-                }
-            }
-            preserved.asReversed().forEach { (original, saved) ->
-                rollback {
-                    check(saved.renameTo(original)) { "Unable to recover launcher database: $original" }
-                }
-            }
-            if (!canCleanUp) {
-                Log.e(TAG, "Launcher database rollback failed; recovery files kept at ${recovery.path}", failure)
-            }
+            InstalledDatabase(target, recovery, preserved).rollback(context, failure, installed)
             throw failure
-        } finally {
-            // Never discard the only previous copy if rollback itself fails.
-            if (canCleanUp) recovery.deleteRecursively()
         }
     }
 
