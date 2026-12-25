@@ -13,6 +13,7 @@ import com.android.launcher3.celllayout.CellLayoutLayoutParams
 import com.android.launcher3.model.data.LauncherAppWidgetInfo
 import com.android.launcher3.statemanager.StateManager
 import com.android.launcher3.widget.LauncherAppWidgetHostView
+import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
 /**
@@ -64,7 +65,9 @@ object SmartspaceWidgetSizer {
         var rows = maxOf(baseRows, cardRows).coerceAtMost(cellLayout.countY - lp.cellY).coerceAtLeast(1)
         if (rows > lp.cellVSpan) {
             var free = lp.cellVSpan
-            while (free < rows && cellLayout.isRegionVacant(lp.cellX, lp.cellY + free, lp.cellHSpan, 1)) free++
+            // The cells' own occupancy: CellLayout.isRegionVacant counts every cell as vacant when
+            // widget overlap is allowed, and growing must still stop at whatever is there.
+            while (free < rows && cellLayout.occupied.isRegionVacant(lp.cellX, lp.cellY + free, lp.cellHSpan, 1)) free++
             rows = free
         }
         if (rows == lp.cellVSpan) return
@@ -96,11 +99,14 @@ object SmartspaceWidgetSizer {
         val smartspace = view as? BcSmartspaceView ?: return
         pendingFits[smartspace] = Unit
         if (retryListeners.containsKey(launcher)) return
+        // Weak, so the map's value doesn't keep its key (a destroyed launcher) alive.
+        val launcherRef = WeakReference(launcher)
         val listener = object : StateManager.StateListener<LauncherState> {
             override fun onStateTransitionComplete(finalState: LauncherState) {
                 if (finalState != LauncherState.NORMAL) return
-                launcher.stateManager.removeStateListener(this)
-                retryListeners.remove(launcher)
+                val current = launcherRef.get() ?: return
+                current.stateManager.removeStateListener(this)
+                retryListeners.remove(current)
                 val views = pendingFits.keys.toList()
                 pendingFits.clear()
                 views.filter { it.isAttachedToWindow }.forEach { it.refitWidget() }
