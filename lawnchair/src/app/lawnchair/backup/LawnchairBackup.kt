@@ -318,12 +318,7 @@ class LawnchairBackup(
                 // deleted yet, so it can't be applied a second time.
                 // Its ID is only deleted once that's done, so a staged restore without a match is a
                 // different one, which waits for the cleanup.
-                val installedId = File(swapDir, SWAP_STAGING_ID_FILE_NAME).takeIf { it.exists() }?.readText()
-                val stagingDir = pendingRestoreDir(context)
-                val stagedReady = File(stagingDir, PENDING_RESTORE_READY_FILE_NAME)
-                if (installedId != null && stagedReady.isFile && stagedReady.readText() == installedId) {
-                    if (!retireStaging(stagingDir)) return false
-                }
+                if (!retireInstalledStaging(context)) return false
                 // Until the restored layout is verified, the moved files are what a failed
                 // verification puts back: keep them, and let a newly staged restore wait.
                 if (awaitingVerification(context)) return false
@@ -342,16 +337,9 @@ class LawnchairBackup(
             // A restore that failed verification must not be applied again after the rollback:
             // retire its staging if it's still there (see SWAP_STAGING_ID_FILE_NAME), or wait.
             val failedRestore = File(swapDir, SWAP_FAILED_FILE_NAME).exists()
-            if (failedRestore) {
-                val installedId = File(swapDir, SWAP_STAGING_ID_FILE_NAME).takeIf { it.exists() }?.readText()
-                val stagingDir = pendingRestoreDir(context)
-                val stagedReady = File(stagingDir, PENDING_RESTORE_READY_FILE_NAME)
-                if (installedId != null && stagedReady.isFile && stagedReady.readText() == installedId &&
-                    !retireStaging(stagingDir)
-                ) {
-                    Log.e(TAG, "Couldn't retire the failed restore; trying again on the next start")
-                    return false
-                }
+            if (failedRestore && !retireInstalledStaging(context)) {
+                Log.e(TAG, "Couldn't retire the failed restore; trying again on the next start")
+                return false
             }
             val destinations = getFiles(context, forRestore = true).values
             destinations.forEach { File(it.path + RESTORING_SUFFIX).delete() }
@@ -510,7 +498,9 @@ class LawnchairBackup(
                     File(swapDir, SWAP_VERIFIED_FILE_NAME).exists()
                 ) {
                     // Finished before; only the marker couldn't be deleted then.
-                    if (clearFinishedRecord(context)) deleteWithMarkerLast(swapDir, SWAP_COMMITTED_FILE_NAME)
+                    if (clearFinishedRecord(context) && retireInstalledStaging(context)) {
+                        deleteWithMarkerLast(swapDir, SWAP_COMMITTED_FILE_NAME)
+                    }
                     return
                 }
                 Log.e(TAG, "The last attempt to finish the restore didn't complete; putting the previous layout back")
@@ -539,7 +529,24 @@ class LawnchairBackup(
             // The files the restore replaced (and with them that marker) only go once the finish
             // record is cleared; otherwise the next start clears it and then deletes them.
             runCatching { File(swapDir, SWAP_VERIFIED_FILE_NAME).createNewFile() }
-            if (clearFinishedRecord(context)) deleteWithMarkerLast(swapDir, SWAP_COMMITTED_FILE_NAME)
+            // The swap also holds the installed restore's ID, which keeps it from being applied
+            // again while its staging is still there.
+            if (clearFinishedRecord(context) && retireInstalledStaging(context)) {
+                deleteWithMarkerLast(swapDir, SWAP_COMMITTED_FILE_NAME)
+            }
+        }
+
+        /**
+         * Retires the staged restore this swap installed, if it's still staged (its `ready` marker
+         * matches the swap's [SWAP_STAGING_ID_FILE_NAME]); returns false if it's there and can't be.
+         * A staged restore without a match is a different one, which waits for the swap to go.
+         */
+        private fun retireInstalledStaging(context: Context): Boolean {
+            val installedId = File(swapDir(context), SWAP_STAGING_ID_FILE_NAME).takeIf { it.exists() }?.readText() ?: return true
+            val stagingDir = pendingRestoreDir(context)
+            val stagedReady = File(stagingDir, PENDING_RESTORE_READY_FILE_NAME)
+            if (!stagedReady.isFile || stagedReady.readText() != installedId) return true
+            return retireStaging(stagingDir)
         }
 
         // Removes a finished restore's record, or marks it done; returns whether it no longer counts
