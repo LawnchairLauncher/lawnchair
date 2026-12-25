@@ -542,11 +542,15 @@ class LawnchairBackup(
          * A staged restore without a match is a different one, which waits for the swap to go.
          */
         private fun retireInstalledStaging(context: Context): Boolean {
-            val installedId = File(swapDir(context), SWAP_STAGING_ID_FILE_NAME).takeIf { it.exists() }?.readText() ?: return true
+            val idFile = File(swapDir(context), SWAP_STAGING_ID_FILE_NAME)
+            if (!idFile.exists()) return true
+            // A marker that can't be read can't be matched either: leave the cleanup for later.
+            val installedId = runCatching { idFile.readText() }.getOrNull() ?: return false
             val stagingDir = pendingRestoreDir(context)
             val stagedReady = File(stagingDir, PENDING_RESTORE_READY_FILE_NAME)
-            if (!stagedReady.isFile || stagedReady.readText() != installedId) return true
-            return retireStaging(stagingDir)
+            if (!stagedReady.isFile) return true
+            val stagedId = runCatching { stagedReady.readText() }.getOrNull() ?: return false
+            return stagedId != installedId || retireStaging(stagingDir)
         }
 
         // Removes a finished restore's record, or marks it done; returns whether it no longer counts
@@ -580,9 +584,12 @@ class LawnchairBackup(
             val committed = File(swapDir, SWAP_COMMITTED_FILE_NAME)
             val failed = File(swapDir, SWAP_FAILED_FILE_NAME)
             if (committed.exists() && File(swapDir, SWAP_MOVED_FILE_NAME).exists()) {
-                // Without the committed marker, the next start rolls the swap back.
-                if ((failed.exists() || failed.createNewFile()) && committed.delete()) {
-                    restartLauncher(context)
+                // Without the committed marker, the next start rolls the swap back. This runs while the
+                // app starts, so a file error here must not escape.
+                val marked = runCatching { failed.exists() || failed.createNewFile() }.getOrDefault(false)
+                if (marked && committed.delete()) {
+                    // If the restart can't be started, the next start of the app rolls back anyway.
+                    runCatching { restartLauncher(context) }.onFailure { Log.e(TAG, "Couldn't restart for the rollback", it) }
                     return
                 }
                 Log.e(TAG, "Couldn't mark the failed restore for rollback; trying again on the next start")
