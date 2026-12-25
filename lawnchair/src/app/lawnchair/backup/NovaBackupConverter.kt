@@ -178,16 +178,18 @@ class NovaBackupConverter(
                     capturedPrefs
                 }
             } catch (failure: Throwable) {
+                val captured = recoveryRef.getAndSet(null)
                 try {
                     withContext(NonCancellable) {
-                        recoveryRef.getAndSet(null)?.let { captured ->
+                        captured?.let {
                             withContext(MODEL_EXECUTOR.asCoroutineDispatcher()) {
-                                captured.finishRollback(failure)
+                                it.finishRollback(failure)
                             }
                         }
                     }
                 } catch (rollbackFailure: Throwable) {
                     failure.addSuppressed(rollbackFailure)
+                    captured?.logRetainedDirectory(failure)
                 }
                 throw failure
             }
@@ -227,6 +229,7 @@ class NovaBackupConverter(
                     }
                 } catch (rollbackFailure: Throwable) {
                     failure.addSuppressed(rollbackFailure)
+                    recovery.logRetainedDirectory(failure)
                 }
                 throw failure
             }
@@ -355,6 +358,12 @@ class NovaBackupConverter(
                 // Never discard the only previous copy if rollback itself fails.
                 runCatching { recovery.deleteRecursively() }
             } else {
+                logRetainedDirectory(failure)
+            }
+        }
+
+        fun logRetainedDirectory(failure: Throwable) {
+            if (recovery.exists()) {
                 Log.e(TAG, "Launcher database rollback failed; recovery files kept at ${recovery.path}", failure)
             }
         }
