@@ -16,12 +16,10 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import androidx.cardview.widget.CardView
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.LifecycleOwner
 import app.lawnchair.data.wallpaper.Wallpaper
 import app.lawnchair.data.wallpaper.model.WallpaperViewModel
 import app.lawnchair.launcher
 import app.lawnchair.util.decodeSampledBitmapFromFile
-import app.lawnchair.util.observeOnce
 import app.lawnchair.views.component.IconFrame
 import com.android.launcher3.R
 import com.android.launcher3.util.Themes
@@ -41,7 +39,7 @@ class WallpaperCarouselView @JvmOverloads constructor(
 ) : LinearLayout(context, attrs, defStyleAttr) {
 
     private val launcher = context.launcher
-    private val viewModel = WallpaperViewModel(launcher.application)
+    private val viewModel = WallpaperViewModel.INSTANCE.get(context)
     private val deviceProfile = launcher.deviceProfile
     private var currentItemIndex = 0
     private val iconFrame = IconFrame(context).apply {
@@ -58,11 +56,14 @@ class WallpaperCarouselView @JvmOverloads constructor(
     }
 
     private fun observeWallpapers() {
-        // Stay visible while loading: the popup is positioned for the height it has when it opens.
-        viewModel.wallpapers.filterNotNull().observeOnce(context as LifecycleOwner) { wallpapers ->
-            visibility = if (wallpapers.isEmpty()) GONE else VISIBLE
-            loadingView.visibility = if (wallpapers.isEmpty()) GONE else VISIBLE
-            if (wallpapers.isNotEmpty()) displayWallpapers(wallpapers)
+        viewModel.loadTopWallpapers()
+        viewScope.launch {
+            // Stay visible while loading: the popup is positioned for the height it has when it opens.
+            viewModel.wallpapers.filterNotNull().collect { wallpapers ->
+                visibility = if (wallpapers.isEmpty()) GONE else VISIBLE
+                loadingView.visibility = if (wallpapers.isEmpty()) GONE else VISIBLE
+                if (wallpapers.isNotEmpty()) displayWallpapers(wallpapers)
+            }
         }
     }
 
