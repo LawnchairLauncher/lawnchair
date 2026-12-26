@@ -38,8 +38,10 @@ class LawnchairSearchAdapterProvider(
         append(SEARCH_RESULT_EMPTY_STATE, R.layout.search_result_empty_state)
         append(SEARCH_RESULT_SEARCH_SETTINGS, R.layout.search_result_search_settings)
     }
+    private var quickLaunchItemId: String? = null
     private var quickLaunchItem: SearchResultView? = null
         set(value) {
+            if (field === value) return
             field = value
             appsView.searchUiManager.setFocusedResultTitle(
                 field?.titleText,
@@ -60,7 +62,10 @@ class LawnchairSearchAdapterProvider(
             emptyList(),
         )
         if (itemView.isQuickLaunch) {
+            quickLaunchItemId = adapterItem.searchTarget.id
             quickLaunchItem = itemView
+        } else if (quickLaunchItem === itemView) {
+            clearHighlightedItem()
         }
     }
 
@@ -98,7 +103,22 @@ class LawnchairSearchAdapterProvider(
 
     override fun clearHighlightedItem() {
         super.clearHighlightedItem()
+        quickLaunchItemId = null
         quickLaunchItem = null
+    }
+
+    override fun onSearchResultsUpdated(results: List<BaseAllAppsAdapter.AdapterItem>?) {
+        val nextQuickLaunchId = results
+            ?.asSequence()
+            ?.filterIsInstance<SearchAdapterItem>()
+            ?.firstOrNull {
+                it.searchTarget.extras.getBoolean(SearchResultView.EXTRA_QUICK_LAUNCH, false)
+            }
+            ?.searchTarget
+            ?.id
+        if (nextQuickLaunchId == null || nextQuickLaunchId != quickLaunchItemId) {
+            clearHighlightedItem()
+        }
     }
 
     override fun getDecorator() = decorator

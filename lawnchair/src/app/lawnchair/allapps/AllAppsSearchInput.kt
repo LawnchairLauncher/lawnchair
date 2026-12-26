@@ -17,6 +17,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewTreeObserver
 import android.view.ViewTreeObserver.OnGlobalFocusChangeListener
+import android.view.WindowInsets
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.TextView
@@ -31,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isGone
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
@@ -71,11 +73,13 @@ import com.android.launcher3.allapps.AllAppsStore
 import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem
 import com.android.launcher3.allapps.SearchUiManager
 import com.android.launcher3.allapps.search.AllAppsSearchBarController
+import com.android.launcher3.anim.KeyboardInsetAnimationCallback
 import com.android.launcher3.search.SearchCallback
 import com.android.launcher3.util.Themes
 import com.android.systemui.shared.system.BlurUtils
 import java.util.Locale
 import kotlin.math.max
+import kotlin.math.min
 import kotlinx.coroutines.launch
 
 class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
@@ -94,6 +98,9 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
 
     private val qsbMarginTopAdjusting = resources.getDimensionPixelSize(R.dimen.qsb_margin_top_adjusting)
     private val allAppsSearchVerticalOffset = resources.getDimensionPixelSize(R.dimen.all_apps_search_vertical_offset)
+    private val bottomRestingMargin = resources.getDimensionPixelSize(R.dimen.all_apps_bottom_search_bar_margin_bottom)
+    private val systemInsets = Rect()
+    private var imeInsetBottom = 0
 
     private val launcher = context.launcher
     private val searchBarController = AllAppsSearchBarController()
@@ -126,9 +133,18 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     private var initialPaddingRight: Int = 0
     private var paddingAnimator: ValueAnimator? = null
     private var hideSearchBar = false
+    private var isBottomSearchBar = false
 
     override fun onFinishInflate() {
         super.onFinishInflate()
+
+        hideSearchBar = prefs2.hideAppDrawerSearchBar.firstCached()
+        isBottomSearchBar = !hideSearchBar &&
+            prefs2.appDrawerSearchBarPosition.firstCached() == AppDrawerSearchBarPosition.BOTTOM
+
+        if (isBottomSearchBar && Utilities.ATLEAST_R) {
+            setWindowInsetsAnimationCallback(KeyboardInsetAnimationCallback(this))
+        }
 
         setupPadding()
         bgAlphaAnimator.addUpdateListener { updateBgAlpha() }
@@ -187,14 +203,14 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                     showLens = lensIntent != null,
                 )
 
-                val backgroundColor = if (supportBlur) {
+                val backgroundColor = if (supportBlur && !isBottomSearchBar) {
                     ColorTokens.SearchboxHighlightBlur.resolveColor(context)
                 } else {
                     ColorTokens.SearchboxHighlight.resolveColor(context)
                 }
 
                 val backgroundAlpha by animateIntAsState(
-                    if (isFocused || !queryEmpty) 0 else 100,
+                    if (!isBottomSearchBar && (isFocused || !queryEmpty)) 0 else 100,
                 )
                 val glassBackground = remember(context) {
                     BlurTokens.SearchBarBackground.resolve(context) as? GlassDrawable
@@ -309,7 +325,9 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
 
                 setBackgroundVisibility(false, 0f)
                 animateHintVisibility(true)
-                animatePadding(initialPaddingLeft / 2, initialPaddingRight / 2)
+                if (!isBottomSearchBar) {
+                    animatePadding(initialPaddingLeft / 2, initialPaddingRight / 2)
+                }
             } else {
                 setBackgroundVisibility(true, 1f)
                 animateHintVisibility(false)
@@ -318,7 +336,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                     suggestionsRecent.saveRecentQuery(query, null)
                 }
 
-                if (input.text.isNullOrEmpty()) {
+                if (!isBottomSearchBar && input.text.isNullOrEmpty()) {
                     animatePadding(initialPaddingLeft, initialPaddingRight)
                 }
                 focusedResultTitle = ""
@@ -347,14 +365,13 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                 }
 
                 val isEmpty = it.isNullOrEmpty()
-                if (isEmpty && !input.hasFocus()) {
+                if (!isBottomSearchBar && isEmpty && !input.hasFocus()) {
                     animatePadding(initialPaddingLeft, initialPaddingRight)
                 }
                 queryEmpty = isEmpty
             },
         )
 
-        hideSearchBar = prefs2.hideAppDrawerSearchBar.firstCached()
         if (hideSearchBar) {
             // GONE so top margin/height do not reserve empty space above the app list.
             isGone = true
@@ -369,7 +386,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
             initialPaddingRight = padding
             // Keep the narrower padding of an active search (see the focus and text listeners)
             paddingAnimator?.cancel()
-            val isSearchActive = ::input.isInitialized && (input.hasFocus() || !input.text.isNullOrEmpty())
+            val isSearchActive = !isBottomSearchBar && ::input.isInitialized && (input.hasFocus() || !input.text.isNullOrEmpty())
             val currentPadding = if (isSearchActive) padding / 2 else padding
             setPadding(currentPadding, paddingTop, currentPadding, paddingBottom)
         }
@@ -453,6 +470,10 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
             appsView.appsStore?.addUpdateListener(this)
         }
         input.viewTreeObserver.addOnGlobalLayoutListener(this)
+        if (isBottomSearchBar) {
+            rootWindowInsets?.let { imeInsetBottom = getImeInsetBottom(it) }
+            updateBottomTranslationY()
+        }
     }
 
     override fun onDetachedFromWindow() {
@@ -522,8 +543,6 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
 
     override fun onSearchResult(query: String, items: ArrayList<AdapterItem>?) {
         if (items != null) {
-            apps.setSearchResults(items)
-            notifyResultChanged()
             appsView.setSearchResults(items)
         }
     }
@@ -538,7 +557,6 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
         searchQueryBuilder.clearSpans()
         Selection.setSelection(searchQueryBuilder, 0)
         appsView.onClearSearchResult()
-        appsView.floatingHeaderView?.setFloatingRowsCollapsed(false)
     }
 
     private fun notifyResultChanged() {
@@ -546,19 +564,74 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     }
 
     override fun setInsets(insets: Rect) {
+        systemInsets.set(insets)
         (layoutParams as MarginLayoutParams).apply {
-            topMargin = when {
-                hideSearchBar -> 0
+            if (hideSearchBar) {
+                topMargin = 0
+                bottomMargin = 0
+            } else if (isBottomSearchBar) {
+                topMargin = 0
+                bottomMargin = bottomRestingMargin
+            } else {
+                bottomMargin = 0
+                topMargin = when {
+                    // Sheet mode already pads the container with status-bar insets; only clear the
+                    // drag handle. Re-applying insets.top here created the large empty band under it.
+                    launcher.deviceProfile.shouldShowAllAppsOnSheet() ->
+                        resources.getDimensionPixelSize(R.dimen.bottom_sheet_handle_area_height)
 
-                // Sheet mode already pads the container with status-bar insets; only clear the
-                // drag handle. Re-applying insets.top here created the large empty band under it.
-                launcher.deviceProfile.shouldShowAllAppsOnSheet() ->
-                    resources.getDimensionPixelSize(R.dimen.bottom_sheet_handle_area_height)
-
-                else -> max(-allAppsSearchVerticalOffset, insets.top - qsbMarginTopAdjusting)
+                    else -> max(-allAppsSearchVerticalOffset, insets.top - qsbMarginTopAdjusting)
+                }
             }
         }
+        if (isBottomSearchBar) {
+            updateBottomTranslationY()
+        }
         requestLayout()
+    }
+
+    override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
+        if (isBottomSearchBar) {
+            imeInsetBottom = getImeInsetBottom(insets)
+            updateBottomTranslationY()
+        }
+        return super.onApplyWindowInsets(insets)
+    }
+
+    private fun getImeInsetBottom(insets: WindowInsets): Int {
+        val insetsCompat = WindowInsetsCompat.toWindowInsetsCompat(insets, this)
+        return if (insetsCompat.isVisible(WindowInsetsCompat.Type.ime())) {
+            insetsCompat.getInsets(WindowInsetsCompat.Type.ime()).bottom
+        } else {
+            0
+        }
+    }
+
+    private fun getBottomRestingOffset(): Int {
+        if (::appsView.isInitialized) {
+            return appsView.bottomSearchBarRestingOffset
+        }
+        val dp = launcher.deviceProfile
+        val taskbarOffset = if (!dp.deviceProperties.isGestureMode && dp.isTaskbarPresent) {
+            dp.taskbarProfile.height
+        } else {
+            0
+        }
+        return max(systemInsets.bottom, taskbarOffset)
+    }
+
+    private fun updateBottomTranslationY() {
+        if (isBottomSearchBar) {
+            translationY = -imeInsetBottom.toFloat()
+        }
+    }
+
+    override fun setTranslationY(translationY: Float) {
+        if (isBottomSearchBar) {
+            super.setTranslationY(min(translationY, -getBottomRestingOffset().toFloat()))
+        } else {
+            super.setTranslationY(translationY)
+        }
     }
 
     override fun getEditText() = input
@@ -592,6 +665,9 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
         // LC-Note: The paddings follow the device profile, which also changes without an IDP
         // change, e.g. on rotation or when a foldable is folded or unfolded.
         setupPadding()
+        if (isBottomSearchBar) {
+            updateBottomTranslationY()
+        }
         requestLayout()
     }
 

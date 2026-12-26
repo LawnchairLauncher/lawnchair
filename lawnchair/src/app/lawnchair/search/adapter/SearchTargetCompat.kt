@@ -28,6 +28,7 @@ import android.os.UserHandle
 import androidx.annotation.FloatRange
 import androidx.annotation.IntDef
 import app.lawnchair.search.adapter.SearchTargetCompat.SearchResultType
+import java.util.Objects
 import kotlinx.parcelize.Parcelize
 
 // import com.android.app.search.LayoutType.SearchLayoutType
@@ -145,6 +146,46 @@ data class SearchTargetCompat(
             from.getAppWidgetProviderInfo(),
             from.getExtras(),
         )
+
+    override fun equals(other: Any?): Boolean = when {
+        this === other -> true
+
+        other !is SearchTargetCompat -> false
+
+        else ->
+            resultType == other.resultType &&
+                layoutType == other.layoutType &&
+                id == other.id &&
+                parentId == other.parentId &&
+                score == other.score &&
+                isHidden == other.isHidden &&
+                packageName == other.packageName &&
+                userHandle == other.userHandle &&
+                searchAction == other.searchAction &&
+                shortcutInfoEqual(shortcutInfo, other.shortcutInfo) &&
+                sliceUri == other.sliceUri &&
+                widgetInfoEqual(appWidgetProviderInfo, other.appWidgetProviderInfo) &&
+                bundlesEqual(extras, other.extras)
+    }
+
+    override fun hashCode(): Int = Objects.hash(
+        resultType,
+        layoutType,
+        id,
+        parentId,
+        score,
+        isHidden,
+        packageName,
+        userHandle,
+        searchAction,
+        shortcutInfo?.id,
+        shortcutInfo?.`package`,
+        shortcutInfo?.userHandle,
+        sliceUri,
+        appWidgetProviderInfo?.provider,
+        appWidgetProviderInfo?.profile,
+        bundleHashCode(extras),
+    )
 
     /**
      * A builder for search target object.
@@ -300,4 +341,55 @@ data class SearchTargetCompat(
 
         fun wrap(target: SearchTarget): SearchTargetCompat = SearchTargetCompat(target)
     }
+}
+
+internal fun bundlesEqual(a: Bundle?, b: Bundle?): Boolean {
+    if (a === b) return true
+    if (a == null || b == null) {
+        return (a == null || a.isEmpty) && (b == null || b.isEmpty)
+    }
+    val keys = a.keySet()
+    if (keys != b.keySet()) return false
+    for (key in keys) {
+        @Suppress("DEPRECATION")
+        val v1 = a.get(key)
+
+        @Suppress("DEPRECATION")
+        val v2 = b.get(key)
+        val equal = if (v1 is Bundle && v2 is Bundle) {
+            bundlesEqual(v1, v2)
+        } else {
+            v1 == v2
+        }
+        if (!equal) return false
+    }
+    return true
+}
+
+internal fun bundleHashCode(bundle: Bundle?): Int {
+    if (bundle == null || bundle.isEmpty) return 0
+    var hash = 0
+    for (key in bundle.keySet()) {
+        @Suppress("DEPRECATION")
+        val value = bundle.get(key)
+        val valueHash = if (value is Bundle) bundleHashCode(value) else (value?.hashCode() ?: 0)
+        hash += key.hashCode() xor valueHash
+    }
+    return hash
+}
+
+private fun shortcutInfoEqual(a: ShortcutInfo?, b: ShortcutInfo?): Boolean {
+    if (a === b) return true
+    if (a == null || b == null) return false
+    return a.id == b.id &&
+        a.`package` == b.`package` &&
+        a.userHandle == b.userHandle &&
+        a.shortLabel == b.shortLabel &&
+        a.longLabel == b.longLabel
+}
+
+private fun widgetInfoEqual(a: AppWidgetProviderInfo?, b: AppWidgetProviderInfo?): Boolean {
+    if (a === b) return true
+    if (a == null || b == null) return false
+    return a.provider == b.provider && a.profile == b.profile
 }

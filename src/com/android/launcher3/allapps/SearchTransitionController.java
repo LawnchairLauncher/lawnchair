@@ -29,8 +29,6 @@ import android.animation.TimeInterpolator;
 import android.view.View;
 import android.view.animation.Interpolator;
 
-import com.android.launcher3.R;
-
 /** Coordinates the transition between Search and A-Z in All Apps. */
 public class SearchTransitionController extends RecyclerViewAnimationController {
 
@@ -58,19 +56,43 @@ public class SearchTransitionController extends RecyclerViewAnimationController 
      */
     @Override
     protected void animateToState(boolean goingToSearch, long duration, Runnable onEndRunnable) {
-        super.animateToState(goingToSearch, duration, onEndRunnable);
-        if (!goingToSearch) {
-            mAnimator.addListener(forSuccessCallback(() -> {
-                mAllAppsContainerView.getFloatingHeaderView().setFloatingRowsCollapsed(false);
-                mAllAppsContainerView.getFloatingHeaderView().reset(false /* animate */);
-                mAllAppsContainerView.getAppsRecyclerViewContainer().setTranslationY(0);
-            }));
+        FloatingHeaderView headerView = mAllAppsContainerView.getFloatingHeaderView();
+        boolean showHeader = headerView.usingTabs() || headerView.hasVisibleContent();
+        if (showHeader) {
+            headerView.setVisibility(VISIBLE);
         }
-        mAllAppsContainerView.getFloatingHeaderView().setFloatingRowsCollapsed(true);
-        mAllAppsContainerView.getFloatingHeaderView().setVisibility(VISIBLE);
-        mAllAppsContainerView.getFloatingHeaderView().maybeSetTabVisibility(VISIBLE);
+        headerView.maybeSetTabVisibility(VISIBLE);
         mAllAppsContainerView.getAppsRecyclerViewContainer().setVisibility(VISIBLE);
         getRecyclerView().setVisibility(VISIBLE);
+
+        // LC-Note: Cross-fade A-Z (with suggested apps / tabs header) and Search RV without
+        // collapsing floating rows mid-transition, which previously triggered setupHeader(),
+        // snapped PredictionRowView invisible, and changed RecyclerView top padding on frame 0.
+        float targetProgress = goingToSearch ? 0f : 1f;
+        if (mAnimator != null) {
+            mAnimator.cancel();
+        }
+        mAnimator = ObjectAnimator.ofFloat(this, PROGRESS, targetProgress);
+
+        TimeInterpolator timeInterpolator = getInterpolator();
+        if (timeInterpolator == INSTANT) {
+            duration = 0;
+        }
+
+        mAnimator.addListener(forEndCallback(() -> mAnimator = null));
+        mAnimator.setDuration(duration).setInterpolator(timeInterpolator);
+        mAnimator.addListener(forSuccessCallback(() -> {
+            if (goingToSearch) {
+                getRecyclerView().setAlpha(1f);
+            } else {
+                mAllAppsContainerView.getAppsRecyclerViewContainer().setAlpha(1f);
+                mAllAppsContainerView.getAppsRecyclerViewContainer().setTranslationY(0f);
+                headerView.setAlpha(1f);
+                headerView.setTranslationY(0f);
+            }
+            onEndRunnable.run();
+        }));
+        mAnimator.start();
     }
 
     @Override
@@ -80,33 +102,21 @@ public class SearchTransitionController extends RecyclerViewAnimationController 
 
     @Override
     protected int onProgressUpdated(float searchToAzProgress) {
-        int searchHeight = super.onProgressUpdated(searchToAzProgress);
-
-        FloatingHeaderView headerView = mAllAppsContainerView.getFloatingHeaderView();
-
-        // Add predictions + app divider height to account for predicted apps which will now be in
-        // the Search RV instead of the floating header view. Note `getFloatingRowsHeight` returns 0
-        // when predictions are not shown.
-        int appsTranslationY = searchHeight + headerView.getFloatingRowsHeight();
-
-        if (headerView.usingTabs()) {
-            // Move tabs below the search results, and fade them out in 20% of the animation.
-            headerView.setTranslationY(searchHeight);
-            headerView.setAlpha(clampToProgress(searchToAzProgress, 0.8f, 1f));
-
-            // Account for the additional padding added for the tabs.
-            appsTranslationY +=
-                    headerView.getTabsAdditionalPaddingBottom()
-                            + mAllAppsContainerView.getResources().getDimensionPixelOffset(
-                                    R.dimen.all_apps_tabs_margin_top)
-                            - headerView.getPaddingTop();
-        }
+        float azAlpha = clampToProgress(searchToAzProgress, 0.4f, 1f);
+        float searchAlpha = 1f - clampToProgress(searchToAzProgress, 0f, 0.6f);
 
         View appsContainer = mAllAppsContainerView.getAppsRecyclerViewContainer();
-        appsContainer.setTranslationY(appsTranslationY);
-        // Fade apps out with tabs (in 20% of the total animation).
-        appsContainer.setAlpha(clampToProgress(searchToAzProgress, 0.8f, 1f));
-        return searchHeight;
+        appsContainer.setTranslationY(0f);
+        appsContainer.setAlpha(azAlpha);
+
+        FloatingHeaderView headerView = mAllAppsContainerView.getFloatingHeaderView();
+        if (headerView.getVisibility() == VISIBLE) {
+            headerView.setTranslationY(0f);
+            headerView.setAlpha(azAlpha);
+        }
+
+        getRecyclerView().setAlpha(searchAlpha);
+        return 0;
     }
 
     /**
