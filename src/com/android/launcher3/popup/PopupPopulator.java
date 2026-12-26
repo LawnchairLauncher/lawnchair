@@ -125,6 +125,7 @@ public class PopupPopulator {
             List<ShortcutInfo> shortcuts = new ShortcutRequest(context, user)
                     .withContainer(activity)
                     .query(ShortcutRequest.PUBLISHED);
+                        shortcuts = ShortcutEdits.withHomeScreen(context, shortcuts, activity, user);
                         shortcuts = ShortcutEdits.ordered(context, PopupPopulator.sortAndFilterShortcuts(
                     ShortcutEdits.visible(context, shortcuts)));
             for (int i = shortcuts.size(); i < shortcutViews.size(); i++) {
