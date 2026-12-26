@@ -103,16 +103,18 @@ val isLauncherGlassSupported: Boolean
 
 /**
  * Whether launcher glass has a way to blur: the window compositor, or the cached wallpaper copy,
- * which needs wallpaper access. Without either (API 29 and 30, or a ROM without window blur or
+ * which needs wallpaper access for a static wallpaper and a Shizuku capture for a live one.
+ * Without either (API 29 and 30, or a ROM without window blur or
  * with it turned off in developer options, and no access) the surfaces keep their normal
  * drawables, so the opacity caps and clear layers that assume a blur behind them don't apply.
  */
-fun canBlurLauncherSurfaces(): Boolean = hasCompositorBlur() || (hasWallpaperAccess() && !isLiveWallpaper())
+fun canBlurLauncherSurfaces(): Boolean = hasCompositorBlur() ||
+    if (isLiveWallpaper()) LiveWallpaperCapture.canCapture(LawnchairApp.instance) else hasWallpaperAccess()
 
 /**
  * Whether the wallpaper is live. A live wallpaper animates in its own window and can't be read as
- * an image, so without the compositor nothing can blur it. Cached for a moment: lookups happen
- * while views inflate.
+ * an image, so without the compositor only a Shizuku capture can blur it (LiveWallpaperCapture).
+ * Cached for a moment: lookups happen while views inflate.
  */
 fun isLiveWallpaper(refresh: Boolean = false): Boolean {
     val now = android.os.SystemClock.uptimeMillis()
