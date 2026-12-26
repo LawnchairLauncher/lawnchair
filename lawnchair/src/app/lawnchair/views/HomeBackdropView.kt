@@ -22,7 +22,7 @@ import android.graphics.Canvas
 import android.os.Build
 import android.util.AttributeSet
 import android.view.View
-import android.view.WindowManager
+import app.lawnchair.blur.GlassPowerSave
 import app.lawnchair.theme.blur.HomeBackdrop
 
 /**
@@ -85,7 +85,7 @@ class HomeBackdropView(context: Context, attrs: AttributeSet?) : View(context, a
     }
 
     private fun updateAlpha() {
-        val backdrop = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) HomeBackdrop.current() else null
+        val backdrop = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) HomeBackdrop.current() else null
         val level = when {
             backdrop == null -> 0f
             backdrop.coversWallpaper -> 1f
@@ -96,19 +96,19 @@ class HomeBackdropView(context: Context, attrs: AttributeSet?) : View(context, a
     }
 
     override fun onDraw(canvas: Canvas) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
         val backdrop = HomeBackdrop.current() ?: return
         if (!backdrop.coversWallpaper && !backdrop.coversDepth) return
-        // Battery saver turns window blur off; the wallpaper then shows unblurred, as before.
-        val wm = context.getSystemService(WindowManager::class.java)
-        if (wm?.isCrossWindowBlurEnabled != true) return
+        // Battery saver turns blur off; the wallpaper then shows unblurred, as before. Without
+        // compositor blur (API 29 and 30, unsupported or disabled) this copy is the blur itself.
+        if (GlassPowerSave.isOn(context)) return
         backdrop.drawFull(canvas, this)
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         // Rotation and display changes don't recreate the launcher; the copy must follow.
-        if (oldw != 0 && oldh != 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (oldw != 0 && oldh != 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             HomeBackdrop.current()?.onWindowSizeChanged()
         }
     }

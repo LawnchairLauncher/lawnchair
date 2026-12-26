@@ -244,6 +244,11 @@ public class DepthController extends BaseDepthControllerImpl implements StateHan
                         || BlurTokens.isGlassEnabled(mLauncher))) {
                     ensureDependencies();
                 }
+                // LC: API 29 skips the base path; the cached backdrop still follows the depth.
+                if (!LawnchairQuickstepCompat.ATLEAST_R && mEnableDepth
+                        && HomeBackdrop.current() != null) {
+                    applyBackdropDepthOnly();
+                }
                 if (mLauncher.getStateManager().getState() == LauncherState.NORMAL
                         && !mLauncher.getStateManager().isInTransition()) {
                     clearWorkspaceRenderEffects();

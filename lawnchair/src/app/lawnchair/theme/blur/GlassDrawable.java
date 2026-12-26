@@ -16,6 +16,7 @@
 
 package app.lawnchair.theme.blur;
 
+import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.BitmapShader;
 import android.graphics.BlurMaskFilter;
@@ -55,7 +56,9 @@ import com.android.launcher3.views.BaseDragLayer;
 import java.util.ArrayList;
 
 import app.lawnchair.blur.GlassBlurConfig;
+import app.lawnchair.blur.GlassBlurKt;
 import app.lawnchair.blur.GlassNoise;
+import app.lawnchair.blur.GlassPowerSave;
 
 /**
  * A {@link GradientDrawable} that is frosted glass: it blurs whatever is behind the launcher
@@ -182,10 +185,23 @@ public class GlassDrawable extends GradientDrawable {
         super.setColor(Color.TRANSPARENT);
     }
 
+    /**
+     * {@link GradientDrawable#getCornerRadii()}, or null when only a single corner radius is
+     * set. Up to API 29 the platform method throws instead of returning null in that case.
+     */
+    @Nullable
+    private static float[] cornerRadiiOf(@NonNull GradientDrawable drawable) {
+        try {
+            return drawable.getCornerRadii();
+        } catch (NullPointerException e) {
+            return null;
+        }
+    }
+
     /** Copies the shape of a resolved token drawable, so the glass keeps its corners. */
     public void copyShapeFrom(@NonNull GradientDrawable source) {
         setShape(source.getShape());
-        float[] radii = source.getCornerRadii();
+        float[] radii = cornerRadiiOf(source);
         if (radii != null) {
             setCornerRadii(radii);
         } else {
@@ -421,7 +437,7 @@ public class GlassDrawable extends GradientDrawable {
     }
 
     private float[] resolveRadii(float maxRadius) {
-        float[] radii = getCornerRadii();
+        float[] radii = cornerRadiiOf(this);
         if (radii != null) {
             for (int i = 0; i < 8; i++) mRadii[i] = Math.min(radii[i], maxRadius);
         } else {
@@ -461,14 +477,15 @@ public class GlassDrawable extends GradientDrawable {
      * {@link #HOME_NONE} when the compositor blur should be used instead.
      */
     private int drawHomeBackdrop(@NonNull Canvas canvas, @NonNull Path shape) {
-        if (!mUseHomeBackdrop || Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !isVisible()) {
+        if (!mUseHomeBackdrop || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !isVisible()) {
             return HOME_NONE;
         }
         HomeBackdrop backdrop = HomeBackdrop.current();
         View host = findHost();
         if (backdrop == null || host == null) return HOME_NONE;
-        if (!isWindowBlurEnabled(host)) {
-            // Battery saver: the plain tint, like the compositor path. Redrawn when it returns.
+        if (GlassPowerSave.isOn(host.getContext())) {
+            // Battery saver: the plain tint, like the compositor path. Redrawn when it ends.
+            // Without compositor blur, the copy is drawn anyway; it is the only blur there is.
             backdrop.awaitLoad(host);
             return HOME_NONE;
         }
@@ -487,6 +504,63 @@ public class GlassDrawable extends GradientDrawable {
         // Compositor regions from before the backdrop was ready would still blur.
         if (mBlurHost != null || !mBlurs.isEmpty()) releaseBlur();
         return HOME_DRAWN;
+    }
+
+    /**
+     * Without compositor blur (API 29 and 30, window blur unsupported or turned off, or the hidden
+     * API blocked), blurs with the launcher's own copy of the wallpaper ({@link HomeBackdrop}) and,
+     * for surfaces over launcher content, a blur of that content: RenderEffect on API 31+,
+     * blur-engine's backend on 29 and 30 ({@link ContentBackdrop}). Returns false when that isn't
+     * possible either (battery saver, no wallpaper access, a live wallpaper); the surface then
+     * shows its plain tint.
+     */
+    private boolean drawFallback(@NonNull Canvas canvas, @NonNull Path shape) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !isVisible()
+                || !canvas.isHardwareAccelerated()) {
+            return false;
+        }
+        View host = findHost();
+        if (host == null) return false;
+        Context context = host.getContext();
+        boolean fallback = GlassBlurKt.useGlassFallback(context)
+                || (mBlurFailed && !GlassPowerSave.isOn(context));
+        if (!fallback) return false;
+        HomeBackdrop backdrop = HomeBackdrop.current();
+        if (backdrop == null) return false;
+        if (!backdrop.isReady()) {
+            // Redrawn when it loads.
+            backdrop.awaitLoad(host);
+            return false;
+        }
+        if (!backdrop.drawSlice(canvas, host, shape, mFade, mHostOffsetX, mHostOffsetY)) {
+            return false;
+        }
+        if (mBlurWindowContent) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                drawBackdrop(canvas, shape);
+            } else {
+                View top = findFloatingTop(host);
+                ContentBackdrop content = top == null ? null
+                        : ContentBackdrop.get(context, mBlurRadiusPx);
+                if (content != null) {
+                    content.drawSlice(canvas, host, top, shape, mFade, mHostOffsetX,
+                            mHostOffsetY);
+                }
+            }
+        }
+        return true;
+    }
+
+    /** The drag layer child that holds {@code host}, such as a popup or folder, or null. */
+    @Nullable
+    private static View findFloatingTop(@NonNull View host) {
+        View top = host;
+        ViewParent parent = host.getParent();
+        while (parent instanceof View && !(parent instanceof BaseDragLayer)) {
+            top = (View) parent;
+            parent = parent.getParent();
+        }
+        return parent instanceof BaseDragLayer ? top : null;
     }
 
     /** Draws the compositor blur. Returns false when it isn't available on this canvas. */
@@ -547,8 +621,12 @@ public class GlassDrawable extends GradientDrawable {
      * re-recorded, like {@code GhostView} does, so the copy stays live and cheap to record.
      */
     private void drawBackdrop(@NonNull Canvas canvas, @NonNull Path shape) {
-        if (mBackdropFailed || !(canvas instanceof RecordingCanvas)) return;
-        View host = mBlurHost;
+        if (mBackdropFailed || !(canvas instanceof RecordingCanvas)
+                || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return;
+        }
+        // The fallback draws this without compositor regions, so without a registered host.
+        View host = mBlurHost != null ? mBlurHost : findHost();
         if (host == null) return;
         try {
             collectSources(host);
@@ -704,11 +782,17 @@ public class GlassDrawable extends GradientDrawable {
         // The launcher's own blurred wallpaper is far cheaper than a compositor blur region.
         // While it loads, the surface shows its plain tint and no glass layers.
         int home = drawHomeBackdrop(canvas, shape);
-        boolean blurring = home == HOME_DRAWN
-                || (home == HOME_NONE && drawBlur(canvas, bounds, radii));
-
-        if (blurring && mBlurWindowContent) {
-            drawBackdrop(canvas, shape);
+        boolean blurring;
+        if (home == HOME_DRAWN) {
+            blurring = true;
+        } else if (home == HOME_WAITING) {
+            blurring = false;
+        } else if (drawBlur(canvas, bounds, radii)) {
+            blurring = true;
+            if (mBlurWindowContent) drawBackdrop(canvas, shape);
+        } else {
+            // No compositor blur: the launcher's own copies, or the plain tint.
+            blurring = drawFallback(canvas, shape);
         }
 
         // Without blur (bitmap canvas, window blurs off) the surface looks exactly like its default.
