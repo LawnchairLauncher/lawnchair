@@ -28,6 +28,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.lawnchair.allapps.AppDrawerSearchBarPosition
 import app.lawnchair.animation.FolderAnimationSpeed
 import app.lawnchair.data.Converters
 import app.lawnchair.font.FontCache
@@ -459,6 +460,14 @@ class PreferenceManager2 @Inject constructor(
     val hideAppDrawerSearchBar = preference(
         key = booleanPreferencesKey(name = "hide_app_drawer_search_bar"),
         defaultValue = context.resources.getBoolean(R.bool.config_default_hide_app_drawer_search_bar),
+        onSet = { reloadHelper.recreate() },
+    )
+
+    val appDrawerSearchBarPosition = preference(
+        key = stringPreferencesKey(name = "app_drawer_search_bar_position"),
+        defaultValue = AppDrawerSearchBarPosition.TOP,
+        parse = { AppDrawerSearchBarPosition.fromString(it) ?: AppDrawerSearchBarPosition.TOP },
+        save = { it.name },
         onSet = { reloadHelper.recreate() },
     )
 

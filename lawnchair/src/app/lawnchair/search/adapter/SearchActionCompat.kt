@@ -90,11 +90,32 @@ data class SearchActionCompat(
 
     override fun equals(other: Any?): Boolean = when {
         this === other -> true
+
         other !is SearchActionCompat -> false
-        else -> id == other.id && title == other.title
+
+        else ->
+            id == other.id &&
+                title == other.title &&
+                iconsEqual(icon, other.icon) &&
+                subtitle == other.subtitle &&
+                contentDescription == other.contentDescription &&
+                userHandle == other.userHandle &&
+                intent?.toUri(0) == other.intent?.toUri(0) &&
+                pendingIntent == other.pendingIntent &&
+                bundlesEqual(extras, other.extras)
     }
 
-    override fun hashCode(): Int = Objects.hash(id, title)
+    override fun hashCode(): Int = Objects.hash(
+        id,
+        title,
+        iconHashCode(icon),
+        subtitle,
+        contentDescription,
+        userHandle,
+        intent?.toUri(0),
+        pendingIntent,
+        bundleHashCode(extras),
+    )
 
     /**
      * A builder for search action object.

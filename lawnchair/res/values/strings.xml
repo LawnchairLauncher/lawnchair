@@ -992,6 +992,9 @@
     <string name="pref_category_search">Search</string>
 
     <string name="show_app_search_bar">Show search bar</string>
+    <string name="app_drawer_search_bar_position_label">Search bar position</string>
+    <string name="app_drawer_search_bar_position_top">Top</string>
+    <string name="app_drawer_search_bar_position_bottom">Bottom</string>
     <string name="pref_search_auto_show_keyboard">Automatically show keyboard</string>
 
     <string name="fuzzy_search_title">Fuzzy search</string>

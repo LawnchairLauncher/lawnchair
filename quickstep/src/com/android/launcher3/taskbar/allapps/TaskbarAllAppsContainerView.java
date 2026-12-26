@@ -66,6 +66,11 @@ public class TaskbarAllAppsContainerView extends
     }
 
     @Override
+    public boolean isSearchBarAtBottom() {
+        return false;
+    }
+
+    @Override
     public boolean isInAllApps() {
         // All apps is always open
         return true;

@@ -8,6 +8,7 @@ import androidx.core.util.contains
 import app.lawnchair.allapps.views.SearchItemDecorator
 import app.lawnchair.allapps.views.SearchResultView
 import app.lawnchair.search.adapter.SearchAdapterItem
+import app.lawnchair.search.adapter.SearchTargetCompat
 import com.android.app.search.LayoutType
 import com.android.launcher3.DeviceProfile
 import com.android.launcher3.R
@@ -38,15 +39,20 @@ class LawnchairSearchAdapterProvider(
         append(SEARCH_RESULT_EMPTY_STATE, R.layout.search_result_empty_state)
         append(SEARCH_RESULT_SEARCH_SETTINGS, R.layout.search_result_search_settings)
     }
+    private var latestQuickLaunchTarget: SearchTargetCompat? = null
+    private var boundQuickLaunchTarget: SearchTargetCompat? = null
     private var quickLaunchItem: SearchResultView? = null
         set(value) {
+            val changed = field !== value
             field = value
             appsView.searchUiManager.setFocusedResultTitle(
                 field?.titleText,
                 field?.titleText,
                 field != null,
             )
-            appsView.mSearchRecyclerView.invalidate()
+            if (changed) {
+                appsView.mSearchRecyclerView.invalidate()
+            }
         }
 
     override fun isViewSupported(viewType: Int): Boolean = layoutIdMap.contains(viewType)
@@ -59,8 +65,15 @@ class LawnchairSearchAdapterProvider(
             adapterItem.searchTarget,
             emptyList(),
         )
-        if (itemView.isQuickLaunch) {
+        val isStale = adapterItem.searchTarget.extras.getBoolean(SearchResultView.EXTRA_STALE_RESULT, false)
+        if (!isStale && itemView.isQuickLaunch) {
+            boundQuickLaunchTarget = adapterItem.searchTarget
+            if (latestQuickLaunchTarget == null) {
+                latestQuickLaunchTarget = adapterItem.searchTarget
+            }
             quickLaunchItem = itemView
+        } else if (quickLaunchItem === itemView) {
+            clearHighlightedItem()
         }
     }
 
@@ -92,13 +105,41 @@ class LawnchairSearchAdapterProvider(
 
     override fun getItemsPerRow(viewType: Int, appsPerRow: Int) = if (viewType != SEARCH_RESULT_ICON) 1 else super.getItemsPerRow(viewType, appsPerRow)
 
-    override fun launchHighlightedItem(): Boolean = quickLaunchItem?.launch() ?: false
+    override fun launchHighlightedItem(): Boolean {
+        val item = quickLaunchItem ?: return false
+        val bound = boundQuickLaunchTarget
+        if (bound?.extras?.getBoolean(SearchResultView.EXTRA_STALE_RESULT, false) == true) {
+            return false
+        }
+        val latest = latestQuickLaunchTarget
+        if (latest != null && bound != latest) {
+            return false
+        }
+        return item.launch()
+    }
 
     override fun getHighlightedItem() = quickLaunchItem as View?
 
     override fun clearHighlightedItem() {
         super.clearHighlightedItem()
+        latestQuickLaunchTarget = null
+        boundQuickLaunchTarget = null
         quickLaunchItem = null
+    }
+
+    override fun onSearchResultsUpdated(results: List<BaseAllAppsAdapter.AdapterItem>?) {
+        val nextQuickLaunchTarget = results
+            ?.asSequence()
+            ?.filterIsInstance<SearchAdapterItem>()
+            ?.firstOrNull {
+                it.searchTarget.extras.getBoolean(SearchResultView.EXTRA_QUICK_LAUNCH, false) &&
+                    !it.searchTarget.extras.getBoolean(SearchResultView.EXTRA_STALE_RESULT, false)
+            }
+            ?.searchTarget
+        if (nextQuickLaunchTarget == null || nextQuickLaunchTarget.id != boundQuickLaunchTarget?.id) {
+            clearHighlightedItem()
+        }
+        latestQuickLaunchTarget = nextQuickLaunchTarget
     }
 
     override fun getDecorator() = decorator
