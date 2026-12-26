@@ -30,11 +30,12 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.lawnchair.blur.GLASS_STYLE_LIQUID
 import app.lawnchair.blur.GLASS_STYLE_STANDARD
+import app.lawnchair.blur.hasCompositorBlur
 import app.lawnchair.blur.isGlassBlurSupported
 import app.lawnchair.blur.isLauncherGlassSupported
+import app.lawnchair.blur.isLiveWallpaper
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
-import app.lawnchair.theme.blur.HomeBackdrop
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.components.WallpaperAccessPermissionDialog
 import app.lawnchair.ui.preferences.components.controls.ClickablePreference
@@ -188,7 +189,7 @@ private fun SmootherHomeBlurPreference() {
     val context = LocalContext.current
     // Without compositor blur (Android 10 and 11, or a device without window blur), the copy is
     // the only way launcher glass can blur, so every launcher surface needs the access.
-    val noWindowBlur = remember { !HomeBackdrop.deviceHasWindowBlur(context) }
+    val noWindowBlur = remember { !hasCompositorBlur() }
     val launcherGlass = listOfNotNull(
         prefs.glassSurfaceWallpaper,
         prefs.glassSurfaceDock,
@@ -202,12 +203,18 @@ private fun SmootherHomeBlurPreference() {
     val wallpaperAccess by fileAccessManager.wallpaperAccessState.collectAsStateWithLifecycle()
     val allFilesAccess by fileAccessManager.allFilesAccessState.collectAsStateWithLifecycle()
     var showDialog by remember { mutableStateOf(false) }
+    var liveWallpaper by remember { mutableStateOf(isLiveWallpaper(refresh = true)) }
     LifecycleResumeEffect(Unit) {
         fileAccessManager.refresh()
+        liveWallpaper = isLiveWallpaper(refresh = true)
         onPauseOrDispose { }
     }
 
-    ExpandAndShrink(visible = launcherGlass && wallpaperAccess == FileAccessState.Denied) {
+    // Without the compositor, only the copy of a static wallpaper can be blurred.
+    ExpandAndShrink(visible = launcherGlass && noWindowBlur && liveWallpaper) {
+        WarningPreference(text = stringResource(id = R.string.glass_live_wallpaper_unsupported))
+    }
+    ExpandAndShrink(visible = launcherGlass && wallpaperAccess == FileAccessState.Denied && !(noWindowBlur && liveWallpaper)) {
         ClickablePreference(
             label = stringResource(
                 id = if (noWindowBlur) R.string.glass_wallpaper_access_label else R.string.glass_smoother_home_label,

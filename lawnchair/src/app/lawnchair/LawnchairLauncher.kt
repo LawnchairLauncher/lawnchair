@@ -33,6 +33,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import app.lawnchair.LawnchairApp.Companion.showQuickstepWarningIfNecessary
 import app.lawnchair.blur.canBlurLauncherSurfaces
+import app.lawnchair.blur.isLiveWallpaper
 import app.lawnchair.compat.LawnchairQuickstepCompat
 import app.lawnchair.data.AppDatabase
 import app.lawnchair.data.wallpaper.service.WallpaperService
@@ -516,11 +517,14 @@ class LawnchairLauncher : QuickstepLauncher() {
         refreshPredictionContainersFromModel()
         // Wallpaper access may have been granted in settings since.
         homeBackdrop?.onResume()
-        // Below API 31 glass needs wallpaper access to blur at all, so the surfaces resolved
-        // without it are plain; resolve them again now that it's there.
-        if (!Utilities.ATLEAST_S && !glassBlurAtCreate && prefs.glassBlurEnabled.get()) {
+        // Without compositor blur glass needs wallpaper access to blur at all, so the surfaces
+        // resolved without it are plain; resolve them again now that it's there.
+        // Access or the wallpaper (live or static) may have changed while away, which decides
+        // whether glass can blur here: resolve the surfaces again when it flipped.
+        if (prefs.glassBlurEnabled.get()) {
             FileAccessManager.getInstance(this).refresh()
-            if (canBlurLauncherSurfaces()) recreateIfNotScheduled()
+            isLiveWallpaper(refresh = true)
+            if (canBlurLauncherSurfaces() != glassBlurAtCreate) recreateIfNotScheduled()
         }
 
         dragLayer.viewTreeObserver.addOnDrawListener(
