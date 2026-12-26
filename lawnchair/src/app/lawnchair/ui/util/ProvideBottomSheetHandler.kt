@@ -22,8 +22,12 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -161,7 +165,15 @@ fun ProvideBottomSheetHandler(
                     },
                     scrimColor = if (supportsBlur || glass != null) Color.Transparent else BottomSheetDefaults.ScrimColor,
                 ) {
-                    bottomSheetContent.content()
+                    // ModalBottomSheet consumes the part of the top insets its offset covers, so
+                    // content padding like safeDrawingPadding() would grow as the sheet nears the
+                    // status bar. A sheet tall enough to reach it then keeps moving its own expanded
+                    // position, never settles, and swallows every tap (anchoredDraggable grabs
+                    // touches while it animates). Consume the top inset here so the content's
+                    // padding doesn't depend on where the sheet is.
+                    Box(modifier = Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
+                        bottomSheetContent.content()
+                    }
                 }
             }
         }
