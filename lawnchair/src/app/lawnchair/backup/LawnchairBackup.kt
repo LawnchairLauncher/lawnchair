@@ -13,6 +13,8 @@ import android.widget.Toast
 import androidx.core.graphics.drawable.toBitmap
 import app.lawnchair.LawnchairProto.BackupInfo
 import app.lawnchair.data.AppDatabase
+import app.lawnchair.icons.CustomIconStorage
+import app.lawnchair.icons.picker.IconType
 import app.lawnchair.util.hasFlag
 import app.lawnchair.util.scaleDownTo
 import app.lawnchair.util.scaleDownToDisplaySize
@@ -32,6 +34,7 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.UUID
@@ -77,6 +80,7 @@ class LawnchairBackup(
      */
     suspend fun restore(selectedContents: Int) {
         val handlers = mutableMapOf<String, suspend (InputStream) -> Unit>()
+        val prefixHandlers = mutableMapOf<String, suspend (String, InputStream) -> Unit>()
         val contents = selectedContents and info.contents
         val stageLayout = contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)
         val stagingDir = pendingRestoreDir(context)
@@ -90,6 +94,35 @@ class LawnchairBackup(
                     File(stagingDir, name).outputStream().use { out -> input.copyTo(out) }
                 }
             }
+            val stagedCustomIconsDir = File(stagingDir, CustomIconStorage.CUSTOM_ICONS_DIR_NAME)
+            val stagedCustomIconSourcesDir = File(stagingDir, CustomIconStorage.CUSTOM_ICON_SOURCES_DIR_NAME)
+            var extractedCustomIconFiles = 0
+            var remainingCustomIconBytes = MAX_CUSTOM_ICONS_TOTAL_BYTES
+            val stageCustomIconEntry: (File, String, InputStream) -> Unit = { targetDir, relativeName, input ->
+                if (CustomIconStorage.isBackupFileName(relativeName)) {
+                    extractedCustomIconFiles += 1
+                    if (extractedCustomIconFiles > MAX_CUSTOM_ICON_FILES) {
+                        throw IOException("Backup contains too many custom icon files")
+                    }
+                    if (!targetDir.exists() && !targetDir.mkdirs()) {
+                        throw IOException("Can't create staged custom icon directory: $targetDir")
+                    }
+                    File(targetDir, relativeName).outputStream().use { out ->
+                        val written = copyBounded(
+                            input = input,
+                            output = out,
+                            maxBytes = minOf(MAX_CUSTOM_ICON_FILE_BYTES, remainingCustomIconBytes),
+                        )
+                        remainingCustomIconBytes -= written
+                    }
+                }
+            }
+            prefixHandlers[CUSTOM_ICONS_ZIP_PREFIX] = { relativeName, input ->
+                stageCustomIconEntry(stagedCustomIconsDir, relativeName, input)
+            }
+            prefixHandlers[CUSTOM_ICON_SOURCES_ZIP_PREFIX] = { relativeName, input ->
+                stageCustomIconEntry(stagedCustomIconSourcesDir, relativeName, input)
+            }
         }
         if (contents.hasFlag(INCLUDE_WALLPAPER)) {
             handlers[WALLPAPER_FILE_NAME] = {
@@ -97,7 +130,7 @@ class LawnchairBackup(
                 wallpaperManager.setBitmap(BitmapFactory.decodeStream(it))
             }
         }
-        readZip(handlers)
+        readZip(handlers, prefixHandlers)
         if (stageLayout) {
             withContext(Dispatchers.IO) {
                 File(stagingDir, INFO_FILE_NAME).outputStream().use { info.writeTo(it) }
@@ -108,7 +141,10 @@ class LawnchairBackup(
         }
     }
 
-    private suspend fun readZip(handlers: Map<String, suspend (InputStream) -> Unit>) {
+    private suspend fun readZip(
+        handlers: Map<String, suspend (InputStream) -> Unit>,
+        prefixHandlers: Map<String, suspend (String, InputStream) -> Unit> = emptyMap(),
+    ) {
         withContext(Dispatchers.IO) {
             val pfd = context.contentResolver.openFileDescriptor(uri, "r")!!
             pfd.use {
@@ -118,7 +154,16 @@ class LawnchairBackup(
                         while (true) {
                             entry = zipIs.nextEntry
                             if (entry == null) break
-                            handlers[entry.name]?.invoke(zipIs)
+                            val exactHandler = handlers[entry.name]
+                            if (exactHandler != null) {
+                                exactHandler.invoke(zipIs)
+                            } else {
+                                prefixHandlers.entries.firstOrNull { (prefix, _) ->
+                                    entry.name.startsWith(prefix)
+                                }?.let { (prefix, handler) ->
+                                    handler.invoke(entry.name.removePrefix(prefix), zipIs)
+                                }
+                            }
                         }
                     }
                 }
@@ -137,6 +182,11 @@ class LawnchairBackup(
         const val SCREENSHOT_FILE_NAME = "screenshot.png"
         const val LAUNCHER_DB_FILE_NAME = "launcher.db"
         const val RESTORED_DB_FILE_NAME = "restored.db"
+        private const val CUSTOM_ICONS_ZIP_PREFIX = "${CustomIconStorage.CUSTOM_ICONS_DIR_NAME}/"
+        private const val CUSTOM_ICON_SOURCES_ZIP_PREFIX = "${CustomIconStorage.CUSTOM_ICON_SOURCES_DIR_NAME}/"
+        private const val MAX_CUSTOM_ICON_FILES = 1500
+        private const val MAX_CUSTOM_ICON_FILE_BYTES = 10L * 1024L * 1024L
+        private const val MAX_CUSTOM_ICONS_TOTAL_BYTES = 100L * 1024L * 1024L
 
         private const val TAG = "LawnchairBackup"
         private const val PENDING_RESTORE_DIR_NAME = "pending_restore"
@@ -224,6 +274,11 @@ class LawnchairBackup(
                     showRestoreFailed(context)
                     return
                 }
+                if (!hasAllReferencedCustomIcons(stagingDir)) {
+                    Log.e(TAG, "Not restoring the backup: custom icon files are missing or preferences database can't be read")
+                    showRestoreFailed(context)
+                    return
+                }
                 val infoFile = File(stagingDir, INFO_FILE_NAME)
                 val gridPrefs = gridPreferences(infoFile)
                 getFiles(context, forRestore = true).forEach { (name, destination) ->
@@ -248,6 +303,16 @@ class LawnchairBackup(
                         staged.copyTo(copy, overwrite = true)
                     }
                 }
+                stageCustomIconDirectory(
+                    stagedDir = File(stagingDir, CustomIconStorage.CUSTOM_ICONS_DIR_NAME),
+                    destDir = CustomIconStorage.customIconsDir(context),
+                    replacements = replacements,
+                )
+                stageCustomIconDirectory(
+                    stagedDir = File(stagingDir, CustomIconStorage.CUSTOM_ICON_SOURCES_DIR_NAME),
+                    destDir = CustomIconStorage.customIconSourcesDir(context),
+                    replacements = replacements,
+                )
                 // Move the current files aside: every database, as the restore has always started
                 // from clean databases (this also drops stale -wal/-shm/-journal files that SQLite
                 // would otherwise apply to the restored ones), and the other files being replaced,
@@ -284,7 +349,7 @@ class LawnchairBackup(
                 runCatching { rollBackSwap(context) }.onFailure { Log.e(TAG, "Couldn't roll back the restore", it) }
                 showRestoreFailed(context)
             } finally {
-                replacements.forEach { (copy, _) -> copy.delete() }
+                replacements.forEach { (copy, _) -> copy.deleteRecursively() }
                 // Without its marker, a staging directory that's only partly deleted is never applied.
                 File(stagingDir, PENDING_RESTORE_READY_FILE_NAME).delete()
                 stagingDir.deleteRecursively()
@@ -326,8 +391,10 @@ class LawnchairBackup(
                 return deleteWithMarkerLast(swapDir, SWAP_RETURNED_FILE_NAME)
             }
             Log.w(TAG, "Rolling back a restore that didn't complete")
-            val destinations = getFiles(context, forRestore = true).values
-            destinations.forEach { File(it.path + RESTORING_SUFFIX).delete() }
+            val destinations = getFiles(context, forRestore = true).values +
+                CustomIconStorage.customIconsDir(context) +
+                CustomIconStorage.customIconSourcesDir(context)
+            destinations.forEach { File(it.path + RESTORING_SUFFIX).deleteRecursively() }
             // The finish record of the restore being rolled back must go with it, or the next
             // start would "finish" that restore on the original files.
             if (!clearFinishRecords(context)) {
@@ -339,7 +406,7 @@ class LawnchairBackup(
                 // Every file being replaced had been moved aside, so these can only be restored ones.
                 File(swapDir, SWAP_REPLACED_FILE_NAME).takeIf { it.exists() }?.readLines().orEmpty()
                     .filter { it.isNotBlank() }
-                    .forEach { File(it).delete() }
+                    .forEach { File(it).deleteRecursively() }
                 // With the marker still there, the next attempt would delete these paths again,
                 // after the moved files went back to them.
                 if (!moved.delete()) {
@@ -583,6 +650,92 @@ class LawnchairBackup(
             }
         }
 
+        private fun hasAllReferencedCustomIcons(stagingDir: File): Boolean {
+            val stagedPrefsDb = File(stagingDir, PREFS_DB_FILE_NAME)
+            if (!stagedPrefsDb.exists()) return true
+            val stagedCustomIconsDir = File(stagingDir, CustomIconStorage.CUSTOM_ICONS_DIR_NAME)
+            return try {
+                SQLiteDatabase.openDatabase(stagedPrefsDb.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+                    val hasTable = db.rawQuery(
+                        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND LOWER(name) = 'iconoverride'",
+                        null,
+                    ).use { it.moveToFirst() }
+                    if (!hasTable) return true
+                    db.rawQuery(
+                        "SELECT drawableName FROM IconOverride WHERE type IN (?, ?)",
+                        arrayOf(IconType.CustomImage.name, IconType.CustomImageAdaptive.name),
+                    ).use { cursor ->
+                        while (cursor.moveToNext()) {
+                            val fileName = cursor.getString(0) ?: return false
+                            if (!CustomIconStorage.isBackupFileName(fileName)) return false
+                            if (!File(stagedCustomIconsDir, fileName).isFile) return false
+                        }
+                    }
+                    true
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to validate staged custom icon references", e)
+                false
+            }
+        }
+
+        private fun validateCustomIconExportEntries(entries: List<Pair<String, File>>) {
+            if (entries.size > MAX_CUSTOM_ICON_FILES) {
+                throw IOException("Backup contains too many custom icon files")
+            }
+            var totalBytes = 0L
+            entries.forEach { (_, file) ->
+                val size = file.length()
+                if (size > MAX_CUSTOM_ICON_FILE_BYTES) {
+                    throw IOException("Custom icon entry exceeds size limit")
+                }
+                totalBytes += size
+                if (totalBytes > MAX_CUSTOM_ICONS_TOTAL_BYTES) {
+                    throw IOException("Custom icon backup exceeds total size limit")
+                }
+            }
+        }
+
+        private fun copyBounded(
+            input: InputStream,
+            output: OutputStream,
+            maxBytes: Long,
+        ): Long {
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            var total = 0L
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                total += read
+                if (total > maxBytes) {
+                    throw IOException("Custom icon entry exceeds size limit")
+                }
+                output.write(buffer, 0, read)
+            }
+            return total
+        }
+
+        private fun stageCustomIconDirectory(
+            stagedDir: File,
+            destDir: File,
+            replacements: MutableList<Pair<File, File>>,
+        ) {
+            if (!stagedDir.isDirectory && !destDir.exists()) return
+            val copyDir = File(destDir.path + RESTORING_SUFFIX)
+            replacements += copyDir to destDir
+            copyDir.deleteRecursively()
+            copyDir.mkdirs()
+            if (stagedDir.isDirectory) {
+                val staged = stagedDir.listFiles()
+                    ?: throw IOException("Can't list $stagedDir")
+                staged
+                    .filter { it.isFile && CustomIconStorage.isBackupFileName(it.name) }
+                    .forEach { file ->
+                        file.copyTo(File(copyDir, file.name), overwrite = true)
+                    }
+            }
+        }
+
         private fun swapDir(context: Context) = File(context.filesDir, SWAP_DIR_NAME)
 
         private fun databasesDir(context: Context) = context.getDatabasePath(LAUNCHER_DB_FILE_NAME).parentFile!!
@@ -591,9 +744,6 @@ class LawnchairBackup(
 
         @SuppressLint("MissingPermission")
         suspend fun create(context: Context, contents: Int, screenshotBitmap: Bitmap, fileUri: Uri) {
-            // Room keeps recent changes (e.g. app drawer folders, icon overrides) in its
-            // write-ahead log until a checkpoint; write them into the database file it backs up.
-            AppDatabase.INSTANCE.get(context).checkpoint()
             val idp = LauncherAppState.getIDP(context)
             val createdAt = Timestamp.newBuilder()
                 .setSeconds(System.currentTimeMillis() / 1000)
@@ -610,30 +760,75 @@ class LawnchairBackup(
                 .setPreviewDarkText(wallpaperSupportsDarkText)
                 .build()
 
-            val pfd = context.contentResolver.openFileDescriptor(fileUri, "w")!!
-            withContext(Dispatchers.IO) {
-                pfd.use {
-                    ZipOutputStream(FileOutputStream(pfd.fileDescriptor).buffered()).use { out ->
-                        out.putNextEntry(ZipEntry(INFO_FILE_NAME))
-                        info.writeTo(out)
+            CustomIconStorage.withBackupLock {
+                val appDatabase = AppDatabase.INSTANCE.get(context)
+                // Room keeps recent changes (e.g. app drawer folders, icon overrides) in its
+                // write-ahead log until a checkpoint; write them into the database file it backs up.
+                appDatabase.checkpoint()
+                val referencedCustomIcons = if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
+                    appDatabase.iconOverrideDao().getAll()
+                        .asSequence()
+                        .map { it.iconPickerItem }
+                        .filter { it.type.isCustomImage }
+                        .map { it.drawableName }
+                        .filter { CustomIconStorage.isBackupFileName(it) }
+                        .toSet()
+                } else {
+                    emptySet()
+                }
+                withContext(Dispatchers.IO) {
+                    val customIconEntries = buildList {
+                        referencedCustomIcons.forEach { fileName ->
+                            CustomIconStorage.resolveFile(context, fileName)
+                                ?.takeIf { it.isFile }
+                                ?.let { add("$CUSTOM_ICONS_ZIP_PREFIX${it.name}" to it) }
+                            CustomIconStorage.resolveSourceFile(context, fileName)
+                                ?.takeIf { it.isFile }
+                                ?.let { add("$CUSTOM_ICON_SOURCES_ZIP_PREFIX${it.name}" to it) }
+                            CustomIconStorage.resolveMetaFile(context, fileName)
+                                ?.takeIf { it.isFile }
+                                ?.let { add("$CUSTOM_ICON_SOURCES_ZIP_PREFIX${it.name}" to it) }
+                        }
+                    }
+                    validateCustomIconExportEntries(customIconEntries)
 
-                        if (contents.hasFlag(INCLUDE_WALLPAPER)) {
-                            val wallpaperManager = WallpaperManager.getInstance(context)
-                            val wallpaperBitmap = wallpaperManager.drawable?.toBitmap()
-                            if (wallpaperBitmap != null) {
-                                out.putNextEntry(ZipEntry(WALLPAPER_FILE_NAME))
-                                wallpaperBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                    val pfd = context.contentResolver.openFileDescriptor(fileUri, "w")!!
+                    pfd.use {
+                        ZipOutputStream(FileOutputStream(pfd.fileDescriptor).buffered()).use { out ->
+                            out.putNextEntry(ZipEntry(INFO_FILE_NAME))
+                            info.writeTo(out)
+
+                            if (contents.hasFlag(INCLUDE_WALLPAPER)) {
+                                val wallpaperManager = WallpaperManager.getInstance(context)
+                                val wallpaperBitmap = wallpaperManager.drawable?.toBitmap()
+                                if (wallpaperBitmap != null) {
+                                    out.putNextEntry(ZipEntry(WALLPAPER_FILE_NAME))
+                                    wallpaperBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                                }
                             }
-                        }
-                        if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
-                            out.putNextEntry(ZipEntry(SCREENSHOT_FILE_NAME))
-                            screenshotBitmap.compress(Bitmap.CompressFormat.PNG, 85, out)
-                        }
+                            if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
+                                out.putNextEntry(ZipEntry(SCREENSHOT_FILE_NAME))
+                                screenshotBitmap.compress(Bitmap.CompressFormat.PNG, 85, out)
+                            }
 
-                        getFiles(context, forRestore = false).entries.forEach {
-                            if (!it.value.exists()) return@forEach
-                            out.putNextEntry(ZipEntry(it.key))
-                            it.value.inputStream().use { input -> input.copyTo(out) }
+                            getFiles(context, forRestore = false).entries.forEach {
+                                if (!it.value.exists()) return@forEach
+                                out.putNextEntry(ZipEntry(it.key))
+                                it.value.inputStream().use { input -> input.copyTo(out) }
+                            }
+
+                            var remainingCustomIconBytes = MAX_CUSTOM_ICONS_TOTAL_BYTES
+                            customIconEntries.forEach { (entryName, file) ->
+                                out.putNextEntry(ZipEntry(entryName))
+                                file.inputStream().use { input ->
+                                    val written = copyBounded(
+                                        input = input,
+                                        output = out,
+                                        maxBytes = minOf(MAX_CUSTOM_ICON_FILE_BYTES, remainingCustomIconBytes),
+                                    )
+                                    remainingCustomIconBytes -= written
+                                }
+                            }
                         }
                     }
                 }

@@ -217,6 +217,14 @@ data class SelectIcon(
 data class IconPicker(val packageName: String = "") : PreferenceRoute
 
 @Serializable
+data class CustomIconCrop(
+    val base64Uri: String = "",
+    val existingFileName: String? = null,
+    val initialMaskToShape: Boolean? = null,
+    val initialLabel: String? = null,
+) : PreferenceRoute
+
+@Serializable
 data class ColorSelection(val prefKey: String) : PreferenceRoute
 
 @Serializable

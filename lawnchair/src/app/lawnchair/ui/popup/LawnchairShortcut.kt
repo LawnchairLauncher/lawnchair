@@ -211,7 +211,7 @@ class LawnchairShortcut {
                         launcher,
                         adaptiveIcon,
                         appInfo.bitmap,
-                    )?.let {
+                    )?.takeIf { it !== adaptiveIcon }?.let {
                         icon = it
                     }
                 }

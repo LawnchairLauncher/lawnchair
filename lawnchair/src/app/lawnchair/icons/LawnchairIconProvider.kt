@@ -159,6 +159,10 @@ class LawnchairIconProvider @Inject constructor(
         val systemIcon = super.getIcon(info, appInfo, iconDpi)
         val baseIcon = iconPackIcon ?: systemIcon
 
+        if (iconEntry?.type?.isCustomImage == true && iconPackIcon != null) {
+            return baseIcon
+        }
+
         if (prefs.forceIconMonochrome.get() && baseIcon !is ClockDrawableWrapper) {
             return iconPackIcon?.let {
                 ExtendedBitmapDrawable.withMonochromeSource(

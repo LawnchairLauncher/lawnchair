@@ -3,10 +3,12 @@ package app.lawnchair.ui.preferences.navigation
 import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -28,6 +30,7 @@ import app.lawnchair.ui.preferences.components.search.SearchProviderPreferenceSc
 import app.lawnchair.ui.preferences.destinations.AppDrawerFoldersPreference
 import app.lawnchair.ui.preferences.destinations.AppDrawerPreferences
 import app.lawnchair.ui.preferences.destinations.BackupAndRestorePreference
+import app.lawnchair.ui.preferences.destinations.CustomIconCropPreference
 import app.lawnchair.ui.preferences.destinations.CustomIconShapePreference
 import app.lawnchair.ui.preferences.destinations.DebugMenuPreferences
 import app.lawnchair.ui.preferences.destinations.DismissedPredictionAppsPreferences
@@ -59,6 +62,7 @@ import app.lawnchair.ui.preferences.destinations.icons.AdvancedIconPreferences
 import app.lawnchair.ui.preferences.destinations.icons.IconPackPreferences
 import app.lawnchair.ui.preferences.destinations.icons.ThemedIconsPreferences
 import com.android.launcher3.util.ComponentKey
+import java.util.Base64
 import soup.compose.material.motion.animation.materialSharedAxisXIn
 import soup.compose.material.motion.animation.materialSharedAxisXOut
 import soup.compose.material.motion.animation.rememberSlideDistance
@@ -230,6 +234,22 @@ fun PreferenceNavigation(
         composable<IconPicker> { backStackEntry ->
             val args: IconPicker = backStackEntry.toRoute()
             IconPickerPreference(packageName = args.packageName)
+        }
+        composable<CustomIconCrop> { backStackEntry ->
+            val args: CustomIconCrop = backStackEntry.toRoute()
+            val imageUri = remember(args.base64Uri) {
+                args.base64Uri.takeIf { it.isNotEmpty() }?.let { encoded ->
+                    runCatching {
+                        String(Base64.getUrlDecoder().decode(encoded)).toUri()
+                    }.getOrNull()
+                }
+            }
+            CustomIconCropPreference(
+                imageUri = imageUri,
+                existingFileName = args.existingFileName,
+                initialMaskToShape = args.initialMaskToShape,
+                initialLabel = args.initialLabel,
+            )
         }
 
         composable<ExperimentalFeatures>(
