@@ -60,6 +60,20 @@ fun AdvancedIconPreferences(
             )
         }
 
+        PreferenceGroup(heading = stringResource(id = R.string.icon_pack)) {
+            // Restyled icons would lose their monochrome layer, so this is off with themed icons.
+            val monochromeIcons = prefs.themedIcons.getAdapter().state.value ||
+                prefs.forceIconMonochrome.getAdapter().state.value
+            SwitchPreference(
+                adapter = prefs.iconPackFallback.getAdapter(),
+                label = stringResource(id = R.string.icon_pack_fallback_label),
+                description = stringResource(
+                    id = if (monochromeIcons) R.string.icon_pack_fallback_unavailable else R.string.icon_pack_fallback_description,
+                ),
+                enabled = !monochromeIcons,
+            )
+        }
+
         PreferenceGroup(
             heading = stringResource(R.string.auto_adaptive_icons_label),
             description = stringResource(id = (R.string.adaptive_icon_background_description)),
