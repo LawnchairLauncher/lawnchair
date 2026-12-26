@@ -3,6 +3,7 @@ package com.google.android.libraries.launcherclient;
 import android.annotation.SuppressLint;
 import android.content.ComponentName;
 import android.content.Context;
+import android.os.Build;
 import android.os.IBinder;
 
 import java.lang.ref.WeakReference;
@@ -22,7 +23,10 @@ public class LauncherClientService extends BaseClientService {
     }
 
     private LauncherClientService(Context context) {
-        super(context, Context.BIND_AUTO_CREATE | Context.BIND_WAIVE_PRIORITY);
+        // Android 14+: registers our uid as a BAL-opt-in client of the feed service, so a provider
+        // rendering in our window may start link intents (BAL_ALLOW_BOUND_BY_FOREGROUND).
+        super(context, Context.BIND_AUTO_CREATE | Context.BIND_WAIVE_PRIORITY
+                | (Build.VERSION.SDK_INT >= 34 ? Context.BIND_ALLOW_ACTIVITY_STARTS : 0));
     }
 
     public final void setStopped(boolean stopped) {

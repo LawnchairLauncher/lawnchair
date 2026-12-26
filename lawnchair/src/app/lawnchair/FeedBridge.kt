@@ -33,6 +33,7 @@ import com.android.launcher3.BuildConfig
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
 import com.kieronquinn.app.smartspacer.sdk.SmartspacerConstants
+import java.util.Collections
 
 class FeedBridge(private val context: Context) {
 
@@ -126,7 +127,19 @@ class FeedBridge(private val context: Context) {
     }
 
     private inner class CustomBridgeInfo(packageName: String) : BridgeInfo(packageName, 0) {
-        override val signatureHash = whitelist[packageName]?.toInt() ?: -1
+        override val signatureHash: Int
+            get() {
+                val cached = whitelist[packageName]
+                if (cached != null) return cached.toInt()
+                if (packageName in dynamicWhitelistPackages) {
+                    val refreshed = getSignatureHash(context, packageName)
+                    if (refreshed != null) {
+                        whitelist[packageName] = refreshed
+                        return refreshed.toInt()
+                    }
+                }
+                return -1
+            }
         val ignoreWhitelist = prefs.ignoreFeedWhitelist.get()
         override fun isSigned(): Boolean {
             if (signatureHash == -1 && Utilities.ATLEAST_P) {
@@ -154,18 +167,40 @@ class FeedBridge(private val context: Context) {
     ) {
         private const val TAG = "FeedBridge"
         private const val OVERLAY_ACTION = "com.android.launcher3.WINDOW_OVERLAY"
+        const val REVANCED_GSA_PACKAGE = "app.revanced.android.googlequicksearchbox"
 
-        private val whitelist = mutableMapOf<String, Long?>()
+        @JvmField
+        val dynamicWhitelistPackages = setOf(
+            REVANCED_GSA_PACKAGE,
+            "com.saulhdev.neofeed",
+            "com.nyancatlabs.whisper",
+        )
+
+        private val whitelist = Collections.synchronizedMap(mutableMapOf<String, Long?>())
 
         fun initializeWhitelist(context: Context) {
-            whitelist["com.saulhdev.neofeed"] = getSignatureHash(context, "com.saulhdev.neofeed")
-            whitelist["com.nyancatlabs.whisper"] = getSignatureHash(context, "com.nyancatlabs.whisper")
+            refreshSignatures(context)
             whitelist["ua.itaysonlab.homefeeder"] = 0x887456ed
             whitelist["launcher.libre.dev"] = 0x2e9dbab5
             whitelist[SmartspacerConstants.SMARTSPACER_PACKAGE_NAME] = 0x15c6e36f
             whitelist["amirz.aidlbridge"] = 0xb662cc2f
             whitelist["com.google.android.googlequicksearchbox"] = 0xe3ca78d8
             whitelist["com.google.android.apps.nexuslauncher"] = 0xb662cc2f
+        }
+
+        @JvmStatic
+        fun refreshSignature(context: Context, packageName: String?) {
+            if (packageName != null && packageName in dynamicWhitelistPackages) {
+                whitelist[packageName] = getSignatureHash(context, packageName)
+            }
+        }
+
+        /** Re-reads dynamic certificates; the install receiver is unregistered while the activity is gone. */
+        @JvmStatic
+        fun refreshSignatures(context: Context) {
+            dynamicWhitelistPackages.forEach { pkg ->
+                whitelist[pkg] = getSignatureHash(context, pkg)
+            }
         }
 
         fun getAvailableProviders(context: Context) = context.packageManager
