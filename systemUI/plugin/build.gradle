@@ -3,10 +3,10 @@ plugins {
 }
 
 android {
-    buildToolsVersion "37.0.0"
-    namespace "com.android.systemui.plugins"
+    buildToolsVersion = "37.0.0"
+    namespace = "com.android.systemui.plugins"
     buildFeatures {
-        aidl true
+        aidl = true
     }
     sourceSets {
         main {
