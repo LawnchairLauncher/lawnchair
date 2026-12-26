@@ -173,7 +173,7 @@ object FirstScreenBroadcastHelper {
     private fun createPendingItemsMap(
         userKeyToSessionMap: Map<PackageUserKey, SessionInfo>?
     ): Map<String, Set<String>> {
-        // Java callers may pass null when no install sessions were cached (e.g. on
+        // LC-Note: Java callers may pass null when no install sessions were cached (e.g. on
         // API levels below V); treat that as "no pending items" instead of crashing.
         if (userKeyToSessionMap == null) return emptyMap()
         val myUser = Process.myUserHandle()
@@ -360,4 +360,3 @@ object FirstScreenBroadcastHelper {
         }
     }
 }
-
