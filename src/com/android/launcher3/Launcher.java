@@ -1646,9 +1646,13 @@ public class Launcher extends StatefulActivity<LauncherState>
                 boolean useDefaultOnReturn = mWorkspace.isDefaultHomePageEverywhereEnabled();
                 if ((shouldMoveToDefaultScreen || useDefaultOnReturn)
                         && !mWorkspace.isHandlingTouch()) {
+                    // LC-Note: Home also returns the dock to its default page. That move
+                    // counts as the Home action, so the home tap gesture does not run with it.
+                    boolean dockMoved = mHotseat != null
+                            && mHotseat.getPagedView().snapToDefaultPage();
                     if (mWorkspace.getNextPage() != mWorkspace.getDefaultPage()) {
                         mWorkspace.post(mWorkspace::moveToDefaultScreen);
-                    } else if (shouldMoveToDefaultScreen) {
+                    } else if (shouldMoveToDefaultScreen && !dockMoved) {
                         handleHomeTap();
                     }
                 }
