@@ -142,6 +142,7 @@ private fun LawnchairSmartspaceSettings(
                 }
         }
         app.lawnchair.smartspace.provider.WeatherCityPreference()
+        app.lawnchair.smartspace.StackedClockPreference()
         SmartspaceDateAndTimePreferences()
     }
 }
