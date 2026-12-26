@@ -45,6 +45,7 @@ import com.android.launcher3.icons.LauncherIconProvider
 import com.android.launcher3.util.ComponentKey
 import com.android.launcher3.util.SafeCloseable
 import javax.inject.Inject
+import org.json.JSONArray
 import org.xmlpull.v1.XmlPullParser
 
 @LauncherAppSingleton
@@ -251,14 +252,17 @@ class LawnchairIconProvider @Inject constructor(
     }
 
     private fun getPackageCustomLabelState(packageName: String, user: UserHandle): String {
-        return prefs.customAppName.get().asSequence()
+        val entries = prefs.customAppName.get().entries
             .filter { (key, _) ->
                 key.componentName.packageName == packageName && key.user == user
             }
             .sortedBy { it.key.componentName.className }
-            .joinToString(";") { (key, label) ->
-                "${key.componentName.className}=$label"
+        if (entries.isEmpty()) return ""
+        return JSONArray().apply {
+            entries.forEach { (key, label) ->
+                put(JSONArray().put(key.componentName.className).put(label))
             }
+        }.toString()
     }
 
     override fun getThemeDataForPackage(packageName: String?): ThemeData? {
