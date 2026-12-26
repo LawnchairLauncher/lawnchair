@@ -62,6 +62,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import app.lawnchair.theme.blur.GlassDrawable;
+
 /**
  * Extension of {@link AbstractFloatingView} with common methods for sliding in from bottom.
  *
@@ -521,6 +523,8 @@ public abstract class AbstractSlideInView<T extends Context & ActivityContext>
         View view = new View(context);
         view.forceHasOverlappingRendering(false);
         view.setBackgroundColor(bgColor);
+        // LC: A glass sheet blurs what's behind it; its own scrim isn't part of that.
+        GlassDrawable.excludeFromBackdrop(view);
 
         BaseDragLayer.LayoutParams lp = new BaseDragLayer.LayoutParams(MATCH_PARENT, MATCH_PARENT);
         lp.ignoreInsets = true;
