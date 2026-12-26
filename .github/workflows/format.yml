@@ -1,0 +1,35 @@
+name: Format code
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ Shortcut-edit ]
+    paths: [ '.github/workflows/format.yml' ]
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: Shortcut-edit
+          submodules: true
+      - uses: actions/setup-java@v6
+        with:
+          distribution: 'zulu'
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew spotlessApply
+      - name: Save the formatted files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet --ignore-submodules; then
+            echo "Nothing to format"
+          else
+            git commit -am "Apply code formatting"
+            git push origin HEAD:Shortcut-edit
+          fi
