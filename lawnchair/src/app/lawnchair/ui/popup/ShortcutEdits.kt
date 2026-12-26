@@ -9,14 +9,23 @@ import android.content.pm.ShortcutInfo
 import android.os.Process
 import android.os.UserHandle
 import android.view.ContextThemeWrapper
+import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import app.lawnchair.LawnchairLauncher
+import app.lawnchair.preferences2.PreferenceManager2
+import app.lawnchair.preferences2.firstCached
+import com.android.launcher3.AbstractFloatingView
+import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APPLICATION
+import com.android.launcher3.R
 import com.android.launcher3.model.data.ItemInfo
+import com.android.launcher3.popup.SystemShortcut
 
 /** User edits (hide, rename, reorder, turn off) for app shortcuts. */
 object ShortcutEdits {
@@ -25,6 +34,55 @@ object ShortcutEdits {
     private const val SLOTS = 4
     private const val FLAGS =
         ShortcutQuery.FLAG_MATCH_MANIFEST or ShortcutQuery.FLAG_MATCH_DYNAMIC
+
+    /** The button in the long-press icon strip. */
+    val EDIT =
+        SystemShortcut.Factory { activity: LawnchairLauncher, itemInfo: ItemInfo, originalView: View ->
+            val component = itemInfo.targetComponent
+            val locked = PreferenceManager2.getInstance(activity).lockHomeScreen.firstCached()
+            if (locked || component == null || itemInfo.itemType != ITEM_TYPE_APPLICATION) {
+                null
+            } else {
+                Edit(activity, itemInfo, originalView, component)
+            }
+        }
+
+    class Edit(
+        private val launcher: LawnchairLauncher,
+        itemInfo: ItemInfo,
+        originalView: View,
+        private val component: ComponentName,
+    ) : SystemShortcut<LawnchairLauncher>(
+        R.drawable.ic_edit_shortcuts,
+        R.string.action_edit_shortcuts,
+        launcher,
+        itemInfo,
+        originalView,
+    ) {
+        override fun onClick(v: View) {
+            AbstractFloatingView.closeAllOpenViews(launcher)
+            showEditor(launcher, component, mItemInfo.user)
+        }
+    }
+
+    /** Shrinks the icons in the strip so they all fit in the popup's width. */
+    @JvmStatic
+    fun fitStrip(strip: ViewGroup?, width: Int) {
+        if (strip == null) return
+        val icons = (0 until strip.childCount)
+            .map { strip.getChildAt(it) }
+            .filterIsInstance<ImageView>()
+        if (icons.isEmpty()) return
+        val each = width / icons.size
+        val glyph = (20 * strip.resources.displayMetrics.density).toInt()
+        val side = ((each - glyph) / 2).coerceAtLeast(0)
+        icons.forEach {
+            if (it.layoutParams.width > each) {
+                it.layoutParams.width = each
+                it.setPadding(side, it.paddingTop, side, it.paddingBottom)
+            }
+        }
+    }
 
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
