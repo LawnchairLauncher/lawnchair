@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +56,22 @@ fun AppShortcutsPreferences(
         modifier = modifier,
     ) {
         if (component == null) AppList() else AppDetail(component, user)
+    }
+}
+
+@Composable
+fun DockSuggestionsSwitch() {
+    val context = LocalContext.current
+    var on by remember { mutableStateOf(ShortcutEdits.dockSuggestions(context)) }
+    PreferenceGroup {
+        SwitchPreference(
+            checked = on,
+            onCheckedChange = {
+                on = it
+                ShortcutEdits.setDockSuggestions(context, it)
+            },
+            label = "App suggestions in empty dock spaces",
+        )
     }
 }
 
@@ -115,9 +132,12 @@ private fun AppList() {
 @Composable
 private fun AppDetail(app: ComponentName, user: UserHandle) {
     val context = LocalContext.current
-    val byId = remember { ShortcutEdits.shortcuts(context, app, user).associateBy { it.id } }
-    var order by remember { mutableStateOf(byId.keys.toList()) }
-    val defaults = remember { byId.values.sortedBy { it.rank }.map { it.id } }
+    var home by remember { mutableStateOf(ShortcutEdits.isHomeScreenOn(context, app, user)) }
+    val byId = remember(home) {
+        ShortcutEdits.shortcuts(context, app, user).associateBy { it.id }
+    }
+    var order by remember(home) { mutableStateOf(byId.keys.toList()) }
+    val defaults = remember(home) { byId.values.sortedBy { it.rank }.map { it.id } }
     var on by remember { mutableStateOf(ShortcutEdits.isAppOn(context, app, user)) }
     var changes by remember { mutableIntStateOf(0) }
     var renaming by remember { mutableStateOf<ShortcutInfo?>(null) }
@@ -131,37 +151,47 @@ private fun AppDetail(app: ComponentName, user: UserHandle) {
             },
             label = "Show shortcuts for this app",
         )
+        SwitchPreference(
+            checked = home,
+            onCheckedChange = {
+                ShortcutEdits.setHomeScreenOn(context, app, user, it)
+                home = it
+            },
+            label = "Include home screen shortcuts",
+        )
     }
 
-    ReorderablePreferenceGroup(
-        label = "Hold a handle and drag to reorder",
-        items = order,
-        defaultList = defaults,
-        onOrderChange = { new ->
-            order = new
-            ShortcutEdits.saveOrder(context, new.mapNotNull { byId[it] })
-        },
-    ) { id, _, _ ->
-        val shortcut = byId.getValue(id)
-        val interactionSource = remember { MutableInteractionSource() }
-        ReorderableSwitchPreference(
-            label = remember(changes, id) { ShortcutEdits.name(context, shortcut) },
-            description = null,
-            checked = remember(changes, id) { ShortcutEdits.isShown(context, shortcut) },
-            onCheckedChange = {
-                ShortcutEdits.setShown(context, shortcut, it)
-                changes++
+    key(home) {
+        ReorderablePreferenceGroup(
+            label = "Hold a handle and drag to reorder",
+            items = order,
+            defaultList = defaults,
+            onOrderChange = { new ->
+                order = new
+                ShortcutEdits.saveOrder(context, new.mapNotNull { byId[it] })
             },
-            dragHandle = {
-                ReorderableDragHandle(
-                    scope = this,
-                    interactionSource = interactionSource,
-                    isDraggable = true,
-                )
-            },
-            enabled = on,
-            interactionSource = interactionSource,
-        )
+        ) { id, _, _ ->
+            val shortcut = byId[id] ?: return@ReorderablePreferenceGroup
+            val interactionSource = remember { MutableInteractionSource() }
+            ReorderableSwitchPreference(
+                label = remember(changes, id) { ShortcutEdits.name(context, shortcut) },
+                description = null,
+                checked = remember(changes, id) { ShortcutEdits.isShown(context, shortcut) },
+                onCheckedChange = {
+                    ShortcutEdits.setShown(context, shortcut, it)
+                    changes++
+                },
+                dragHandle = {
+                    ReorderableDragHandle(
+                        scope = this,
+                        interactionSource = interactionSource,
+                        isDraggable = true,
+                    )
+                },
+                enabled = on,
+                interactionSource = interactionSource,
+            )
+        }
     }
 
     PreferenceGroup(heading = "Rename") {
