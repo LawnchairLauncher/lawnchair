@@ -30,6 +30,8 @@ import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 
 data class CustomIconCropState(
@@ -46,6 +48,12 @@ data class EditableCustomIcon(
 object CustomIconStorage {
 
     private const val TAG = "CustomIconStorage"
+
+    private val backupMutex = Mutex()
+
+    suspend fun <T> withBackupLock(block: suspend () -> T): T = backupMutex.withLock {
+        block()
+    }
 
     const val CUSTOM_ICONS_DIR_NAME = "custom_icons"
     const val CUSTOM_ICON_SOURCES_DIR_NAME = "custom_icon_sources"
@@ -122,20 +130,22 @@ object CustomIconStorage {
         existingFileName: String? = null,
     ): String {
         val fileName = saveBitmap(context, croppedBitmap)
-        runCatching {
+        try {
             val sourcesDir = customIconSourcesDir(context)
-            if (sourcesDir.exists() || sourcesDir.mkdirs()) {
-                val targetSource = File(sourcesDir, fileName)
-                val existingSource = existingFileName?.let { resolveSourceFile(context, it) }?.takeIf { it.isFile }
-                if (existingSource != null) {
-                    existingSource.copyTo(targetSource, overwrite = true)
-                } else {
-                    writeBitmapPng(targetSource, sourceBitmap)
-                }
-                writeCropState(context, fileName, cropState)
+            if (!sourcesDir.exists() && !sourcesDir.mkdirs()) {
+                throw IOException("Failed to create custom icon sources directory: ${sourcesDir.path}")
             }
-        }.onFailure {
-            Log.w(TAG, "Failed to persist editable source for $fileName", it)
+            val targetSource = File(sourcesDir, fileName)
+            val existingSource = existingFileName?.let { resolveSourceFile(context, it) }?.takeIf { it.isFile }
+            if (existingSource != null) {
+                existingSource.copyTo(targetSource, overwrite = true)
+            } else {
+                writeBitmapPng(targetSource, sourceBitmap)
+            }
+            writeCropState(context, fileName, cropState)
+        } catch (t: Throwable) {
+            deleteFile(context, fileName)
+            throw t
         }
         return fileName
     }
@@ -160,8 +170,10 @@ object CustomIconStorage {
         }
     }
 
+    @Throws(IOException::class)
     private fun writeCropState(context: Context, fileName: String, cropState: CustomIconCropState) {
-        val metaFile = resolveMetaFile(context, fileName) ?: return
+        val metaFile = resolveMetaFile(context, fileName)
+            ?: throw IOException("Invalid custom icon file name: $fileName")
         val json = JSONObject().apply {
             put("zoom", cropState.zoom.toDouble())
             put("offsetX", cropState.offsetX.toDouble())
@@ -465,7 +477,8 @@ object CustomIconStorage {
 
     internal fun calculateInSampleSize(width: Int, height: Int, maxDimension: Int): Int {
         var sampleSize = 1
-        while (width / (sampleSize * 2) >= maxDimension && height / (sampleSize * 2) >= maxDimension) {
+        val largest = max(width, height)
+        while (largest / (sampleSize * 2) >= maxDimension) {
             sampleSize *= 2
         }
         return sampleSize

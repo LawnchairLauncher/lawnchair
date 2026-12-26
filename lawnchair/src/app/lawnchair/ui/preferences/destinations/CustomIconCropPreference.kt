@@ -90,10 +90,13 @@ import com.android.launcher3.R
 import com.android.launcher3.Utilities
 import com.android.launcher3.util.MSDLPlayerWrapper
 import com.google.android.msdl.data.model.MSDLToken
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -219,46 +222,60 @@ fun CustomIconCropPreference(
                     enabled = state != null && !isSaving,
                     onClick = {
                         val current = state ?: return@Button
+                        val cropSnapshot = CustomIconCropState(
+                            zoom = zoom,
+                            offsetX = offsetX,
+                            offsetY = offsetY,
+                        )
+                        val maskSnapshot = maskToShape
                         isSaving = true
                         scope.launch {
-                            val result = runCatching {
-                                withContext(Dispatchers.IO) {
+                            val savedFileName = AtomicReference<String?>(null)
+                            try {
+                                val fileName = withContext(Dispatchers.IO) {
                                     val cropped = CustomIconStorage.renderCroppedBitmap(
                                         source = current.bitmap,
-                                        zoom = zoom,
-                                        normalizedOffsetX = offsetX,
-                                        normalizedOffsetY = offsetY,
+                                        zoom = cropSnapshot.zoom,
+                                        normalizedOffsetX = cropSnapshot.offsetX,
+                                        normalizedOffsetY = cropSnapshot.offsetY,
                                     )
                                     try {
                                         CustomIconStorage.saveCustomIcon(
                                             context = context,
                                             sourceBitmap = current.bitmap,
                                             croppedBitmap = cropped,
-                                            cropState = CustomIconCropState(
-                                                zoom = zoom,
-                                                offsetX = offsetX,
-                                                offsetY = offsetY,
-                                            ),
+                                            cropState = cropSnapshot,
                                             existingFileName = existingFileName,
-                                        )
+                                        ).also { savedFileName.set(it) }
                                     } finally {
                                         cropped.recycle()
                                     }
                                 }
-                            }
-                            result.onSuccess { fileName ->
                                 val item = IconPickerItem(
                                     packPackageName = CustomIconStorage.PACK_PACKAGE_NAME,
                                     drawableName = fileName,
                                     label = current.label,
-                                    type = if (maskToShape) {
+                                    type = if (maskSnapshot) {
                                         IconType.CustomImageAdaptive
                                     } else {
                                         IconType.CustomImage
                                     },
                                 )
+                                savedFileName.set(null)
                                 sendResult(item)
-                            }.onFailure {
+                            } catch (e: CancellationException) {
+                                savedFileName.getAndSet(null)?.let { orphaned ->
+                                    withContext(Dispatchers.IO + NonCancellable) {
+                                        CustomIconStorage.deleteFile(context, orphaned)
+                                    }
+                                }
+                                throw e
+                            } catch (_: Throwable) {
+                                savedFileName.getAndSet(null)?.let { orphaned ->
+                                    withContext(Dispatchers.IO + NonCancellable) {
+                                        CustomIconStorage.deleteFile(context, orphaned)
+                                    }
+                                }
                                 isSaving = false
                                 Toast.makeText(
                                     context,

@@ -13,11 +13,12 @@ import com.android.launcher3.util.ComponentKey
 import com.android.launcher3.util.DaggerSingletonObject
 import com.android.launcher3.util.Executors
 import com.android.launcher3.util.SafeCloseable
-import java.util.concurrent.ConcurrentLinkedQueue
 import javax.inject.Inject
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
@@ -48,7 +49,7 @@ class IconOverrideRepository @Inject constructor(
             return _overridesMap
         }
 
-    private val updatePackageQueue = ConcurrentLinkedQueue<ComponentKey>()
+    private val initialLoadDeferred = CompletableDeferred<Unit>()
 
     init {
         scope.launch {
@@ -62,6 +63,7 @@ class IconOverrideRepository @Inject constructor(
                     )
                     _overridesMap = updatedMap
                     initialLoadCompleted = true
+                    initialLoadDeferred.complete(Unit)
                     if (wasInitialLoad && readBeforeInitialLoad && updatedMap.isNotEmpty()) {
                         val packagesByUser = updatedMap.keys
                             .groupBy({ it.user }, { it.componentName.packageName })
@@ -74,32 +76,34 @@ class IconOverrideRepository @Inject constructor(
                             }
                         }
                     }
-                    while (updatePackageQueue.isNotEmpty()) {
-                        val target = updatePackageQueue.poll() ?: continue
-                        updatePackageIcons(target)
-                    }
                 }
         }
     }
 
     suspend fun setOverride(target: ComponentKey, item: IconPickerItem) {
+        initialLoadDeferred.await()
         val previous = _overridesMap[target]
         dao.insert(IconOverride(target, item))
         // Keep the in-memory map in sync before any icon reload. The Room Flow update is
         // async and can race with onAppIconChanged / forceReload, leaving stale icons cached.
         val updatedMap = _overridesMap + (target to item)
         _overridesMap = updatedMap
+        withContext(Dispatchers.Main.immediate) {
+            updatePackageIcons(target)
+        }
         deleteCustomImageIfUnused(previous, updatedMap)
-        updatePackageQueue.offer(target)
     }
 
     suspend fun deleteOverride(target: ComponentKey) {
+        initialLoadDeferred.await()
         val previous = _overridesMap[target]
         dao.delete(target)
         val updatedMap = _overridesMap - target
         _overridesMap = updatedMap
+        withContext(Dispatchers.Main.immediate) {
+            updatePackageIcons(target)
+        }
         deleteCustomImageIfUnused(previous, updatedMap)
-        updatePackageQueue.offer(target)
     }
 
     fun observeTarget(target: ComponentKey) = dao.observeTarget(target)
@@ -124,10 +128,15 @@ class IconOverrideRepository @Inject constructor(
     suspend fun deleteAll() {
         dao.deleteAll()
         _overridesMap = emptyMap()
-        withContext(Dispatchers.IO) {
-            CustomIconStorage.deleteAll(context)
+        try {
+            withContext(Dispatchers.IO + NonCancellable) {
+                CustomIconStorage.withBackupLock {
+                    CustomIconStorage.deleteAll(context)
+                }
+            }
+        } finally {
+            LauncherAppState.getInstance(context).model.reloadIfActive()
         }
-        LauncherAppState.getInstance(context).model.reloadIfActive()
     }
 
     private suspend fun deleteCustomImageIfUnused(
@@ -139,8 +148,10 @@ class IconOverrideRepository @Inject constructor(
             it.type.isCustomImage && it.drawableName == previous.drawableName
         }
         if (!stillReferenced) {
-            withContext(Dispatchers.IO) {
-                CustomIconStorage.deleteFile(context, previous.drawableName)
+            withContext(Dispatchers.IO + NonCancellable) {
+                CustomIconStorage.withBackupLock {
+                    CustomIconStorage.deleteFile(context, previous.drawableName)
+                }
             }
         }
     }

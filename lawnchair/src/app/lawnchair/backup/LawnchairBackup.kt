@@ -636,6 +636,7 @@ class LawnchairBackup(
         ) {
             if (!stagedDir.isDirectory && !destDir.exists()) return
             val copyDir = File(destDir.path + RESTORING_SUFFIX)
+            replacements += copyDir to destDir
             copyDir.deleteRecursively()
             copyDir.mkdirs()
             if (stagedDir.isDirectory) {
@@ -645,7 +646,6 @@ class LawnchairBackup(
                         file.copyTo(File(copyDir, file.name), overwrite = true)
                     }
             }
-            replacements += copyDir to destDir
         }
 
         private fun swapDir(context: Context) = File(context.filesDir, SWAP_DIR_NAME)
@@ -656,9 +656,6 @@ class LawnchairBackup(
 
         @SuppressLint("MissingPermission")
         suspend fun create(context: Context, contents: Int, screenshotBitmap: Bitmap, fileUri: Uri) {
-            // Room keeps recent changes (e.g. app drawer folders, icon overrides) in its
-            // write-ahead log until a checkpoint; write them into the database file it backs up.
-            AppDatabase.INSTANCE.get(context).checkpoint()
             val idp = LauncherAppState.getIDP(context)
             val createdAt = Timestamp.newBuilder()
                 .setSeconds(System.currentTimeMillis() / 1000)
@@ -676,42 +673,47 @@ class LawnchairBackup(
                 .build()
 
             val pfd = context.contentResolver.openFileDescriptor(fileUri, "w")!!
-            withContext(Dispatchers.IO) {
-                pfd.use {
-                    ZipOutputStream(FileOutputStream(pfd.fileDescriptor).buffered()).use { out ->
-                        out.putNextEntry(ZipEntry(INFO_FILE_NAME))
-                        info.writeTo(out)
+            CustomIconStorage.withBackupLock {
+                // Room keeps recent changes (e.g. app drawer folders, icon overrides) in its
+                // write-ahead log until a checkpoint; write them into the database file it backs up.
+                AppDatabase.INSTANCE.get(context).checkpoint()
+                withContext(Dispatchers.IO) {
+                    pfd.use {
+                        ZipOutputStream(FileOutputStream(pfd.fileDescriptor).buffered()).use { out ->
+                            out.putNextEntry(ZipEntry(INFO_FILE_NAME))
+                            info.writeTo(out)
 
-                        if (contents.hasFlag(INCLUDE_WALLPAPER)) {
-                            val wallpaperManager = WallpaperManager.getInstance(context)
-                            val wallpaperBitmap = wallpaperManager.drawable?.toBitmap()
-                            if (wallpaperBitmap != null) {
-                                out.putNextEntry(ZipEntry(WALLPAPER_FILE_NAME))
-                                wallpaperBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                            if (contents.hasFlag(INCLUDE_WALLPAPER)) {
+                                val wallpaperManager = WallpaperManager.getInstance(context)
+                                val wallpaperBitmap = wallpaperManager.drawable?.toBitmap()
+                                if (wallpaperBitmap != null) {
+                                    out.putNextEntry(ZipEntry(WALLPAPER_FILE_NAME))
+                                    wallpaperBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                                }
                             }
-                        }
-                        if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
-                            out.putNextEntry(ZipEntry(SCREENSHOT_FILE_NAME))
-                            screenshotBitmap.compress(Bitmap.CompressFormat.PNG, 85, out)
-                        }
+                            if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
+                                out.putNextEntry(ZipEntry(SCREENSHOT_FILE_NAME))
+                                screenshotBitmap.compress(Bitmap.CompressFormat.PNG, 85, out)
+                            }
 
-                        getFiles(context, forRestore = false).entries.forEach {
-                            if (!it.value.exists()) return@forEach
-                            out.putNextEntry(ZipEntry(it.key))
-                            it.value.inputStream().use { input -> input.copyTo(out) }
-                        }
+                            getFiles(context, forRestore = false).entries.forEach {
+                                if (!it.value.exists()) return@forEach
+                                out.putNextEntry(ZipEntry(it.key))
+                                it.value.inputStream().use { input -> input.copyTo(out) }
+                            }
 
-                        if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
-                            listOf(
-                                CUSTOM_ICONS_ZIP_PREFIX to CustomIconStorage.customIconsDir(context),
-                                CUSTOM_ICON_SOURCES_ZIP_PREFIX to CustomIconStorage.customIconSourcesDir(context),
-                            ).forEach { (zipPrefix, dir) ->
-                                dir.listFiles()
-                                    ?.filter { it.isFile && CustomIconStorage.isValidFileName(it.name) }
-                                    ?.forEach { iconFile ->
-                                        out.putNextEntry(ZipEntry("$zipPrefix${iconFile.name}"))
-                                        iconFile.inputStream().use { input -> input.copyTo(out) }
-                                    }
+                            if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
+                                listOf(
+                                    CUSTOM_ICONS_ZIP_PREFIX to CustomIconStorage.customIconsDir(context),
+                                    CUSTOM_ICON_SOURCES_ZIP_PREFIX to CustomIconStorage.customIconSourcesDir(context),
+                                ).forEach { (zipPrefix, dir) ->
+                                    dir.listFiles()
+                                        ?.filter { it.isFile && CustomIconStorage.isValidFileName(it.name) }
+                                        ?.forEach { iconFile ->
+                                            out.putNextEntry(ZipEntry("$zipPrefix${iconFile.name}"))
+                                            iconFile.inputStream().use { input -> input.copyTo(out) }
+                                        }
+                                }
                             }
                         }
                     }
