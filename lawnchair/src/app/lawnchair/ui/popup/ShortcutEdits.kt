@@ -1,14 +1,17 @@
 package app.lawnchair.ui.popup
 
+import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.LauncherApps
 import android.content.pm.LauncherApps.ShortcutQuery
 import android.content.pm.ShortcutInfo
 import android.os.UserHandle
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import android.widget.Toast
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
@@ -18,7 +21,10 @@ import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APPLICATION
 import com.android.launcher3.R
 import com.android.launcher3.model.data.ItemInfo
+import com.android.launcher3.popup.PopupContainerWithArrow
 import com.android.launcher3.popup.SystemShortcut
+import com.android.launcher3.shortcuts.DeepShortcutView
+import kotlin.math.roundToInt
 
 /** User edits (hide, rename, reorder, turn off) for app shortcuts. */
 object ShortcutEdits {
@@ -58,6 +64,110 @@ object ShortcutEdits {
         }
     }
 
+    /** The button that lets the popup's shortcuts be dragged into a new order. */
+    val REORDER =
+        SystemShortcut.Factory { activity: LawnchairLauncher, itemInfo: ItemInfo, originalView: View ->
+            val component = itemInfo.targetComponent
+            val locked = PreferenceManager2.getInstance(activity).lockHomeScreen.firstCached()
+            val count = rowCount(
+                activity,
+                itemInfo,
+                activity.popupDataProvider.getShortcutCountForItem(itemInfo),
+            )
+            if (locked || component == null || count < 2) {
+                null
+            } else {
+                Reorder(activity, itemInfo, originalView, component)
+            }
+        }
+
+    class Reorder(
+        private val launcher: LawnchairLauncher,
+        itemInfo: ItemInfo,
+        originalView: View,
+        private val component: ComponentName,
+    ) : SystemShortcut<LawnchairLauncher>(
+        R.drawable.ic_reorder_shortcuts,
+        R.string.action_reorder_shortcuts,
+        launcher,
+        itemInfo,
+        originalView,
+    ) {
+        override fun onClick(v: View) {
+            startReorder(v, component, mItemInfo.user)
+        }
+    }
+
+    private fun deepRows(v: View): List<DeepShortcutView> = when {
+        v is DeepShortcutView ->
+            if (v.tag is SystemShortcut<*> || !v.isShown) emptyList() else listOf(v)
+        v is ViewGroup -> (0 until v.childCount).flatMap { deepRows(v.getChildAt(it)) }
+        else -> emptyList()
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun startReorder(button: View, app: ComponentName, user: UserHandle) {
+        var parent = button.parent
+        while (parent != null && parent !is PopupContainerWithArrow<*>) parent = parent.parent
+        val popup = parent as? PopupContainerWithArrow<*> ?: return
+        val rows = deepRows(popup)
+        if (rows.size < 2) return
+        rows.forEach { row ->
+            var startY = 0f
+            val drag = View.OnTouchListener { _, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        startY = event.rawY
+                        row.parent.requestDisallowInterceptTouchEvent(true)
+                        row.translationZ = 8f
+                    }
+                    MotionEvent.ACTION_MOVE -> row.translationY = event.rawY - startY
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> drop(row, app, user)
+                }
+                true
+            }
+            listOf<View>(row, row.bubbleText, row.iconView).forEach {
+                it.setOnLongClickListener(null)
+                it.setOnTouchListener(drag)
+            }
+        }
+        Toast.makeText(button.context, "Drag shortcuts up or down", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun drop(row: DeepShortcutView, app: ComponentName, user: UserHandle) {
+        val group = row.parent as ViewGroup
+        val rows = deepRows(group)
+        val from = rows.indexOf(row)
+        val steps = (row.translationY / row.height.coerceAtLeast(1)).roundToInt()
+        row.translationY = 0f
+        row.translationZ = 0f
+        if (from < 0) return
+        val to = (from + steps).coerceIn(0, rows.lastIndex)
+        if (to == from) return
+
+        val slots = rows.map { group.indexOfChild(it) }
+        val params = rows.map { it.layoutParams }
+        val backgrounds = rows.map { it.background }
+        val moved = rows.toMutableList().apply { add(to, removeAt(from)) }
+        rows.forEach { group.removeView(it) }
+        moved.forEachIndexed { i, view ->
+            view.background = backgrounds[i]
+            group.addView(view, slots[i], params[i])
+        }
+
+        val c = row.context
+        val all = shortcuts(c, app, user)
+        val ids = moved.map { it.finalInfo.deepShortcutId }
+        val next = ids.mapNotNull { id -> all.firstOrNull { it.id == id } }.iterator()
+        saveOrder(c, all.map { if (it.id in ids && next.hasNext()) next.next() else it })
+    }
+
+    @JvmStatic
+    fun dockSuggestions(c: Context) = prefs(c).getBoolean("dock_suggestions", true)
+
+    fun setDockSuggestions(c: Context, on: Boolean) =
+        prefs(c).edit().putBoolean("dock_suggestions", on).apply()
+
     /** Shrinks the icons in the strip so they all fit in the popup's width. */
     @JvmStatic
     fun fitStrip(strip: ViewGroup?, width: Int) {
@@ -92,14 +202,10 @@ object ShortcutEdits {
     /** How many shortcut rows the popup should make room for. */
     @JvmStatic
     fun rowCount(c: Context, item: ItemInfo, count: Int): Int {
-        val pkg = item.targetComponent?.packageName ?: return count
-        if (prefs(c).getBoolean(offKey(pkg, item.user), false)) return 0
-        val hidden = prefs(c).all.count {
-            it.key.startsWith("hidden:$pkg/") &&
-                it.key.endsWith("/${item.user.hashCode()}") &&
-                it.value == true
-        }
-        return (count - hidden).coerceAtLeast(0)
+        val app = item.targetComponent ?: return count
+        if (!isAppOn(c, app, item.user)) return 0
+        val all = shortcuts(c, app, item.user)
+        return if (all.isEmpty()) count else visible(c, all).size
     }
 
     /** Call on the list BEFORE the popup sorts and trims it. */
@@ -125,19 +231,51 @@ object ShortcutEdits {
         customLabel(c, s) ?: s.shortLabel ?: s.id
 
     private fun query(c: Context, user: UserHandle, app: ComponentName?): List<ShortcutInfo> {
-        val q = ShortcutQuery().setQueryFlags(FLAGS)
-        if (app != null) q.setPackage(app.packageName).setActivity(app)
-        return try {
+        val q = ShortcutQuery().setQueryFlags(FLAGS or ShortcutQuery.FLAG_MATCH_PINNED)
+        if (app != null) q.setPackage(app.packageName)
+        val found = try {
             c.getSystemService(LauncherApps::class.java).getShortcuts(q, user).orEmpty()
         } catch (e: SecurityException) {
-            emptyList()
+            emptyList<ShortcutInfo>()
         } catch (e: IllegalStateException) {
-            emptyList()
+            emptyList<ShortcutInfo>()
+        }
+        return found.filter {
+            it.isEnabled && (app == null || it.activity == null || it.activity == app)
         }
     }
 
-    fun shortcuts(c: Context, app: ComponentName, user: UserHandle): List<ShortcutInfo> =
-        ordered(c, query(c, user, app).sortedBy { it.rank })
+    /** A shortcut the app placed on the home screen, not one it lists for the popup. */
+    fun isHomeScreenOnly(s: ShortcutInfo) = !s.isDynamic && !s.isDeclaredInManifest
+
+    private fun homeKey(app: ComponentName, user: UserHandle) =
+        "nohome:${app.packageName}/${user.hashCode()}"
+
+    fun isHomeScreenOn(c: Context, app: ComponentName, user: UserHandle) =
+        !prefs(c).getBoolean(homeKey(app, user), false)
+
+    fun setHomeScreenOn(c: Context, app: ComponentName, user: UserHandle, on: Boolean) =
+        prefs(c).edit().putBoolean(homeKey(app, user), !on).apply()
+
+    fun shortcuts(c: Context, app: ComponentName, user: UserHandle): List<ShortcutInfo> {
+        val home = isHomeScreenOn(c, app, user)
+        val list = query(c, user, app).filter { home || !isHomeScreenOnly(it) }
+        return ordered(c, list.sortedBy { it.rank })
+    }
+
+    /** Adds the home screen shortcuts to the list the popup loaded. */
+    @JvmStatic
+    fun withHomeScreen(
+        c: Context,
+        published: List<ShortcutInfo>,
+        app: ComponentName?,
+        user: UserHandle,
+    ): List<ShortcutInfo> {
+        if (app == null) return published
+        val ids = published.map { it.id }.toSet()
+        val extra = shortcuts(c, app, user).filter { isHomeScreenOnly(it) && it.id !in ids }
+        return (published + extra).toMutableList()
+    }
 
     fun allShortcuts(c: Context, user: UserHandle): List<ShortcutInfo> = query(c, user, null)
 
