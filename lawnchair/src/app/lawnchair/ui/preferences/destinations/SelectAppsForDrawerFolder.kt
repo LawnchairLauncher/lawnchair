@@ -37,6 +37,7 @@ import app.lawnchair.ui.preferences.components.reorderable.rememberPositionalLis
 import app.lawnchair.util.App
 import app.lawnchair.util.appsState
 import com.android.launcher3.R
+import com.android.launcher3.util.LabelComparator
 
 @Composable
 fun SelectAppsForDrawerFolder(
@@ -50,7 +51,8 @@ fun SelectAppsForDrawerFolder(
         return
     }
 
-    val apps by appsState()
+    // The same order as after sorting in the list.
+    val apps by appsState(comparator = remember { compareBy<App, String>(LabelComparator()) { it.label } })
     val folderEntry by viewModel.getFolderFlowForId(folderInfoId).collectAsStateWithLifecycle(null)
     val allFolderItemKeys by viewModel.allFolderItemKeys.collectAsStateWithLifecycle()
 
