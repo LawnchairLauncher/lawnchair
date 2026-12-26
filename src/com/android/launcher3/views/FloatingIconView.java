@@ -60,7 +60,6 @@ import com.android.launcher3.model.data.ItemInfoWithIcon;
 import com.android.launcher3.popup.SystemShortcut;
 import com.android.launcher3.shortcuts.DeepShortcutView;
 
-import java.util.Objects;
 import java.util.function.Supplier;
 
 /**
@@ -332,12 +331,15 @@ public class FloatingIconView extends FrameLayout implements
             }
         }
 
-        drawable = drawable == null ? null : Objects.requireNonNull(drawable.getConstantState()).newDrawable();
+        drawable = cloneDrawable(drawable);
+        if (drawable == null) {
+            drawable = cloneDrawable(btvIcon);
+            badge = null;
+        }
         int iconOffset = getOffsetForIconBounds(l, drawable, pos);
         // Clone right away as we are on the background thread instead of blocking the
         // main thread later
-        Drawable btvClone = btvIcon == null ? null : Objects.requireNonNull(
-            btvIcon.getConstantState()).newDrawable();
+        Drawable btvClone = cloneDrawable(btvIcon);
         synchronized (outIconLoadResult) {
             outIconLoadResult.btvDrawable = () -> btvClone;
             outIconLoadResult.drawable = drawable;
@@ -349,6 +351,14 @@ public class FloatingIconView extends FrameLayout implements
             }
             outIconLoadResult.isIconLoaded = true;
         }
+    }
+
+    @Nullable
+    // LC-Note: This is a helper that help clone drawable :) 
+    // This is made to prevent Drawable.getConstantState() from returning null crashing with NPE
+    private static Drawable cloneDrawable(@Nullable Drawable drawable) {
+        Drawable.ConstantState state = drawable == null ? null : drawable.getConstantState();
+        return state == null ? null : state.newDrawable();
     }
 
     /**
@@ -571,7 +581,7 @@ public class FloatingIconView extends FrameLayout implements
             } else {
                 btvIcon = btv.getIcon();
                 // Clone when needed
-                btvDrawableSupplier = () -> btvIcon.getConstantState().newDrawable();
+                btvDrawableSupplier = () -> cloneDrawable(btvIcon);
             }
         } else {
             btvIcon = null;
