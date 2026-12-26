@@ -5,6 +5,7 @@ import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
 import app.lawnchair.search.algorithms.engine.SearchResult
 import app.lawnchair.search.algorithms.filterHiddenApps
+import app.lawnchair.search.algorithms.withoutLockedPrivateSpace
 import com.android.launcher3.model.AllAppsList
 import com.android.launcher3.model.data.AppInfo
 import com.android.launcher3.search.StringMatcherUtility
@@ -23,11 +24,12 @@ object AppSearchProvider {
         val enableFuzzySearch = prefs.enableFuzzySearch.firstCached()
 
         val queryNormalized = stripDiacritics(query).lowercase(Locale.getDefault())
+        val apps = allApps.data.withoutLockedPrivateSpace(context)
 
         val appResults = if (enableFuzzySearch) {
-            fuzzySearch(allApps.data, queryNormalized, maxAppResults, hiddenApps, hiddenAppsInSearch)
+            fuzzySearch(apps, queryNormalized, maxAppResults, hiddenApps, hiddenAppsInSearch)
         } else {
-            normalSearch(allApps.data, queryNormalized, maxAppResults, hiddenApps, hiddenAppsInSearch)
+            normalSearch(apps, queryNormalized, maxAppResults, hiddenApps, hiddenAppsInSearch)
         }
 
         return appResults.map { SearchResult.App(data = it) }
