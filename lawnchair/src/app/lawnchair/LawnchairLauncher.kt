@@ -507,6 +507,8 @@ class LawnchairLauncher : QuickstepLauncher() {
         }
         options.launchDisplayId = if (v.display != null) v.display.displayId else Display.DEFAULT_DISPLAY
         val callback = RunnableList()
+        // Nothing reports the end of this animation, so the callbacks run when the launcher is back.
+        addEventCallback(EVENT_RESUMED, callback::executeAllAndDestroy)
         return ActivityOptionsWrapper(options, callback)
     }
 
