@@ -39,7 +39,8 @@ import java.util.List;
  * Utilities to compute the enforced the use of rounded corners on App Widgets.
  */
 public class RoundedCornerEnforcement {
-    public static boolean sRoundedCornerEnabled;
+    // Lawnchair: The "Rounded corners" setting for widgets, on by default.
+    public static boolean sRoundedCornerEnabled = true;
 
     // This class is only a namespace and not meant to be instantiated.
     private RoundedCornerEnforcement() {
