@@ -454,7 +454,7 @@ public class LoaderTask implements Runnable {
 
             final HashMap<PackageUserKey, SessionInfo> installingPkgs =
                     mSessionHelper.getActiveSessions();
-            // Cache unconditionally: sendFirstScreenActiveInstallsBroadcast() reads this on
+            // LC-Note: Cache unconditionally: sendFirstScreenActiveInstallsBroadcast() reads this on
             // every API level, so gating on ATLEAST_V left it null (and crashed the Kotlin
             // helper) on older versions. See #7824.
             mInstallingPkgsCached = installingPkgs;
@@ -835,4 +835,3 @@ public class LoaderTask implements Runnable {
     }
 
 }
-
