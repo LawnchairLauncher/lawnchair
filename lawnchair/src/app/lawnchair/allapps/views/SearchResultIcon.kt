@@ -39,7 +39,7 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
     View.OnLongClickListener {
 
     private val launcher = context.launcher
-    private var boundId = ""
+    private var bindGeneration = 0
     private var flags = 0
     private var allowLongClick = false
     private var callback: ((info: ItemInfoWithIcon) -> Unit)? = null
@@ -101,7 +101,7 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
     }
 
     override fun bind(target: SearchTargetCompat, shortcuts: List<SearchTargetCompat>) {
-        boundId = target.id
+        val generation = ++bindGeneration
         flags = getFlags(target.extras)
         reset()
         setForceHideDot(true)
@@ -112,12 +112,12 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
         when {
             target.searchAction != null -> {
                 allowLongClick = false
-                bindFromAction(target, iconComponentKey == null)
+                bindFromAction(target, iconComponentKey == null, generation)
             }
 
             target.shortcutInfo != null -> {
                 allowLongClick = true
-                bindFromShortcutInfo(target.id, target.shortcutInfo)
+                bindFromShortcutInfo(target.shortcutInfo, generation)
             }
 
             else -> {
@@ -164,7 +164,7 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
         }
     }
 
-    private fun bindFromAction(target: SearchTargetCompat, bindIcon: Boolean) {
+    private fun bindFromAction(target: SearchTargetCompat, bindIcon: Boolean, generation: Int) {
         val action = target.searchAction ?: return
         val info = SearchActionItemInfo(
             action.icon,
@@ -198,11 +198,10 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
         }
         notifyApplied(info)
         if (bindIcon) {
-            val targetId = boundId
             Executors.MODEL_EXECUTOR.handler.postAtFrontOfQueue {
                 populateSearchActionItemInfo(target, info)
                 runOnMainThread {
-                    if (boundId == targetId) {
+                    if (bindGeneration == generation) {
                         applyFromItemInfoWithIcon(info)
                     }
                 }
@@ -229,7 +228,7 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
         notifyApplied(appInfo)
     }
 
-    private fun bindFromShortcutInfo(targetId: String, shortcutInfo: ShortcutInfo) {
+    private fun bindFromShortcutInfo(shortcutInfo: ShortcutInfo, generation: Int) {
         val si = WorkspaceItemInfo(shortcutInfo, launcher)
         si.container = LauncherSettings.Favorites.CONTAINER_ALL_APPS
         applyFromWorkspaceItem(si)
@@ -238,7 +237,7 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
         Executors.MODEL_EXECUTOR.handler.postAtFrontOfQueue {
             cache.getShortcutIcon(si, shortcutInfo)
             runOnMainThread {
-                if (boundId == targetId) {
+                if (bindGeneration == generation) {
                     applyFromWorkspaceItem(si)
                 }
             }
