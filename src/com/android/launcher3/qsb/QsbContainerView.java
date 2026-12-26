@@ -102,19 +102,41 @@ public class QsbContainerView extends FrameLayout {
         }
 
         AppWidgetProviderInfo defaultWidgetForSearchPackage = null;
+        AppWidgetProviderInfo fallbackSearchBoxWidget = null;
         AppWidgetManager appWidgetManager = AppWidgetManager.getInstance(context);
-        for (AppWidgetProviderInfo info :
-                appWidgetManager.getInstalledProvidersForPackage(providerPkg, null)) {
-            if (info.provider.getPackageName().equals(providerPkg) && info.configure == null) {
-                if ((info.widgetCategory
-                        & AppWidgetProviderInfo.WIDGET_CATEGORY_SEARCHBOX) != 0) {
+        var providers = appWidgetManager.getInstalledProvidersForPackage(providerPkg, android.os.Process.myUserHandle());
+        if (providers == null || providers.isEmpty()) {
+            providers = appWidgetManager.getInstalledProvidersForPackage(providerPkg, null);
+        }
+        if (providers != null) {
+            for (AppWidgetProviderInfo info : providers) {
+                if (!info.provider.getPackageName().equals(providerPkg)) {
+                    continue;
+                }
+                String className = info.provider.getClassName();
+                // Skip PremiumSearchWidgetProvider: it gates rendering on the
+                // com.google.android.feature.PREMIUM_SEARCH_WIDGET system feature and renders an
+                // empty box on unsupported devices.
+                if (className != null && className.contains("PremiumSearchWidgetProvider")) {
+                    continue;
+                }
+                // Directly prefer standard SearchWidgetProvider for Google App
+                if ("com.google.android.googlequicksearchbox.SearchWidgetProvider".equals(className)) {
                     return info;
-                } else if (defaultWidgetForSearchPackage == null) {
-                    defaultWidgetForSearchPackage = info;
+                }
+                if (info.configure == null) {
+                    if ((info.widgetCategory
+                            & AppWidgetProviderInfo.WIDGET_CATEGORY_SEARCHBOX) != 0) {
+                        if (fallbackSearchBoxWidget == null) {
+                            fallbackSearchBoxWidget = info;
+                        }
+                    } else if (defaultWidgetForSearchPackage == null) {
+                        defaultWidgetForSearchPackage = info;
+                    }
                 }
             }
         }
-        return defaultWidgetForSearchPackage;
+        return fallbackSearchBoxWidget != null ? fallbackSearchBoxWidget : defaultWidgetForSearchPackage;
     }
 
     /**
@@ -155,7 +177,7 @@ public class QsbContainerView extends FrameLayout {
     }
 
     protected void setPaddingUnchecked(int left, int top, int right, int bottom) {
-        super.setPadding(0, 0, 0, 0);
+        super.setPadding(left, top, right, bottom);
     }
 
     /**
@@ -297,7 +319,7 @@ public class QsbContainerView extends FrameLayout {
             super.onDestroy();
         }
 
-        private void rebindFragment() {
+        protected void rebindFragment() {
             // Exit if the embedded qsb is disabled
             if (!isQsbEnabled()) {
                 return;
