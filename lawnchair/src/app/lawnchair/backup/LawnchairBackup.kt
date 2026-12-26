@@ -679,6 +679,23 @@ class LawnchairBackup(
             }
         }
 
+        private fun validateCustomIconExportEntries(entries: List<Pair<String, File>>) {
+            if (entries.size > MAX_CUSTOM_ICON_FILES) {
+                throw IOException("Backup contains too many custom icon files")
+            }
+            var totalBytes = 0L
+            entries.forEach { (_, file) ->
+                val size = file.length()
+                if (size > MAX_CUSTOM_ICON_FILE_BYTES) {
+                    throw IOException("Custom icon entry exceeds size limit")
+                }
+                totalBytes += size
+                if (totalBytes > MAX_CUSTOM_ICONS_TOTAL_BYTES) {
+                    throw IOException("Custom icon backup exceeds total size limit")
+                }
+            }
+        }
+
         private fun copyBounded(
             input: InputStream,
             output: OutputStream,
@@ -743,25 +760,40 @@ class LawnchairBackup(
                 .setPreviewDarkText(wallpaperSupportsDarkText)
                 .build()
 
-            val pfd = context.contentResolver.openFileDescriptor(fileUri, "w")!!
-            pfd.use {
-                CustomIconStorage.withBackupLock {
-                    val appDatabase = AppDatabase.INSTANCE.get(context)
-                    // Room keeps recent changes (e.g. app drawer folders, icon overrides) in its
-                    // write-ahead log until a checkpoint; write them into the database file it backs up.
-                    appDatabase.checkpoint()
-                    val referencedCustomIcons = if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
-                        appDatabase.iconOverrideDao().getAll()
-                            .asSequence()
-                            .map { it.iconPickerItem }
-                            .filter { it.type.isCustomImage }
-                            .map { it.drawableName }
-                            .filter { CustomIconStorage.isBackupFileName(it) }
-                            .toSet()
-                    } else {
-                        emptySet()
+            CustomIconStorage.withBackupLock {
+                val appDatabase = AppDatabase.INSTANCE.get(context)
+                // Room keeps recent changes (e.g. app drawer folders, icon overrides) in its
+                // write-ahead log until a checkpoint; write them into the database file it backs up.
+                appDatabase.checkpoint()
+                val referencedCustomIcons = if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
+                    appDatabase.iconOverrideDao().getAll()
+                        .asSequence()
+                        .map { it.iconPickerItem }
+                        .filter { it.type.isCustomImage }
+                        .map { it.drawableName }
+                        .filter { CustomIconStorage.isBackupFileName(it) }
+                        .toSet()
+                } else {
+                    emptySet()
+                }
+                withContext(Dispatchers.IO) {
+                    val customIconEntries = buildList {
+                        referencedCustomIcons.forEach { fileName ->
+                            CustomIconStorage.resolveFile(context, fileName)
+                                ?.takeIf { it.isFile }
+                                ?.let { add("$CUSTOM_ICONS_ZIP_PREFIX${it.name}" to it) }
+                            CustomIconStorage.resolveSourceFile(context, fileName)
+                                ?.takeIf { it.isFile }
+                                ?.let { add("$CUSTOM_ICON_SOURCES_ZIP_PREFIX${it.name}" to it) }
+                            CustomIconStorage.resolveMetaFile(context, fileName)
+                                ?.takeIf { it.isFile }
+                                ?.let { add("$CUSTOM_ICON_SOURCES_ZIP_PREFIX${it.name}" to it) }
+                        }
                     }
-                    withContext(Dispatchers.IO) {
+                    validateCustomIconExportEntries(customIconEntries)
+
+                    val pfd = context.contentResolver.openFileDescriptor(fileUri, "w")!!
+                    pfd.use {
                         ZipOutputStream(FileOutputStream(pfd.fileDescriptor).buffered()).use { out ->
                             out.putNextEntry(ZipEntry(INFO_FILE_NAME))
                             info.writeTo(out)
@@ -785,25 +817,17 @@ class LawnchairBackup(
                                 it.value.inputStream().use { input -> input.copyTo(out) }
                             }
 
-                            referencedCustomIcons.forEach { fileName ->
-                                CustomIconStorage.resolveFile(context, fileName)
-                                    ?.takeIf { it.isFile }
-                                    ?.let { iconFile ->
-                                        out.putNextEntry(ZipEntry("$CUSTOM_ICONS_ZIP_PREFIX${iconFile.name}"))
-                                        iconFile.inputStream().use { input -> input.copyTo(out) }
-                                    }
-                                CustomIconStorage.resolveSourceFile(context, fileName)
-                                    ?.takeIf { it.isFile }
-                                    ?.let { sourceFile ->
-                                        out.putNextEntry(ZipEntry("$CUSTOM_ICON_SOURCES_ZIP_PREFIX${sourceFile.name}"))
-                                        sourceFile.inputStream().use { input -> input.copyTo(out) }
-                                    }
-                                CustomIconStorage.resolveMetaFile(context, fileName)
-                                    ?.takeIf { it.isFile }
-                                    ?.let { metaFile ->
-                                        out.putNextEntry(ZipEntry("$CUSTOM_ICON_SOURCES_ZIP_PREFIX${metaFile.name}"))
-                                        metaFile.inputStream().use { input -> input.copyTo(out) }
-                                    }
+                            var remainingCustomIconBytes = MAX_CUSTOM_ICONS_TOTAL_BYTES
+                            customIconEntries.forEach { (entryName, file) ->
+                                out.putNextEntry(ZipEntry(entryName))
+                                file.inputStream().use { input ->
+                                    val written = copyBounded(
+                                        input = input,
+                                        output = out,
+                                        maxBytes = minOf(MAX_CUSTOM_ICON_FILE_BYTES, remainingCustomIconBytes),
+                                    )
+                                    remainingCustomIconBytes -= written
+                                }
                             }
                         }
                     }
