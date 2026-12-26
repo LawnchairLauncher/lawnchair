@@ -3,8 +3,8 @@ plugins {
 }
 
 android {
-    buildToolsVersion "37.0.0"
-    namespace "com.android.systemui.utils"
+    buildToolsVersion = "37.0.0"
+    namespace = "com.android.systemui.utils"
     sourceSets {
         main {
             java.srcDirs = ['src']
