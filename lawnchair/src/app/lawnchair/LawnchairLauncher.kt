@@ -320,7 +320,7 @@ class LawnchairLauncher : QuickstepLauncher() {
         super.getSupportedShortcuts(container),
         Stream.concat(
             Stream.of(LawnchairShortcut.UNINSTALL, LawnchairShortcut.CUSTOMIZE, LawnchairShortcut.OPEN_IN_STORE),
-            Stream.of(LawnchairShortcut.PAUSE_APPS, app.lawnchair.ui.popup.ShortcutEdits.EDIT),
+            Stream.of(LawnchairShortcut.PAUSE_APPS, app.lawnchair.ui.popup.ShortcutEdits.EDIT, app.lawnchair.ui.popup.ShortcutEdits.REORDER),
         ),
     )
 
