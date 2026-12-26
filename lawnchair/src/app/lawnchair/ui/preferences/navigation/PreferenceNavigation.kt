@@ -39,6 +39,7 @@ import app.lawnchair.ui.preferences.destinations.FolderPreferences
 import app.lawnchair.ui.preferences.destinations.FontSelection
 import app.lawnchair.ui.preferences.destinations.GeneralPreferences
 import app.lawnchair.ui.preferences.destinations.GesturePreferences
+import app.lawnchair.ui.preferences.destinations.GlassBlurPreferences
 import app.lawnchair.ui.preferences.destinations.HiddenAppsPreferences
 import app.lawnchair.ui.preferences.destinations.HomeScreenGridPreferences
 import app.lawnchair.ui.preferences.destinations.HomeScreenPreferences
@@ -193,6 +194,10 @@ fun PreferenceNavigation(
         composable<Folders>(
             deepLinks = getDeepLink(Folders),
         ) { FolderPreferences() }
+
+        composable<GlassBlur>(
+            deepLinks = getDeepLink(GlassBlur),
+        ) { GlassBlurPreferences() }
 
         composable<Gestures>(
             deepLinks = getDeepLink(Gestures),

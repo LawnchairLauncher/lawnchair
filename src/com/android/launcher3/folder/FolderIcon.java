@@ -88,6 +88,7 @@ import com.android.launcher3.model.data.FolderInfo.LabelState;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.data.WorkspaceItemFactory;
 import com.android.launcher3.model.data.WorkspaceItemInfo;
+import com.android.launcher3.util.SafeCloseable;
 import com.android.launcher3.util.MultiTranslateDelegate;
 import com.android.launcher3.util.Themes;
 import com.android.launcher3.util.Thunk;
@@ -106,7 +107,7 @@ import app.lawnchair.gestures.folder.FolderLongPress;
  * An icon that can appear on in the workspace representing an {@link Folder}.
  */
 public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion,
-        DraggableView, Reorderable {
+        DraggableView, Reorderable, app.lawnchair.theme.blur.GlassBackdropContent {
 
     private final MultiTranslateDelegate mTranslateDelegate = new MultiTranslateDelegate(this);
     @Thunk ActivityContext mActivity;
@@ -940,6 +941,41 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     @Override
     public void getWorkspaceVisualDragBounds(Rect bounds) {
         getPreviewBounds(bounds);
+    }
+
+    /** LC: The glass background is added live under the drag bitmap (see DragPreviewProvider). */
+    @NonNull
+    @Override
+    public SafeCloseable prepareDrawDragView() {
+        return mBackground.skipGlassBackground();
+    }
+
+    /**
+     * LC: Glass background for the drag view, or null when glass is off for folders. Cover-mode
+     * folders show only their cover app, without a plate, so they get none either.
+     */
+    @Nullable
+    public app.lawnchair.theme.blur.GlassDrawable createGlassDragBackground() {
+        if (mCoverDrawable != null) return null;
+        return mBackground.createGlassDragBackground();
+    }
+
+    /**
+     * LC: What {@link #dispatchDraw} draws on top of the children, with a flat plate instead of
+     * the glass, for glass surfaces such as popups that blur this icon behind them.
+     */
+    @Override
+    public void drawGlassBackdropContent(@NonNull Canvas canvas) {
+        if (!mBackgroundIsVisible) return;
+        if (mCoverDrawable != null) {
+            drawCoverIcon(canvas);
+            return;
+        }
+        if (!mBackground.drawingDelegated()) {
+            mBackground.drawFlatBackground(canvas);
+        }
+        if (mCurrentPreviewItems.isEmpty() && !mAnimating) return;
+        mPreviewItemManager.draw(canvas);
     }
 
     /**

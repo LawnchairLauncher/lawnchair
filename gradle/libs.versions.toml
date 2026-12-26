@@ -66,6 +66,8 @@ androidx-uiautomator = "androidx.test.uiautomator:uiautomator:2.4.1"
 androidx-window = "androidx.window:window:1.5.1"
 
 # Compose
+blur-engine-view = "io.github.mrsluffy:blur-view:1.0.1"
+blur-engine-compose = "io.github.mrsluffy:blur-compose:1.0.1"
 compose-bom = "androidx.compose:compose-bom:2026.12.00"
 compose-foundation = { module = "androidx.compose.foundation:foundation" }
 compose-foundation-layout = { module = "androidx.compose.foundation:foundation-layout" }
@@ -126,7 +128,6 @@ airbnb-lottie = "com.airbnb.android:lottie:6.7.1"
 chickenhook-restrictionbypass = "com.github.ChickenHook:RestrictionBypass:c59bd6a680"
 coil-compose = "io.coil-kt:coil-compose:2.7.0"
 google-material = "com.google.android.material:material:1.14.0"
-hoko-blur = "io.github.hokofly:hoko-blur:1.5.5"
 javax-inject = "javax.inject:javax.inject:1"
 kdrag0n-colorkt = "dev.kdrag0n:colorkt:1.0.5"
 leakcanary-android = "com.squareup.leakcanary:leakcanary-android:2.14"
