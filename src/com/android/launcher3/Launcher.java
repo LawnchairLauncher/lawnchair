@@ -781,10 +781,21 @@ public class Launcher extends StatefulActivity<LauncherState>
             case REQUEST_CREATE_APPWIDGET:
                 completeAddAppWidget(appWidgetId, info, null, null, false, true, null);
                 break;
-            case REQUEST_RECONFIGURE_APPWIDGET:
+            case REQUEST_RECONFIGURE_APPWIDGET: {
                 getStatsLogManager().logger().withItemInfo(info).log(LAUNCHER_WIDGET_RECONFIGURED);
-                completeRestoreAppWidget(appWidgetId, LauncherAppWidgetInfo.RESTORE_COMPLETED);
+                LauncherAppWidgetInfo restored = completeRestoreAppWidget(
+                        appWidgetId, LauncherAppWidgetInfo.RESTORE_COMPLETED);
+                // LC-Note: a restored widget (e.g. from a Nova import) set up by tapping it
+                // never got its size; the loader only reports sizes for widgets that already
+                // worked, so widgets like aCalendar+ asked for manual calibration.
+                if (restored != null) {
+                    WidgetSizes.updateWidgetSizeRangesAsync(appWidgetId,
+                            mAppWidgetManager.getLauncherAppWidgetInfo(
+                                    appWidgetId, restored.providerName),
+                            this, restored.spanX, restored.spanY);
+                }
                 break;
+            }
             case REQUEST_BIND_PENDING_APPWIDGET: {
                 int widgetId = appWidgetId;
                 LauncherAppWidgetInfo widgetInfo =
