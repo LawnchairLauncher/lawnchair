@@ -227,6 +227,8 @@ private constructor(
             for (i in 0 until index) {
                 val v = parent.getChildAt(i)
                 if (v.visibility != View.VISIBLE || v.alpha <= 0f || v.width <= 0 || v.height <= 0) continue
+                // A sheet's scrim tints what's around the sheet; blurred inside it, it's a haze.
+                if (GlassDrawable.isExcludedFromBackdrop(v)) continue
                 // The view's own position and transform, then its scroll, as its parent applies them.
                 tmp.reset()
                 v.transformMatrixToGlobal(tmp)

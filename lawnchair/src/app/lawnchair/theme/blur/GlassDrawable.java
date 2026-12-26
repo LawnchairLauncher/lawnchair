@@ -142,6 +142,23 @@ public class GlassDrawable extends GradientDrawable {
     private static final java.util.Map<View, Integer> sGlassHosts = new java.util.WeakHashMap<>();
 
     /**
+     * Views that glass never blurs into itself, such as a sheet's scrim: it's there to tint what
+     * is around the sheet, and inside a translucent sheet it would show up as a haze.
+     */
+    private static final java.util.Set<View> sBackdropExcluded =
+            java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+    /** Leaves {@code view} out of the content that glass surfaces above it blur. */
+    public static void excludeFromBackdrop(@NonNull View view) {
+        sBackdropExcluded.add(view);
+    }
+
+    /** Whether {@code view} was left out with {@link #excludeFromBackdrop}. */
+    public static boolean isExcludedFromBackdrop(@NonNull View view) {
+        return sBackdropExcluded.contains(view);
+    }
+
+    /**
      * Every view that has drawn compositor glass, whether or not blur was available, for
      * {@link #invalidateGlassHosts}. Separate from {@link #sGlassHosts}, which only holds views
      * with live blur regions. Weak, so dropped views are forgotten.
@@ -737,7 +754,8 @@ public class GlassDrawable extends GradientDrawable {
         for (int i = 0; i < index; i++) {
             View child = layer.getChildAt(i);
             if (child.getVisibility() == View.VISIBLE && child.getAlpha() > 0f
-                    && child.getWidth() > 0 && child.getHeight() > 0) {
+                    && child.getWidth() > 0 && child.getHeight() > 0
+                    && !sBackdropExcluded.contains(child)) {
                 mSources.add(child);
             }
         }
