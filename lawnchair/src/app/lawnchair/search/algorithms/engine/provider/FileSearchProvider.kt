@@ -3,6 +3,8 @@ package app.lawnchair.search.algorithms.engine.provider
 import android.content.Context
 import android.database.Cursor
 import android.net.Uri
+import android.os.CancellationSignal
+import android.os.OperationCanceledException
 import android.provider.MediaStore
 import android.util.Log
 import app.lawnchair.preferences.PreferenceManager
@@ -23,12 +25,17 @@ import app.lawnchair.util.isHidden
 import app.lawnchair.util.isRegularFile
 import app.lawnchair.util.mimeType2Extension
 import app.lawnchair.util.videoFileTypes
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okio.Path.Companion.toPath
 
@@ -289,7 +296,7 @@ object FileSearchProvider : SearchProvider {
     /**
      * Core ContentResolver query logic.
      */
-    private suspend inline fun <T : IFileInfo> contentResolverQuery(
+    private suspend fun <T : IFileInfo> contentResolverQuery(
         context: Context,
         uri: Uri,
         projection: Array<String>?,
@@ -297,25 +304,48 @@ object FileSearchProvider : SearchProvider {
         selectionArgs: Array<String>?,
         sortOrder: String = "${MediaStore.MediaColumns.DATE_MODIFIED} DESC",
         maxResult: Int,
-        crossinline factory: (Cursor) -> T?,
+        factory: (Cursor) -> T?,
     ): Sequence<T> = withContext(Dispatchers.IO) {
+        val cancellationSignal = CancellationSignal()
+        coroutineContext.ensureActive()
+        val cancellationWatcher = launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                awaitCancellation()
+            } finally {
+                cancellationSignal.cancel()
+            }
+        }
         try {
-            context.contentResolver.query(uri, projection, selection, selectionArgs, sortOrder)
-                ?.use { cursor ->
-                    var count = 0
-                    buildList {
-                        while (cursor.moveToNext() && count < maxResult) {
-                            factory(cursor)?.let { item ->
-                                add(item)
-                                count++
-                            }
+            context.contentResolver.query(
+                uri,
+                projection,
+                selection,
+                selectionArgs,
+                sortOrder,
+                cancellationSignal,
+            )?.use { cursor ->
+                var count = 0
+                buildList {
+                    while (cursor.moveToNext() && count < maxResult) {
+                        coroutineContext.ensureActive()
+                        factory(cursor)?.let { item ->
+                            add(item)
+                            count++
                         }
-                    }.asSequence()
-                } ?: emptySequence()
+                    }
+                }.asSequence()
+            } ?: emptySequence()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: OperationCanceledException) {
+            coroutineContext.ensureActive()
+            emptySequence()
         } catch (e: Exception) {
             // Log error (e.g., SecurityException if permissions are somehow still an issue)
             Log.e("FileSearchProvider", "Error querying MediaStore at $uri: ${e.message}")
             emptySequence()
+        } finally {
+            cancellationWatcher.cancel()
         }
     }
 

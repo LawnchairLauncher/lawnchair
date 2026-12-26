@@ -339,6 +339,8 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                 updateHint()
                 if (input.text.isNullOrEmpty() && input.hasFocus() && !input.isResetting) {
                     searchAlgorithm?.doZeroStateSearch(this)
+                } else if (it.isNullOrBlank() && !input.isResetting) {
+                    searchAlgorithm?.cancel(true)
                 }
                 if (input.text.toString() == "/lawnchairdebug") {
                     val enableDebugMenu = prefs.enableDebugMenu

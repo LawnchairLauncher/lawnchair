@@ -6,12 +6,20 @@ import android.util.Log
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
 import com.android.launcher3.R
+import java.io.IOException
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import org.json.JSONArray
 
 /**
@@ -65,22 +73,58 @@ object CustomWebSearchProvider : WebSearchProvider {
             val url = suggestionsUrlTemplate.replace("%s", encodedQuery)
 
             val request = Request.Builder().url(url).build()
-            okHttpClient.newCall(request).execute().use { response ->
-                if (response.isSuccessful) {
-                    val responseBody = response.body.string()
-                    // We assume a standard OpenSearch format, as it's the most common.
-                    val suggestions = parseOpenSearchResponse(responseBody)
-                    emit(suggestions)
-                } else {
-                    Log.w(TAG, "Failed to retrieve suggestions: ${response.code}")
-                    emit(emptyList())
-                }
+            val responseBody = okHttpClient.newCall(request).awaitBody()
+            if (responseBody != null) {
+                // We assume a standard OpenSearch format, as it's the most common.
+                val suggestions = parseOpenSearchResponse(responseBody)
+                emit(suggestions)
+            } else {
+                emit(emptyList())
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "Error during suggestion retrieval", e)
             emit(emptyList())
         }
     }.flowOn(Dispatchers.IO)
+
+    private suspend fun Call.awaitBody(): String? = suspendCancellableCoroutine { continuation ->
+        continuation.invokeOnCancellation {
+            cancel()
+        }
+        enqueue(
+            object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    if (continuation.isCancelled) return
+                    continuation.resumeWithException(e)
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    response.use { res ->
+                        if (continuation.isCancelled) return
+                        if (res.isSuccessful) {
+                            try {
+                                val body = res.body.string()
+                                if (continuation.isActive) {
+                                    continuation.resume(body)
+                                }
+                            } catch (e: IOException) {
+                                if (!continuation.isCancelled) {
+                                    continuation.resumeWithException(e)
+                                }
+                            }
+                        } else {
+                            Log.w(TAG, "Failed to retrieve suggestions: ${res.code}")
+                            if (continuation.isActive) {
+                                continuation.resume(null)
+                            }
+                        }
+                    }
+                }
+            },
+        )
+    }
 
     override fun getSearchUrl(query: String): String {
         if (searchUrlTemplate.isBlank()) {

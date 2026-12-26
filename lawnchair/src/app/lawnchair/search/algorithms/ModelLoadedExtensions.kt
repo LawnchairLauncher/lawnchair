@@ -3,72 +3,77 @@ package app.lawnchair.search.algorithms
 import android.util.Log
 import com.android.launcher3.LauncherModel
 import com.android.launcher3.model.AllAppsList
+import com.android.launcher3.util.Executors.MODEL_EXECUTOR
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 private const val TAG = "ModelLoadedExtensions"
 
 /**
- * Maximum number of times [runWhenModelLoaded] retries enqueuing before giving up
- * (~2s total with [MODEL_LOAD_RETRY_DELAY_MS]).
+ * Maximum number of retries when [LauncherModel.enqueueModelUpdateTask] drops a task because
+ * the model is currently unloaded (~2s total with [MODEL_LOAD_RETRY_DELAY_MS]).
+ *
+ * Waiting in a busy [MODEL_EXECUTOR] queue does not consume retries; only confirmed drops
+ * caused by an unloaded model do.
  */
 private const val MODEL_LOAD_MAX_RETRIES = 20
 
-/** Delay between enqueue attempts in [runWhenModelLoaded]. */
+/** Delay between enqueue attempts after an unloaded-model drop. */
 private const val MODEL_LOAD_RETRY_DELAY_MS = 100L
 
 /**
- * Runs [block] with the loaded all-apps data, and returns a [Job] that owns both the wait for
- * the model and the delivery of [block]. Cancelling that job cancels a pending retry *and*
- * prevents [block] from running if it hasn't started yet, so a search cancelled while the
- * drawer closes ([com.android.launcher3.allapps.search.AllAppsSearchBarController.reset]) can
- * never deliver stale results.
+ * Suspends until [LauncherModel] is loaded and runs [transform] on [MODEL_EXECUTOR] with the
+ * loaded [AllAppsList], returning its result (or `null` if the model remains unloaded past
+ * [MODEL_LOAD_MAX_RETRIES] confirmed drop attempts).
  *
- * [LauncherModel.enqueueModelUpdateTask] silently drops its task whenever the model is not
- * loaded at execution time — including the race where the model unloads between the caller's
- * check and the task running — which would leave a search with no results and no callback (see
- * issue #7325). To close that gap, this enqueues a task that confirms it actually executed; if
- * it was dropped, it waits and retries, up to [MODEL_LOAD_MAX_RETRIES] times. On exhaustion it
- * logs rather than failing silently. The block runs on the model executor thread, as with a
- * normal [LauncherModel.enqueueModelUpdateTask].
+ * Unlike a fixed timeout around [LauncherModel.enqueueModelUpdateTask], this queues a FIFO
+ * sentinel runnable on [MODEL_EXECUTOR] immediately after the model update task:
+ * - While [MODEL_EXECUTOR] is busy executing earlier work, this suspends cleanly without
+ *   queuing duplicate tasks or discarding the search prematurely, and cancels immediately when
+ *   the caller's coroutine is cancelled.
+ * - If [LauncherModel.enqueueModelUpdateTask] silently dropped the task because the model was
+ *   unloaded at execution time, the sentinel completes without [transform] having run,
+ *   triggering a bounded retry after [MODEL_LOAD_RETRY_DELAY_MS].
  */
-fun LauncherModel.runWhenModelLoaded(
-    scope: CoroutineScope,
-    block: (apps: AllAppsList) -> Unit,
-): Job = scope.launch {
-    // Captured so the model task (which runs with LauncherModel as its receiver, shadowing
-    // CoroutineScope.isActive) can still observe cancellation of this coroutine.
-    val job = checkNotNull(coroutineContext[Job])
-    // A single deferred shared across attempts. MODEL_EXECUTOR runs tasks in order, so if the
-    // executor is busy several retry tasks may already be queued when the model finally loads;
-    // gating on this shared latch ensures block() runs exactly once no matter how many queued
-    // tasks pass the isActive check.
-    val executed = CompletableDeferred<Boolean>()
-    repeat(MODEL_LOAD_MAX_RETRIES) {
+internal suspend fun <T> LauncherModel.awaitLoadedApps(
+    transform: (AllAppsList) -> T,
+): T? {
+    val job = coroutineContext[Job]
+    repeat(MODEL_LOAD_MAX_RETRIES) { attempt ->
+        coroutineContext.ensureActive()
+
+        val result = CompletableDeferred<T>()
+        val attemptFinished = CompletableDeferred<Unit>()
+
         enqueueModelUpdateTask { _, _, apps ->
-            // enqueueModelUpdateTask only runs this when the model is loaded, so reaching here
-            // confirms execution. Re-check cancellation so a search cancelled during the wait
-            // does not deliver stale results, and the completion latch so requeued tasks don't
-            // deliver duplicates.
-            if (job.isActive && !executed.isCompleted) {
-                block(apps)
-                executed.complete(true)
+            if (job?.isActive != false && !result.isCompleted) {
+                try {
+                    result.complete(transform(apps))
+                } catch (t: Throwable) {
+                    result.completeExceptionally(t)
+                }
             }
         }
-        // If the task was dropped (model not loaded at execution time) it never completes the
-        // deferred, so this bounded await times out and we retry. Once any attempt has run,
-        // the deferred is already complete and this returns immediately. withTimeoutOrNull
-        // returns null on timeout without cancelling this coroutine.
-        val ran = withTimeoutOrNull(MODEL_LOAD_RETRY_DELAY_MS) { executed.await() }
+        // MODEL_EXECUTOR is a single-threaded FIFO LooperExecutor, so this sentinel cannot run
+        // until after the task enqueued above has either executed or been dropped.
+        MODEL_EXECUTOR.execute {
+            attemptFinished.complete(Unit)
+        }
+
+        attemptFinished.await()
         coroutineContext.ensureActive()
-        if (ran == true) {
-            return@launch
+
+        if (result.isCompleted) {
+            return result.await()
+        }
+
+        if (attempt + 1 < MODEL_LOAD_MAX_RETRIES) {
+            delay(MODEL_LOAD_RETRY_DELAY_MS)
         }
     }
     Log.w(TAG, "Model did not load in time; search results were not produced.")
+    return null
 }
