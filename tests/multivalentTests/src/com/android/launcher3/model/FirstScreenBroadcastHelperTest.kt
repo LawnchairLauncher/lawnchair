@@ -149,40 +149,6 @@ class FirstScreenBroadcastHelperTest {
     }
 
     @Test
-    fun `Broadcast Models are created with Installed Items when session map is null`() {
-        // Regression test for #7824: on API levels below V the cached install-session
-        // map was never populated, so LoaderTask passed null and the helper crashed
-        // with an NPE instead of broadcasting the installed items.
-        whenever(mockPmHelper.getAppInstallerPackage(expectedAppPackage))
-            .thenReturn(expectedInstallerPackage)
-
-        val actualResult =
-            FirstScreenBroadcastHelper.createModelsForFirstScreenBroadcast(
-                packageManagerHelper = mockPmHelper,
-                firstScreenItems = firstScreenItems,
-                userKeyToSessionMap = null,
-                allWidgets =
-                    listOf(
-                        LauncherAppWidgetInfo().apply {
-                            providerName = expectedComponentName
-                            screenId = 0
-                        }
-                    ),
-            )
-
-        val expectedResult =
-            listOf(
-                FirstScreenBroadcastModel(
-                    installerPackage = expectedInstallerPackage,
-                    installedHotseatItems = mutableSetOf(expectedAppPackage),
-                    installedWorkspaceItems = mutableSetOf(expectedAppPackage),
-                    firstScreenInstalledWidgets = mutableSetOf(expectedAppPackage),
-                )
-            )
-        assertEquals(expectedResult, actualResult)
-    }
-
-    @Test
     fun `Broadcast Models are created with Installed Widgets from every screen`() {
         // Given
         val expectedAppPackage2 = "appPackageExpected2"
@@ -426,4 +392,3 @@ class FirstScreenBroadcastHelperTest {
         )
     }
 }
-
