@@ -44,6 +44,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -97,10 +98,13 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val MIN_ZOOM = 0.5f
+private const val PREVIEW_BG_SAMPLE_SIZE = 128
+private const val PREVIEW_BG_DEBOUNCE_MS = 100L
 
 private enum class ZoomSliderThreshold {
     START,
@@ -131,21 +135,26 @@ fun CustomIconCropPreference(
     val sendResult = resultSender<IconPickerItem>()
     val iconShape = preferenceManager2().iconShape.getAdapter().state.value
 
-    val loadKey = existingFileName ?: imageUri
+    val loadKey = existingFileName ?: imageUri?.toString()
     var loadedState by remember(loadKey) { mutableStateOf<LoadedImageState?>(null) }
     var loadFailed by remember(loadKey) { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
 
-    var zoom by remember(loadKey) { mutableFloatStateOf(1f) }
-    var offsetX by remember(loadKey) { mutableFloatStateOf(0f) }
-    var offsetY by remember(loadKey) { mutableFloatStateOf(0f) }
-    var maskToShape by remember(loadKey) { mutableStateOf(initialMaskToShape ?: true) }
+    var zoom by rememberSaveable(loadKey) { mutableFloatStateOf(1f) }
+    var offsetX by rememberSaveable(loadKey) { mutableFloatStateOf(0f) }
+    var offsetY by rememberSaveable(loadKey) { mutableFloatStateOf(0f) }
+    var maskToShape by rememberSaveable(loadKey) { mutableStateOf(initialMaskToShape ?: true) }
+    var cropInitialized by rememberSaveable(loadKey) { mutableStateOf(false) }
 
     val fallbackLabel = stringResource(id = R.string.custom_image_label)
 
     LaunchedEffect(loadKey) {
         loadFailed = false
         loadedState = null
+        val draftInitialized = cropInitialized
+        val draftZoom = zoom
+        val draftOffsetX = offsetX
+        val draftOffsetY = offsetY
         val loaded = withContext(Dispatchers.IO) {
             val editable = existingFileName?.let {
                 CustomIconStorage.resolveEditableSource(context, it)
@@ -159,52 +168,111 @@ fun CustomIconCropPreference(
             val label = initialLabel?.takeIf { it.isNotBlank() }
                 ?: imageUri?.let { CustomIconStorage.resolveDisplayName(context, it, fallbackLabel) }
                 ?: fallbackLabel
-            val bgColorInt = getWrapperBackgroundColor(
-                context,
-                bitmap.toDrawable(resources),
-            )
             val fillZoom = CustomIconStorage.fillZoomForSize(bitmap.width, bitmap.height)
+            val maxZoomForImage = max(5f, fillZoom * 3f)
+            val initialCrop = when {
+                draftInitialized -> {
+                    val clampedZoom = draftZoom.coerceIn(MIN_ZOOM, maxZoomForImage)
+                    val (clampedX, clampedY) = CustomIconStorage.clampNormalizedOffset(
+                        sourceWidth = bitmap.width,
+                        sourceHeight = bitmap.height,
+                        zoom = clampedZoom,
+                        offsetX = draftOffsetX,
+                        offsetY = draftOffsetY,
+                    )
+                    CustomIconCropState(clampedZoom, clampedX, clampedY)
+                }
+
+                editable?.cropState != null -> {
+                    val savedCrop = editable.cropState
+                    val restoredZoom = savedCrop.zoom.coerceIn(MIN_ZOOM, maxZoomForImage)
+                    val (clampedX, clampedY) = CustomIconStorage.clampNormalizedOffset(
+                        sourceWidth = bitmap.width,
+                        sourceHeight = bitmap.height,
+                        zoom = restoredZoom,
+                        offsetX = savedCrop.offsetX,
+                        offsetY = savedCrop.offsetY,
+                    )
+                    CustomIconCropState(restoredZoom, clampedX, clampedY)
+                }
+
+                existingFileName != null -> CustomIconCropState(1f, 0f, 0f)
+
+                else -> CustomIconCropState(
+                    zoom = if (hasTransparency) 1f else fillZoom,
+                    offsetX = 0f,
+                    offsetY = 0f,
+                )
+            }
+            val sampleCrop = CustomIconStorage.renderCroppedBitmap(
+                source = bitmap,
+                outputSize = PREVIEW_BG_SAMPLE_SIZE,
+                zoom = initialCrop.zoom,
+                normalizedOffsetX = initialCrop.offsetX,
+                normalizedOffsetY = initialCrop.offsetY,
+            )
+            val bgColorInt = try {
+                getWrapperBackgroundColor(
+                    context,
+                    sampleCrop.toDrawable(resources),
+                )
+            } finally {
+                sampleCrop.recycle()
+            }
             LoadedImageState(
                 bitmap = bitmap,
                 label = label,
                 hasTransparency = hasTransparency,
                 adaptiveBackgroundColor = Color(bgColorInt),
                 fillZoom = fillZoom,
-                savedCropState = editable?.cropState,
+                savedCropState = initialCrop,
             )
         }
         if (loaded == null) {
             loadFailed = true
         } else {
-            loadedState = loaded
-            val maxZoomForImage = max(5f, loaded.fillZoom * 3f)
-            maskToShape = initialMaskToShape ?: !loaded.hasTransparency
-            val savedCrop = loaded.savedCropState
-            if (savedCrop != null) {
-                val restoredZoom = savedCrop.zoom.coerceIn(MIN_ZOOM, maxZoomForImage)
-                val (clampedX, clampedY) = CustomIconStorage.clampNormalizedOffset(
-                    sourceWidth = loaded.bitmap.width,
-                    sourceHeight = loaded.bitmap.height,
-                    zoom = restoredZoom,
-                    offsetX = savedCrop.offsetX,
-                    offsetY = savedCrop.offsetY,
-                )
-                zoom = restoredZoom
-                offsetX = clampedX
-                offsetY = clampedY
-            } else if (existingFileName != null) {
-                zoom = 1f
-                offsetX = 0f
-                offsetY = 0f
-            } else {
-                zoom = if (loaded.hasTransparency) 1f else loaded.fillZoom
-                offsetX = 0f
-                offsetY = 0f
+            val resolvedCrop = loaded.savedCropState
+            if (!cropInitialized) {
+                maskToShape = initialMaskToShape ?: !loaded.hasTransparency
+                if (resolvedCrop != null) {
+                    zoom = resolvedCrop.zoom
+                    offsetX = resolvedCrop.offsetX
+                    offsetY = resolvedCrop.offsetY
+                }
+                cropInitialized = true
+            } else if (resolvedCrop != null) {
+                zoom = resolvedCrop.zoom
+                offsetX = resolvedCrop.offsetX
+                offsetY = resolvedCrop.offsetY
             }
+            loadedState = loaded
         }
     }
 
     val state = loadedState
+    var adaptiveBackgroundColor by remember(state) {
+        mutableStateOf(state?.adaptiveBackgroundColor ?: Color.White)
+    }
+    LaunchedEffect(state, maskToShape, zoom, offsetX, offsetY) {
+        val current = state ?: return@LaunchedEffect
+        if (!maskToShape) return@LaunchedEffect
+        delay(PREVIEW_BG_DEBOUNCE_MS)
+        val updatedColor = withContext(Dispatchers.Default) {
+            val sample = CustomIconStorage.renderCroppedBitmap(
+                source = current.bitmap,
+                outputSize = PREVIEW_BG_SAMPLE_SIZE,
+                zoom = zoom,
+                normalizedOffsetX = offsetX,
+                normalizedOffsetY = offsetY,
+            )
+            try {
+                Color(getWrapperBackgroundColor(context, sample.toDrawable(resources)))
+            } finally {
+                sample.recycle()
+            }
+        }
+        adaptiveBackgroundColor = updatedColor
+    }
     val maxZoom = remember(state) {
         if (state == null) 5f else max(5f, state.fillZoom * 3f)
     }
@@ -240,13 +308,15 @@ fun CustomIconCropPreference(
                                         normalizedOffsetY = cropSnapshot.offsetY,
                                     )
                                     try {
-                                        CustomIconStorage.saveCustomIcon(
-                                            context = context,
-                                            sourceBitmap = current.bitmap,
-                                            croppedBitmap = cropped,
-                                            cropState = cropSnapshot,
-                                            existingFileName = existingFileName,
-                                        ).also { savedFileName.set(it) }
+                                        CustomIconStorage.withBackupLock {
+                                            CustomIconStorage.saveCustomIcon(
+                                                context = context,
+                                                sourceBitmap = current.bitmap,
+                                                croppedBitmap = cropped,
+                                                cropState = cropSnapshot,
+                                                existingFileName = existingFileName,
+                                            ).also { savedFileName.set(it) }
+                                        }
                                     } finally {
                                         cropped.recycle()
                                     }
@@ -266,14 +336,18 @@ fun CustomIconCropPreference(
                             } catch (e: CancellationException) {
                                 savedFileName.getAndSet(null)?.let { orphaned ->
                                     withContext(Dispatchers.IO + NonCancellable) {
-                                        CustomIconStorage.deleteFile(context, orphaned)
+                                        CustomIconStorage.withBackupLock {
+                                            CustomIconStorage.deleteFile(context, orphaned)
+                                        }
                                     }
                                 }
                                 throw e
                             } catch (_: Throwable) {
                                 savedFileName.getAndSet(null)?.let { orphaned ->
                                     withContext(Dispatchers.IO + NonCancellable) {
-                                        CustomIconStorage.deleteFile(context, orphaned)
+                                        CustomIconStorage.withBackupLock {
+                                            CustomIconStorage.deleteFile(context, orphaned)
+                                        }
                                     }
                                 }
                                 isSaving = false
@@ -337,7 +411,7 @@ fun CustomIconCropPreference(
                     bitmap = state.bitmap,
                     iconShape = iconShape,
                     maskToShape = maskToShape,
-                    adaptiveBackgroundColor = state.adaptiveBackgroundColor,
+                    adaptiveBackgroundColor = adaptiveBackgroundColor,
                     zoom = zoom,
                     offsetX = offsetX,
                     offsetY = offsetY,
@@ -371,7 +445,7 @@ fun CustomIconCropPreference(
                                 bitmap = state.bitmap,
                                 iconShape = iconShape,
                                 maskToShape = maskToShape,
-                                adaptiveBackgroundColor = state.adaptiveBackgroundColor,
+                                adaptiveBackgroundColor = adaptiveBackgroundColor,
                                 zoom = zoom,
                                 offsetX = offsetX,
                                 offsetY = offsetY,

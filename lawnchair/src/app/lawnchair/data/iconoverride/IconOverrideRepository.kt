@@ -82,28 +82,34 @@ class IconOverrideRepository @Inject constructor(
 
     suspend fun setOverride(target: ComponentKey, item: IconPickerItem) {
         initialLoadDeferred.await()
-        val previous = _overridesMap[target]
-        dao.insert(IconOverride(target, item))
-        // Keep the in-memory map in sync before any icon reload. The Room Flow update is
-        // async and can race with onAppIconChanged / forceReload, leaving stale icons cached.
-        val updatedMap = _overridesMap + (target to item)
-        _overridesMap = updatedMap
-        withContext(Dispatchers.Main.immediate) {
+        withContext(NonCancellable) {
+            CustomIconStorage.withBackupLock {
+                val previous = dao.getTarget(target)?.iconPickerItem ?: _overridesMap[target]
+                dao.insert(IconOverride(target, item))
+                // Keep the in-memory map in sync before any icon reload. The Room Flow update is
+                // async and can race with onAppIconChanged / forceReload, leaving stale icons cached.
+                _overridesMap = _overridesMap + (target to item)
+                deleteCustomImageIfUnusedLocked(previous)
+            }
+        }
+        withContext(Dispatchers.Main.immediate + NonCancellable) {
             updatePackageIcons(target)
         }
-        deleteCustomImageIfUnused(previous, updatedMap)
     }
 
     suspend fun deleteOverride(target: ComponentKey) {
         initialLoadDeferred.await()
-        val previous = _overridesMap[target]
-        dao.delete(target)
-        val updatedMap = _overridesMap - target
-        _overridesMap = updatedMap
-        withContext(Dispatchers.Main.immediate) {
+        withContext(NonCancellable) {
+            CustomIconStorage.withBackupLock {
+                val previous = dao.getTarget(target)?.iconPickerItem ?: _overridesMap[target]
+                dao.delete(target)
+                _overridesMap = _overridesMap - target
+                deleteCustomImageIfUnusedLocked(previous)
+            }
+        }
+        withContext(Dispatchers.Main.immediate + NonCancellable) {
             updatePackageIcons(target)
         }
-        deleteCustomImageIfUnused(previous, updatedMap)
     }
 
     fun observeTarget(target: ComponentKey) = dao.observeTarget(target)
@@ -126,12 +132,24 @@ class IconOverrideRepository @Inject constructor(
     }
 
     suspend fun deleteAll() {
-        dao.deleteAll()
-        _overridesMap = emptyMap()
         try {
-            withContext(Dispatchers.IO + NonCancellable) {
+            withContext(NonCancellable) {
                 CustomIconStorage.withBackupLock {
-                    CustomIconStorage.deleteAll(context)
+                    val removedCustomIcons = dao.getAll()
+                        .asSequence()
+                        .map { it.iconPickerItem }
+                        .filter { it.type.isCustomImage }
+                        .map { it.drawableName }
+                        .toSet()
+                    dao.deleteAll()
+                    _overridesMap = emptyMap()
+                    if (removedCustomIcons.isNotEmpty()) {
+                        withContext(Dispatchers.IO) {
+                            removedCustomIcons.forEach { fileName ->
+                                CustomIconStorage.deleteFile(context, fileName)
+                            }
+                        }
+                    }
                 }
             }
         } finally {
@@ -139,19 +157,15 @@ class IconOverrideRepository @Inject constructor(
         }
     }
 
-    private suspend fun deleteCustomImageIfUnused(
-        previous: IconPickerItem?,
-        currentOverrides: Map<ComponentKey, IconPickerItem>,
-    ) {
+    private suspend fun deleteCustomImageIfUnusedLocked(previous: IconPickerItem?) {
         if (previous == null || !previous.type.isCustomImage) return
-        val stillReferenced = currentOverrides.values.any {
-            it.type.isCustomImage && it.drawableName == previous.drawableName
+        val stillReferenced = dao.getAll().any {
+            it.iconPickerItem.type.isCustomImage &&
+                it.iconPickerItem.drawableName == previous.drawableName
         }
         if (!stillReferenced) {
-            withContext(Dispatchers.IO + NonCancellable) {
-                CustomIconStorage.withBackupLock {
-                    CustomIconStorage.deleteFile(context, previous.drawableName)
-                }
+            withContext(Dispatchers.IO) {
+                CustomIconStorage.deleteFile(context, previous.drawableName)
             }
         }
     }

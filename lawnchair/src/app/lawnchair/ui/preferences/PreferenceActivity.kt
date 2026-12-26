@@ -26,6 +26,7 @@ import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSiz
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.core.content.edit
 import app.lawnchair.smartspace.provider.OnboardingProvider
+import app.lawnchair.ui.preferences.navigation.CustomIconCrop
 import app.lawnchair.ui.preferences.navigation.PreferenceRoute
 import app.lawnchair.ui.theme.EdgeToEdge
 import app.lawnchair.ui.theme.LawnchairTheme
@@ -42,6 +43,7 @@ class PreferenceActivity : ComponentActivity() {
         val initialRoute: PreferenceRoute? = intent.getStringExtra(EXTRA_DESTINATION_ROUTE)?.let { routeString ->
             try {
                 Json.decodeFromString<PreferenceRoute>(routeString)
+                    .takeUnless { it is CustomIconCrop }
             } catch (e: Exception) {
                 null // Fallback to default if deserialization fails
             }

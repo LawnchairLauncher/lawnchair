@@ -1,5 +1,6 @@
 package app.lawnchair.icons
 
+import android.content.ContentResolver
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -76,6 +77,10 @@ object CustomIconStorage {
         return !fileName.contains('/') && !fileName.contains('\\') && !fileName.contains('\u0000')
     }
 
+    fun isBackupFileName(fileName: String): Boolean {
+        return isValidFileName(fileName) && !fileName.endsWith(".tmp")
+    }
+
     fun resolveFile(context: Context, fileName: String): File? {
         if (!isValidFileName(fileName)) return null
         return File(customIconsDir(context), fileName)
@@ -86,7 +91,7 @@ object CustomIconStorage {
         return File(customIconSourcesDir(context), fileName)
     }
 
-    private fun resolveMetaFile(context: Context, fileName: String): File? {
+    fun resolveMetaFile(context: Context, fileName: String): File? {
         if (!isValidFileName(fileName)) return null
         return File(customIconSourcesDir(context), "$fileName.json")
     }
@@ -201,10 +206,7 @@ object CustomIconStorage {
         if (!iconEntry.type.isCustomImage) return null
         val file = resolveFile(context, iconEntry.name) ?: return null
         if (!file.isFile) return null
-        val options = BitmapFactory.Options().apply {
-            inPreferredConfig = Bitmap.Config.ARGB_8888
-        }
-        val bitmap = BitmapFactory.decodeFile(file.path, options) ?: return null
+        val bitmap = decodeBitmapFromFile(file, maxDimension = DEFAULT_OUTPUT_SIZE) ?: return null
         return createDrawable(context, bitmap, iconEntry.type)
     }
 
@@ -258,9 +260,41 @@ object CustomIconStorage {
                 decodeWithImageDecoder(ImageDecoder.createSource(file), maxDimension)
             }.getOrNull()?.let { return it }
         }
-        val options = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, maxDimension)
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
         val decoded = BitmapFactory.decodeFile(file.path, options) ?: return null
-        return ensureSoftwareArgb8888(decoded)
+        val orientation = try {
+            ExifInterface(file.path).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL,
+            )
+        } catch (_: Exception) {
+            ExifInterface.ORIENTATION_NORMAL
+        }
+        val oriented = applyExifOrientation(decoded, orientation)
+        if (oriented !== decoded) {
+            decoded.recycle()
+        }
+        val maxCurrent = max(oriented.width, oriented.height)
+        val sized = if (maxCurrent > maxDimension) {
+            val scale = maxDimension.toFloat() / maxCurrent
+            val targetWidth = (oriented.width * scale).toInt().coerceAtLeast(1)
+            val targetHeight = (oriented.height * scale).toInt().coerceAtLeast(1)
+            val scaled = oriented.scale(targetWidth, targetHeight)
+            if (scaled !== oriented) {
+                oriented.recycle()
+            }
+            scaled
+        } else {
+            oriented
+        }
+        return ensureSoftwareArgb8888(sized)
     }
 
     fun decodeBitmapFromUri(
@@ -268,10 +302,7 @@ object CustomIconStorage {
         uri: Uri,
         maxDimension: Int = MAX_DECODE_DIMENSION,
     ): Bitmap? {
-        val filePath = uri.path
-        if (uri.scheme == "file" && !filePath.isNullOrEmpty()) {
-            decodeBitmapFromFile(File(filePath), maxDimension)?.let { return it }
-        }
+        if (uri.scheme != ContentResolver.SCHEME_CONTENT) return null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             decodeWithImageDecoder(context, uri, maxDimension)?.let { return it }
         }
