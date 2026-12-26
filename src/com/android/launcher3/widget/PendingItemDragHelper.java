@@ -176,7 +176,10 @@ public class PendingItemDragHelper extends DragPreviewProvider {
                 Drawable p = new FastBitmapDrawable(new DatabaseWidgetPreviewLoader(launcher,
                         launcher.getDeviceProfile()).generateWidgetPreview(createWidgetInfo.info,
                         maxWidth, previewSizeBeforeScale));
-                p = new RoundDrawableWrapper(p, mEnforcedRoundedCornersForWidget);
+                // LC-Note: Respect the "Rounded corners" setting.
+                if (RoundedCornerEnforcement.isRoundedCornerEnabled(launcher)) {
+                    p = new RoundDrawableWrapper(p, mEnforcedRoundedCornersForWidget);
+                }
                 preview = p;
             }
 
