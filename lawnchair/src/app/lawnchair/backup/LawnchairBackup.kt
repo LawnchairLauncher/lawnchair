@@ -26,6 +26,7 @@ import com.android.launcher3.R
 import com.android.launcher3.model.DeviceGridState
 import com.android.launcher3.model.ModelDbController
 import com.android.launcher3.provider.RestoreDbTask
+import com.android.launcher3.qsb.QsbContainerView
 import com.google.protobuf.Timestamp
 import java.io.File
 import java.io.FileInputStream
@@ -464,21 +465,106 @@ class LawnchairBackup(
                 pending.delete()
                 return
             }
-            if (!pending.exists() || !pending.renameTo(started)) return
+            if (!pending.exists()) return
+            val info = try {
+                pending.inputStream().use { BackupInfo.parseFrom(it) }
+            } catch (t: Throwable) {
+                if (pending.renameTo(started)) {
+                    Log.e(TAG, "Failed to finish restoring the backup; dropping the restored layout", t)
+                    discardRestoredLayout(context)
+                    showRestoreFailed(context)
+                    if (!started.delete()) runCatching { started.writeText(FINISH_DONE) }
+                }
+                return
+            }
+            // Read-only widget discovery runs before `.started` so a process kill here still
+            // retries core verification on next start instead of discarding the layout.
+            val archivedInstallationId = info.installationId
+            val localIdentity = if (archivedInstallationId.isNotEmpty()) {
+                BackupInstallationIdentity.readOrNull(context)
+            } else {
+                null
+            }
+            val preserved = if (localIdentity != null && archivedInstallationId == localIdentity) {
+                collectPreservedWidgets(context, archivedInstallationId, localIdentity)
+            } else {
+                emptyList()
+            }
+            if (!pending.renameTo(started)) return
+            var coreRestoreFinished = false
+            var markerFinalized = false
             try {
-                val info = started.inputStream().use { BackupInfo.parseFrom(it) }
                 DeviceGridState(info.gridState).writeToPrefs(context, true)
-                // performRestore reports most failures by returning false rather than throwing.
-                check(RestoreDbTask.performRestore(context, ModelDbController(context))) {
-                    "The restored launcher database failed verification"
+                val dbController = ModelDbController(context)
+                val database = dbController.db
+                try {
+                    // performRestore reports most failures by returning false rather than throwing.
+                    check(RestoreDbTask.performRestore(context, dbController)) {
+                        "The restored launcher database failed verification"
+                    }
+                    // Core restore is complete; clear the marker before optional widget
+                    // preservation so a process kill keeps the verified layout.
+                    coreRestoreFinished = true
+                    markerFinalized = started.delete() || runCatching { started.writeText(FINISH_DONE) }.isSuccess
+                    if (preserved.isNotEmpty() && markerFinalized) {
+                        runCatching {
+                            val liveBindings = RestorableWidgetBindings.capture(context)
+                            database.beginTransaction()
+                            try {
+                                RestorableWidgetBindings.apply(database, preserved, liveBindings)
+                                database.setTransactionSuccessful()
+                            } finally {
+                                database.endTransaction()
+                            }
+                        }.onFailure {
+                            Log.w(TAG, "Couldn't reapply preserved widget bindings; falling back to rebinding", it)
+                        }
+                    }
+                } finally {
+                    runCatching { database.close() }
                 }
             } catch (t: Throwable) {
-                Log.e(TAG, "Failed to finish restoring the backup; dropping the restored layout", t)
-                discardRestoredLayout(context)
-                showRestoreFailed(context)
+                if (!coreRestoreFinished) {
+                    Log.e(TAG, "Failed to finish restoring the backup; dropping the restored layout", t)
+                    discardRestoredLayout(context)
+                    showRestoreFailed(context)
+                }
             } finally {
                 // Nothing is left to do either way; if the marker stays, say so for the next start.
-                if (!started.delete()) runCatching { started.writeText(FINISH_DONE) }
+                if (!markerFinalized) {
+                    if (!started.delete()) runCatching { started.writeText(FINISH_DONE) }
+                }
+            }
+        }
+
+        // Reads eligible widget rows directly from the restored database before ModelDbController
+        // opens it and runs any pending RestoreDbTask callback that would mark widgets invalid.
+        private fun collectPreservedWidgets(
+            context: Context,
+            archivedInstallationId: String,
+            localIdentity: String,
+        ): List<RestorableWidgetBindings.Row> {
+            val dbFile = launcherDbFile(context, forRestore = true)
+            if (!dbFile.exists()) return emptyList()
+            return try {
+                val bindings = RestorableWidgetBindings.capture(context)
+                if (bindings.isEmpty()) return emptyList()
+                SQLiteDatabase.openDatabase(
+                    dbFile.path,
+                    null,
+                    SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS,
+                ).use { restoredDb ->
+                    RestorableWidgetBindings.collect(
+                        restoredDb,
+                        archivedInstallationId,
+                        localIdentity,
+                        bindings,
+                        QsbContainerView.getSearchComponentName(context)?.flattenToString(),
+                    )
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Couldn't read widget bindings from restored database; falling back to rebinding", e)
+                emptyList()
             }
         }
 
@@ -599,7 +685,13 @@ class LawnchairBackup(
                 .setSeconds(System.currentTimeMillis() / 1000)
             val colorHints = WallpaperManagerCompat.INSTANCE.get(context).wallpaperColors?.colorHints ?: 0
             val wallpaperSupportsDarkText = (colorHints and WallpaperColorsCompat.HINT_SUPPORTS_DARK_TEXT) != 0
+            val installationId = if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
+                BackupInstallationIdentity.getOrNull(context).orEmpty()
+            } else {
+                ""
+            }
             val info = BackupInfo.newBuilder()
+                .setInstallationId(installationId)
                 .setLawnchairVersion(BuildConfig.VERSION_CODE)
                 .setBackupVersion(BACKUP_VERSION)
                 .setCreatedAt(createdAt)
