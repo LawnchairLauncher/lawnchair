@@ -45,6 +45,7 @@ import com.android.launcher3.icons.LauncherIconProvider
 import com.android.launcher3.util.ComponentKey
 import com.android.launcher3.util.SafeCloseable
 import javax.inject.Inject
+import org.json.JSONArray
 import org.xmlpull.v1.XmlPullParser
 
 @LauncherAppSingleton
@@ -229,11 +230,15 @@ class LawnchairIconProvider @Inject constructor(
 
     override fun getStateForApp(info: ApplicationInfo?): String {
         val base = super.getStateForApp(info)
-        val overrideState = if (info != null) {
+        val overrideState: String
+        val customLabelState: String
+        if (info != null) {
             val user = UserHandle.getUserHandleForUid(info.uid)
-            overrideRepo.getPackageOverrideState(info.packageName, user)
+            overrideState = overrideRepo.getPackageOverrideState(info.packageName, user)
+            customLabelState = getPackageCustomLabelState(info.packageName, user)
         } else {
-            ""
+            overrideState = ""
+            customLabelState = ""
         }
         return "$base|lc:" +
             "ip=${iconPackPref.get()}," +
@@ -242,7 +247,22 @@ class LawnchairIconProvider @Inject constructor(
             "dti=${prefs.drawerThemedIcons.get()}," +
             "fm=${prefs.forceIconMonochrome.get()}," +
             "ptis=$prioritizeThemedIconSource," +
-            "ov=$overrideState"
+            "ov=$overrideState," +
+            "lbl=$customLabelState"
+    }
+
+    private fun getPackageCustomLabelState(packageName: String, user: UserHandle): String {
+        val entries = prefs.customAppName.get().entries
+            .filter { (key, _) ->
+                key.componentName.packageName == packageName && key.user == user
+            }
+            .sortedBy { it.key.componentName.className }
+        if (entries.isEmpty()) return ""
+        return JSONArray().apply {
+            entries.forEach { (key, label) ->
+                put(JSONArray().put(key.componentName.className).put(label))
+            }
+        }.toString()
     }
 
     override fun getThemeDataForPackage(packageName: String?): ThemeData? {
