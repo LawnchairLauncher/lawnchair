@@ -78,7 +78,7 @@ object FirstScreenBroadcastHelper {
     fun createModelsForFirstScreenBroadcast(
         packageManagerHelper: PackageManagerHelper,
         firstScreenItems: List<ItemInfo>,
-        userKeyToSessionMap: Map<PackageUserKey, SessionInfo>,
+        userKeyToSessionMap: Map<PackageUserKey, SessionInfo>?,
         allWidgets: List<ItemInfo>,
     ): List<FirstScreenBroadcastModel> {
 
@@ -171,8 +171,11 @@ object FirstScreenBroadcastHelper {
 
     /** Maps Installer packages to Set of app packages from install sessions */
     private fun createPendingItemsMap(
-        userKeyToSessionMap: Map<PackageUserKey, SessionInfo>
+        userKeyToSessionMap: Map<PackageUserKey, SessionInfo>?
     ): Map<String, Set<String>> {
+        // LC-Note: Java callers may pass null when no install sessions were cached (e.g. on
+        // API levels below V); treat that as "no pending items" instead of crashing.
+        if (userKeyToSessionMap == null) return emptyMap()
         val myUser = Process.myUserHandle()
         return userKeyToSessionMap.values
             .filter {
