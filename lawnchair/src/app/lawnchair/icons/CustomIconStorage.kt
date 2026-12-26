@@ -24,7 +24,6 @@ import androidx.core.graphics.scale
 import androidx.exifinterface.media.ExifInterface
 import app.lawnchair.icons.picker.IconEntry
 import app.lawnchair.icons.picker.IconType
-import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -350,17 +349,18 @@ object CustomIconStorage {
         uri: Uri,
         maxDimension: Int,
     ): Bitmap? {
-        val bytes = try {
-            context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-        } catch (t: Throwable) {
-            Log.e(TAG, "Failed to open stream for $uri", t)
-            null
-        } ?: return null
-
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-            Log.e(TAG, "Unable to read image bounds for $uri (bytes=${bytes.size})")
+        val openedBounds = try {
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, bounds)
+                true
+            } ?: false
+        } catch (t: Throwable) {
+            Log.e(TAG, "Failed to read image bounds for $uri", t)
+            return null
+        }
+        if (!openedBounds || bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+            Log.e(TAG, "Unable to read image bounds for $uri")
             return null
         }
 
@@ -369,17 +369,26 @@ object CustomIconStorage {
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
 
-        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOptions)
+        val decoded = try {
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, decodeOptions)
+            }
+        } catch (t: Throwable) {
+            Log.e(TAG, "BitmapFactory failed to decode $uri", t)
+            null
+        }
         if (decoded == null) {
             Log.e(TAG, "BitmapFactory failed to decode $uri")
             return null
         }
 
         val orientation = try {
-            ExifInterface(ByteArrayInputStream(bytes)).getAttributeInt(
-                ExifInterface.TAG_ORIENTATION,
-                ExifInterface.ORIENTATION_NORMAL,
-            )
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                ExifInterface(stream).getAttributeInt(
+                    ExifInterface.TAG_ORIENTATION,
+                    ExifInterface.ORIENTATION_NORMAL,
+                )
+            } ?: ExifInterface.ORIENTATION_NORMAL
         } catch (_: Exception) {
             ExifInterface.ORIENTATION_NORMAL
         }
