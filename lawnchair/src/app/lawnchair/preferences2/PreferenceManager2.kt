@@ -533,6 +533,12 @@ class PreferenceManager2 @Inject constructor(
         onSet = { reloadHelper.reloadGrid() },
     )
 
+    /** Start every newly created folder in cover mode (see [app.lawnchair.gestures.folder.FolderCoverMode]). */
+    val newFoldersUseCoverMode = preference(
+        key = booleanPreferencesKey(name = "new_folders_use_cover_mode"),
+        defaultValue = false,
+    )
+
     val showIconLabelsOnHomeScreenFolder = preference(
         key = booleanPreferencesKey(name = "show_icon_labels_on_home_screen_folder"),
         defaultValue = context.resources.getBoolean(R.bool.config_default_show_icon_labels_on_home_screen),
@@ -915,8 +921,8 @@ class PreferenceManager2 @Inject constructor(
 
         initializeIconShape(iconShape.firstCached(this))
         iconShape.get()
-            .drop(1)
             .distinctUntilChanged()
+            .drop(1)
             .onEach { shape ->
                 initializeIconShape(shape)
                 L3ThemeManager.INSTANCE.get(context)
@@ -925,14 +931,14 @@ class PreferenceManager2 @Inject constructor(
             .launchIn(scope)
 
         hotseatMode.get()
-            .drop(1)
             .distinctUntilChanged()
+            .drop(1)
             .onEach { reloadHelper.restart() }
             .launchIn(scope)
 
         isHotseatEnabled.get()
-            .drop(1)
             .distinctUntilChanged()
+            .drop(1)
             .onEach {
                 reloadHelper.recreate()
                 reloadHelper.reloadGrid()
@@ -940,14 +946,14 @@ class PreferenceManager2 @Inject constructor(
             .launchIn(scope)
 
         hotseatQsbProvider.get()
-            .drop(1)
             .distinctUntilChanged()
+            .drop(1)
             .onEach { reloadHelper.recreate() }
             .launchIn(scope)
 
         enableLabelInDock.get()
-            .drop(1)
             .distinctUntilChanged()
+            .drop(1)
             .onEach { reloadHelper.reloadGrid() }
             .launchIn(scope)
     }
@@ -985,6 +991,76 @@ class PreferenceManager2 @Inject constructor(
         } ?: GestureHandlerConfig.NoOp
     }
 
+    /**
+     * Swipe gestures of a cover-mode folder, stored per folder (keyed by its launcher item id) the
+     * same way [setGestureForApp] stores them per app. A folder with nothing stored keeps cover
+     * mode's original behavior: swipe up opens the folder, other directions do nothing.
+     */
+    suspend fun setGestureForFolder(
+        folderId: Int,
+        gestureType: GestureType,
+        gesture: GestureHandlerConfig,
+    ) {
+        preferencesDataStore.edit { prefs ->
+            prefs[folderGestureKey(folderId, gestureType)] = kotlinxJson.encodeToString(gesture)
+        }
+    }
+
+    /** Clears every swipe gesture stored for a folder, restoring the defaults. */
+    suspend fun resetGesturesForFolder(folderId: Int) {
+        preferencesDataStore.edit { prefs ->
+            GestureType.entries.forEach { prefs.remove(folderGestureKey(folderId, it)) }
+        }
+    }
+
+    /** [resetGesturesForFolder] on this app-wide scope, so an activity recreate can't cancel it. */
+    fun resetGesturesForFolderAsync(folderId: Int) {
+        scope.launch { resetGesturesForFolder(folderId) }
+    }
+
+    /** The folder gestures stored now, as the snapshot [pruneFolderGestures] starts from. */
+    fun folderGestureKeys(): Set<String> = getCachedPreferences().asMap().keys
+        .map { it.name }
+        .filter { it.startsWith(FOLDER_GESTURE_KEY_PREFIX) }
+        .toSet()
+
+    /**
+     * Removes the folder gestures among [storedKeys] (read with [folderGestureKeys] before
+     * [folderIds] were collected) whose folder isn't in [folderIds]. A gesture saved since, e.g.
+     * for a folder created in between, isn't in [storedKeys] and is kept.
+     */
+    fun pruneFolderGestures(storedKeys: Set<String>, folderIds: Set<Int>) {
+        scope.launch {
+            preferencesDataStore.edit { prefs ->
+                prefs.asMap().keys
+                    .filter { key ->
+                        key.name in storedKeys &&
+                            key.name.removePrefix(FOLDER_GESTURE_KEY_PREFIX).substringBefore(':').toIntOrNull() !in folderIds
+                    }
+                    .forEach { prefs -= it }
+            }
+        }
+    }
+
+    fun getGestureForFolder(folderId: Int, gestureType: GestureType): Flow<GestureHandlerConfig> {
+        val key = folderGestureKey(folderId, gestureType)
+        return preferencesDataStore.data.map { prefs -> decodeFolderGesture(prefs[key], gestureType) }
+    }
+
+    fun getGestureForFolderCached(folderId: Int, gestureType: GestureType): GestureHandlerConfig {
+        val prefs = getCachedPreferences()
+        return decodeFolderGesture(prefs[folderGestureKey(folderId, gestureType)], gestureType)
+    }
+
+    private fun folderGestureKey(folderId: Int, gestureType: GestureType) = stringPreferencesKey("$FOLDER_GESTURE_KEY_PREFIX$folderId:${gestureType.name}")
+
+    private fun decodeFolderGesture(value: String?, gestureType: GestureType): GestureHandlerConfig {
+        val default = if (gestureType == GestureType.SWIPE_UP) GestureHandlerConfig.OpenFolder else GestureHandlerConfig.NoOp
+        return value?.let {
+            runCatching { kotlinxJson.decodeFromString<GestureHandlerConfig>(it) }.getOrDefault(default)
+        } ?: default
+    }
+
     private fun initializeIconShape(shape: IconShape) {
         CustomAdaptiveIconDrawable.sInitialized = true
         CustomAdaptiveIconDrawable.sMaskId = shape.getHashString()
@@ -1007,6 +1083,8 @@ class PreferenceManager2 @Inject constructor(
         }
 
     companion object {
+        private const val FOLDER_GESTURE_KEY_PREFIX = "folder:"
+
         private val Context.preferencesDataStore by preferencesDataStore(
             name = "preferences",
             produceMigrations = { listOf(SharedPreferencesMigration(context = it).produceMigration()) },

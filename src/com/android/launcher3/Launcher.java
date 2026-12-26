@@ -292,6 +292,7 @@ import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import app.lawnchair.LawnchairApp;
+import app.lawnchair.gestures.folder.FolderCoverMode;
 
 /**
  * Default launcher application.
@@ -1983,6 +1984,8 @@ public class Launcher extends StatefulActivity<LauncherState>
 
         // Update the model
         getModelWriter().addItemToDatabase(folderInfo, container, screenId, cellX, cellY);
+        // Lawnchair: default swipe gestures, and cover mode if "Make new folders covers" is on.
+        FolderCoverMode.INSTANCE.onFolderAdded(this, folderInfo);
 
         // Create the view
         FolderIcon newFolder = (FolderIcon) mItemInflater.inflateItem(folderInfo, layout);

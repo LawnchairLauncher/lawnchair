@@ -61,6 +61,7 @@ import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.DropTarget.DragObject;
 import com.android.launcher3.Launcher;
 import com.android.launcher3.LauncherAppState;
+import com.android.launcher3.LauncherState;
 import com.android.launcher3.LauncherSettings;
 import com.android.launcher3.OnAlarmListener;
 import com.android.launcher3.R;
@@ -97,11 +98,16 @@ import com.android.launcher3.views.FloatingIconViewCompanion;
 import com.android.launcher3.widget.PendingAddShortcutInfo;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Predicate;
 
 import app.lawnchair.gestures.folder.FolderCoverMode;
+import app.lawnchair.gestures.folder.FolderCoverModeGestureListener;
 import app.lawnchair.gestures.folder.FolderLongPress;
+import app.lawnchair.gestures.type.GestureType;
 
 /**
  * An icon that can appear on in the workspace representing an {@link Folder}.
@@ -142,6 +148,9 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     private boolean mForceHideDot;
     @ViewDebug.ExportedProperty(category = "launcher", deepExport = true)
     private final FolderDotInfo mDotInfo = new FolderDotInfo();
+    // Lawnchair: the number a cover's badge shows, the sum of its apps' own notification counts
+    // (FolderDotInfo counts notifications, so a message saying "5 new" would count as one).
+    private int mCoverNotificationCount;
     private DotRenderer mDotRenderer;
     @ViewDebug.ExportedProperty(category = "launcher", deepExport = true)
     private DotRenderer.DrawParams mDotParams;
@@ -155,7 +164,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     // Lawnchair: Cover mode -- draws the folder's first app in place of the grid preview.
     private WorkspaceItemInfo mCoverItem;
     private FastBitmapDrawable mCoverDrawable;
-    private View.OnTouchListener mCoverGestureListener;
+    private FolderCoverModeGestureListener mCoverGestureListener;
 
     private static final Property<FolderIcon, Float> DOT_SCALE_PROPERTY
             = new Property<FolderIcon, Float>(Float.TYPE, "dotScale") {
@@ -522,15 +531,21 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     }
 
     /**
-     * Keep the notification dot up to date with the sum of all the content's dots -- or, in
-     * cover mode, with just the cover item's own dot (see {@link #hasDot()}).
+     * Keep the notification dot up to date with the sum of all the content's dots, in cover mode
+     * too (see {@link #hasDot()}).
      */
     public void updateDotInfo() {
         boolean hadDot = hasDot();
         mDotInfo.reset();
+        int coverCount = 0;
+        // An app and its pinned shortcuts share one DotInfo; count it once.
+        Set<DotInfo> counted = Collections.newSetFromMap(new IdentityHashMap<>());
         for (ItemInfo si : mInfo.getContents()) {
-            mDotInfo.addDotInfo(mActivity.getDotInfoForItem(si));
+            DotInfo itemDot = mActivity.getDotInfoForItem(si);
+            mDotInfo.addDotInfo(itemDot);
+            if (itemDot != null && counted.add(itemDot)) coverCount += itemDot.getNotificationCount();
         }
+        mCoverNotificationCount = Math.min(coverCount, DotInfo.MAX_COUNT);
         boolean isDotted = hasDot();
         float newDotScale = isDotted ? 1f : 0f;
         // Animate when a dot is first added or when it is removed.
@@ -580,15 +595,10 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     }
 
     /**
-     * Lawnchair: In cover mode, reflects only the cover item's own notification dot (its
-     * uncovered app icon would otherwise show one, and a folder-aggregate dot on a
-     * single-app-looking icon would be confusing since that app itself may have no
-     * notifications). Otherwise, the folder's aggregate dot, as before.
+     * Whether any app in the folder has notifications. Lawnchair: in cover mode too, since the
+     * cover stands for the whole folder; it would otherwise hide every other app's notifications.
      */
     public boolean hasDot() {
-        if (mCoverDrawable != null && mCoverItem != null) {
-            return mActivity.getDotInfoForItem(mCoverItem) != null;
-        }
         return mDotInfo != null && mDotInfo.hasDot();
     }
 
@@ -630,13 +640,45 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     }
 
     /**
-     * Lawnchair: Whether this folder icon has a swipe-up gesture configured, i.e. cover mode is
-     * on with a valid cover app. Consulted by {@link Workspace#isTouchOnIconWithSwipeGesture} so
-     * the workspace's own vertical swipe handling (opening all apps, configured icon gestures)
-     * backs off and lets the swipe reach this icon's own gesture listener instead.
+     * Lawnchair: Whether this folder icon has a swipe-up or swipe-down gesture configured, i.e.
+     * cover mode is on with a valid cover app and one of those directions has an action (swipe up
+     * opens the folder by default). Consulted by {@link Workspace#isTouchOnIconWithSwipeGesture}
+     * and {@link Hotseat#isTouchOnIconWithSwipeGesture} so the launcher's own vertical swipe
+     * handling (all apps, notifications, configured gestures) backs off and lets the swipe reach
+     * this icon's own gesture listener instead.
      */
     public boolean hasConfiguredVerticalIconSwipeGesture() {
-        return mCoverDrawable != null;
+        return isCoverSwipeGestureEnabled()
+                && mCoverGestureListener.hasVerticalGestureConfigured();
+    }
+
+    /**
+     * Lawnchair: Same as {@link #hasConfiguredVerticalIconSwipeGesture()} for swipe left/right,
+     * so paging (workspace or dock) backs off while the swipe starts on this icon.
+     */
+    public boolean hasConfiguredHorizontalIconSwipeGesture() {
+        return isCoverSwipeGestureEnabled()
+                && mCoverGestureListener.hasHorizontalGestureConfigured();
+    }
+
+    /**
+     * Lawnchair: runs this cover-mode folder's action for swiping {@code direction}, for a swipe
+     * the launcher had already taken when it turned this folder's way. Returns whether one ran.
+     */
+    public boolean runCoverSwipeGesture(GestureType direction) {
+        return isCoverSwipeGestureEnabled() && mCoverGestureListener.runGesture(direction);
+    }
+
+    /** Lawnchair: whether swiping {@code direction} on this cover-mode folder runs an action. */
+    public boolean hasConfiguredIconSwipeGesture(GestureType direction) {
+        return isCoverSwipeGestureEnabled() && mCoverGestureListener.isConfigured(direction);
+    }
+
+    /** Lawnchair: mirrors {@link BubbleTextView}: icon swipe gestures are off in edit mode. */
+    public boolean isCoverSwipeGestureEnabled() {
+        return mCoverDrawable != null && mCoverGestureListener != null
+                && !(mActivity instanceof Launcher launcher
+                        && launcher.isInState(LauncherState.EDIT_MODE));
     }
 
     public boolean getIconVisible() {
@@ -705,16 +747,14 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
             // If we are animating to the accepting state, animate the dot out.
             mDotParams.scale = Math.max(0, mDotScale - mBackground.getAcceptScaleProgress());
-            // Lawnchair: in cover mode, badge with the cover app's own notification count --
-            // same as a normal app icon would -- instead of the folder's aggregate plain dot.
+            // Lawnchair: in cover mode, badge like an app icon with the whole folder's count,
+            // instead of the folder's plain dot.
             if (mCoverDrawable != null && mCoverItem != null) {
                 // The cover icon looks like a normal app icon, so its dot uses the same color
                 // source a normal app icon's dot does (see BubbleTextView#setNonPendingIcon),
                 // not the folder plate's dot color, which doesn't track the same preference.
                 mDotParams.dotColor = Themes.getAttrColor(getContext(), R.attr.notificationDotColor);
-                DotInfo coverDotInfo = mActivity.getDotInfoForItem(mCoverItem);
-                mDotRenderer.draw(canvas, mDotParams,
-                        coverDotInfo == null ? 0 : coverDotInfo.getNotificationCount());
+                mDotRenderer.draw(canvas, mDotParams, mCoverNotificationCount);
             } else {
                 mDotParams.dotColor = mBackground.getDotColor();
                 mDotRenderer.draw(canvas, mDotParams);
@@ -831,13 +871,17 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
                         }
                     }, mCoverItem, DESKTOP_ICON_FLAG);
         }
-        if (mCoverDrawable != null) {
-            if (mCoverGestureListener == null) {
-                mCoverGestureListener = FolderCoverMode.INSTANCE.createGestureListener(this);
+        // Only on the home screen: elsewhere (e.g. the taskbar) the host sets its own touch listener
+        // and the gesture actions need a Launcher.
+        if (mActivity instanceof Launcher) {
+            if (mCoverDrawable != null) {
+                if (mCoverGestureListener == null) {
+                    mCoverGestureListener = FolderCoverMode.INSTANCE.createGestureListener(this);
+                }
+                setOnTouchListener(mCoverGestureListener);
+            } else {
+                setOnTouchListener(null);
             }
-            setOnTouchListener(mCoverGestureListener);
-        } else {
-            setOnTouchListener(null);
         }
         // Lawnchair: the dot shown in cover mode tracks the cover item, not the folder's
         // aggregate, so it needs recomputing whenever cover mode or the cover item changes.

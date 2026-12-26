@@ -74,6 +74,7 @@ import javax.inject.Inject;
 
 import app.lawnchair.LawnchairApp;
 import app.lawnchair.LawnchairAppKt;
+import app.lawnchair.gestures.folder.FolderCoverMode;
 
 /**
  * Utility class which maintains an instance of Launcher database and provides utility methods
@@ -630,6 +631,10 @@ public class ModelDbController {
 
         if (mPrefs.get(getEmptyDbCreatedKey())) {
             Log.d(TAG, "loading default workspace");
+            // LC-Note: keep folder cover gestures until the user's own layout is back.
+            if (!(mContext instanceof PreviewContext)) {
+                FolderCoverMode.onDefaultLayoutLoaded(mContext);
+            }
 
             LauncherWidgetHolder widgetHolder = mOpenHelper.newLauncherWidgetHolder();
             try {

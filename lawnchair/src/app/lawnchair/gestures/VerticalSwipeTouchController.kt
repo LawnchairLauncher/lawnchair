@@ -2,14 +2,18 @@ package app.lawnchair.gestures
 
 import android.graphics.PointF
 import android.view.MotionEvent
+import android.view.VelocityTracker
+import android.view.View
 import android.view.ViewConfiguration
 import androidx.lifecycle.lifecycleScope
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.gestures.config.GestureHandlerConfig
+import app.lawnchair.gestures.type.GestureType
 import app.lawnchair.preferences2.PreferenceManager2
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.LauncherState
 import com.android.launcher3.Utilities
+import com.android.launcher3.folder.FolderIcon
 import com.android.launcher3.touch.BothAxesSwipeDetector
 import com.android.launcher3.util.TouchController
 import kotlin.math.absoluteValue
@@ -32,9 +36,12 @@ class VerticalSwipeTouchController(
     private var overrideTwoFingerSwipeDown = false
 
     private var noIntercept = false
-    private var currentMillis = 0L
-    private var currentVelocity = 0f
-    private var currentDisplacement = 0f
+
+    // Follows every event of the touch from ACTION_DOWN, so the first drag sample has a speed too.
+    private val velocityTracker = VelocityTracker.obtain()
+
+    // The finger whose speed counts; like the detector, the remaining one when it lifts.
+    private var activePointerId = MotionEvent.INVALID_POINTER_ID
 
     private var pointerCount = 0
     private var maxPointerCount = 0
@@ -43,6 +50,11 @@ class VerticalSwipeTouchController(
     // LC: a touch that starts on a paged dock belongs to the pager while it is mostly horizontal.
     private val touchSlop = ViewConfiguration.get(launcher).scaledTouchSlop
     private var downOnPagedDock = false
+
+    // Directions taken by the icon under the finger (e.g. a cover folder's own swipe up), which
+    // this controller leaves to the icon.
+    private var iconDirections = 0
+    private var iconUnderTouch: View? = null
     private var downX = 0f
     private var downY = 0f
 
@@ -94,6 +106,20 @@ class VerticalSwipeTouchController(
         // We don't need to check when the pointer count changes during a swipe
         pointerCount = ev.pointerCount
         maxPointerCount = maxOf(maxPointerCount, pointerCount)
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                velocityTracker.clear()
+                activePointerId = ev.getPointerId(0)
+            }
+
+            MotionEvent.ACTION_POINTER_UP -> {
+                val index = ev.actionIndex
+                if (ev.getPointerId(index) == activePointerId) {
+                    activePointerId = ev.getPointerId(if (index == 0) 1 else 0)
+                }
+            }
+        }
+        velocityTracker.addMovement(ev)
         return detector.onTouchEvent(ev)
     }
 
@@ -106,17 +132,39 @@ class VerticalSwipeTouchController(
         if ((ev.edgeFlags and Utilities.EDGE_NAV_BAR) != 0) {
             return false
         }
-        // LC: Icon Swipe Gestures (For vertical gestures)
-        val isIconSwipe = launcher.workspace?.let {
-            val coord = floatArrayOf(ev.x, ev.y)
-            launcher.dragLayer.mapCoordInSelfToDescendant(it, coord)
-            it.isTouchOnIconWithSwipeGesture(coord[0], coord[1], true)
-        } ?: false
-        if (isIconSwipe || launcher.hotseat?.isTouchOnIconWithSwipeGesture(ev.x, ev.y, true) == true) {
+        // LC: Icon Swipe Gestures (For vertical gestures). App icons take both directions; a cover
+        // folder only the ones it has an action for, so the other one still runs this gesture.
+        iconDirections = 0
+        if (isOnIconWithSwipeGesture(ev, GestureType.SWIPE_UP)) {
+            iconDirections = iconDirections or BothAxesSwipeDetector.DIRECTION_UP
+        }
+        if (isOnIconWithSwipeGesture(ev, GestureType.SWIPE_DOWN)) {
+            iconDirections = iconDirections or BothAxesSwipeDetector.DIRECTION_DOWN
+        }
+        if (iconDirections == BothAxesSwipeDetector.DIRECTION_UP or BothAxesSwipeDetector.DIRECTION_DOWN) {
             return false
         }
+        iconUnderTouch = if (iconDirections != 0) findIcon(ev) else null
         return AbstractFloatingView.getTopOpenView(launcher) == null &&
             launcher.isInState(LauncherState.NORMAL)
+    }
+
+    private fun findIcon(ev: MotionEvent): View? {
+        val workspaceIcon = launcher.workspace?.let {
+            val coord = floatArrayOf(ev.x, ev.y)
+            launcher.dragLayer.mapCoordInSelfToDescendant(it, coord)
+            it.getIconAt(coord[0], coord[1])
+        }
+        return workspaceIcon ?: launcher.hotseat?.getIconAt(ev.x, ev.y)
+    }
+
+    private fun isOnIconWithSwipeGesture(ev: MotionEvent, direction: GestureType): Boolean {
+        val onWorkspaceIcon = launcher.workspace?.let {
+            val coord = floatArrayOf(ev.x, ev.y)
+            launcher.dragLayer.mapCoordInSelfToDescendant(it, coord)
+            it.isTouchOnIconWithSwipeGesture(coord[0], coord[1], direction)
+        } ?: false
+        return onWorkspaceIcon || launcher.hotseat?.isTouchOnIconWithSwipeGesture(ev.x, ev.y, direction) == true
     }
 
     override fun onDragStart(start: Boolean) {
@@ -125,8 +173,20 @@ class VerticalSwipeTouchController(
 
     override fun onDrag(displacement: PointF, motionEvent: MotionEvent): Boolean {
         if (triggered) return true
-        val velocity = computeVelocity(displacement.y - currentDisplacement, motionEvent.eventTime)
+        // The current speed in px/ms, so a swipe that turns around changes direction here too.
+        velocityTracker.computeCurrentVelocity(1)
+        val velocity = velocityTracker.getYVelocity(activePointerId)
         if (velocity.absoluteValue > TRIGGER_VELOCITY) {
+            // A direction the icon under the finger has its own action for stays the icon's, also
+            // when the swipe turns around after it started the other way.
+            val direction = if (velocity < 0) BothAxesSwipeDetector.DIRECTION_UP else BothAxesSwipeDetector.DIRECTION_DOWN
+            if ((iconDirections and direction) != 0) {
+                // The icon lost the touch when the launcher took the swipe, so run its action here.
+                triggered = true
+                val type = if (direction == BothAxesSwipeDetector.DIRECTION_UP) GestureType.SWIPE_UP else GestureType.SWIPE_DOWN
+                (iconUnderTouch as? FolderIcon)?.runCoverSwipeGesture(type)
+                return true
+            }
             triggered = true
             val effectivePointerCount = if (maxPointerCount >= 2) 2 else pointerCount
             if (velocity < 0) {
@@ -172,33 +232,12 @@ class VerticalSwipeTouchController(
                 }
             }
         }
-        return directions
-    }
-
-    private fun computeVelocity(delta: Float, millis: Long): Float {
-        val previousMillis = currentMillis
-        currentMillis = millis
-
-        val deltaTimeMillis = (currentMillis - previousMillis).toFloat()
-        val velocity = if (deltaTimeMillis > 0) delta / deltaTimeMillis else 0f
-        currentVelocity = if (currentVelocity.absoluteValue < 0.001f) {
-            velocity
-        } else {
-            val alpha = computeDampeningFactor(deltaTimeMillis)
-            Utilities.mapRange(alpha, currentVelocity, velocity)
-        }
-        return currentVelocity
-    }
-
-    /**
-     * Returns a time-dependent dampening factor using delta time.
-     */
-    private fun computeDampeningFactor(deltaTime: Float): Float {
-        return deltaTime / (SCROLL_VELOCITY_DAMPENING_RC + deltaTime)
+        return directions and iconDirections.inv()
     }
 
     companion object {
-        private const val SCROLL_VELOCITY_DAMPENING_RC = 1000f / (2f * Math.PI.toFloat() * 10f)
-        private const val TRIGGER_VELOCITY = 2.25f
+        // In px/ms. A deliberate swipe triggers, a slow drag doesn't. (The velocity used to be
+        // measured from the total displacement, which made any drag past the slop trigger.)
+        private const val TRIGGER_VELOCITY = 1f
     }
 }

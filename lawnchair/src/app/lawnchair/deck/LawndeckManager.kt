@@ -38,10 +38,10 @@ class LawndeckManager(private val context: Context) {
     ) = withContext(Dispatchers.IO) {
         val completionDeferred = CompletableDeferred<Unit>()
 
-        if (!backupExists("bk")) createBackup("bk")
-        if (backupExists("lawndeck")) {
+        if (!backupExists(BACKUP_ORIGINAL)) createBackup(BACKUP_ORIGINAL)
+        if (backupExists(BACKUP_LAWNDECK)) {
             onProgress?.invoke("Restoring previous layout...")
-            restoreBackup("lawndeck")
+            restoreBackup(BACKUP_LAWNDECK)
             completionDeferred.complete(Unit)
         } else {
             onProgress?.invoke("Categorizing apps...")
@@ -54,9 +54,9 @@ class LawndeckManager(private val context: Context) {
     }
 
     suspend fun disableLawndeck() = withContext(Dispatchers.IO) {
-        if (backupExists("bk")) {
-            createBackup("lawndeck")
-            restoreBackup("bk")
+        if (backupExists(BACKUP_ORIGINAL)) {
+            createBackup(BACKUP_LAWNDECK)
+            restoreBackup(BACKUP_ORIGINAL)
         }
     }
 
@@ -80,7 +80,7 @@ class LawndeckManager(private val context: Context) {
         val dbFile = context.getDatabasePath(idp.dbFile)
         return DatabaseFiles(
             db = dbFile,
-            backupDb = File(dbFile.parent, "${suffix}_${idp.dbFile}"),
+            backupDb = backupDbFile(context, suffix),
             journal = File(dbFile.parent, "${idp.dbFile}-journal"),
             backupJournal = File(dbFile.parent, "${suffix}_${idp.dbFile}-journal"),
         )
@@ -277,4 +277,31 @@ class LawndeckManager(private val context: Context) {
         val journal: File,
         val backupJournal: File,
     )
+
+    companion object {
+        // The layout from before Lawn Deck was turned on, kept while it's on.
+        private const val BACKUP_ORIGINAL = "bk"
+
+        // The Lawn Deck layout, kept while Lawn Deck is off.
+        private const val BACKUP_LAWNDECK = "lawndeck"
+
+        private fun backupDbFile(context: Context, suffix: String): File {
+            val dbName = InvariantDeviceProfile.INSTANCE.get(context).dbFile
+            return File(context.getDatabasePath(dbName).parent, "${suffix}_$dbName")
+        }
+
+        /**
+         * The saved layouts that switching Lawn Deck on or off can bring back, for every grid size:
+         * one saved under another grid comes back after switching to that grid again. Null if the
+         * databases directory exists but can't be listed.
+         */
+        fun savedLayoutDatabases(context: Context): List<File>? {
+            val prefixes = listOf(BACKUP_ORIGINAL, BACKUP_LAWNDECK).map { "${it}_" }
+            val dir = backupDbFile(context, BACKUP_ORIGINAL).parentFile ?: return emptyList()
+            if (!dir.exists()) return emptyList()
+            return dir.listFiles { file ->
+                file.isFile && file.name.endsWith(".db") && prefixes.any { file.name.startsWith(it) }
+            }?.toList()
+        }
+    }
 }

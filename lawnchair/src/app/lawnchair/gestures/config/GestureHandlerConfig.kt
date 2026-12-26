@@ -129,6 +129,25 @@ sealed class GestureHandlerConfig {
         override val iconRes = R.drawable.ic_mic_flat
     }
 
+    /**
+     * Opens a cover-mode folder. Only offered for a cover-mode folder's own swipe gestures, which
+     * perform it themselves (see [app.lawnchair.gestures.folder.FolderCoverModeGestureListener]); it does
+     * nothing when run through [createHandler].
+     */
+    @Serializable
+    @SerialName("openFolder")
+    data object OpenFolder : Simple(R.string.gesture_handler_open_folder, ::NoOpGestureHandler) {
+        override val iconRes = R.drawable.ic_folder
+    }
+
+    /**
+     * Launches a cover-mode folder's cover app, the same as tapping the folder. Like [OpenFolder],
+     * only offered for a cover-mode folder's own swipe gestures.
+     */
+    @Serializable
+    @SerialName("launchCoverApp")
+    data object LaunchCoverApp : Simple(R.string.launch_cover_app, ::NoOpGestureHandler)
+
     @Serializable
     @SerialName("openApp")
     data class OpenApp(val appName: String, val target: OpenAppTarget) : GestureHandlerConfig() {

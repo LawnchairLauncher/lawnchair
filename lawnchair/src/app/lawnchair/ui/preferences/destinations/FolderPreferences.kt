@@ -61,6 +61,11 @@ fun FolderPreferences(
                 },
             )
             ColorPreference(preference = prefs2.folderColor)
+            SwitchPreference(
+                adapter = prefs2.newFoldersUseCoverMode.getAdapter(),
+                label = stringResource(id = R.string.new_folders_cover_mode_label),
+                description = stringResource(id = R.string.new_folders_cover_mode_description),
+            )
             SliderPreference(
                 label = stringResource(id = R.string.folder_preview_bg_opacity_label),
                 adapter = prefs2.folderPreviewBackgroundOpacity.getAdapter(),

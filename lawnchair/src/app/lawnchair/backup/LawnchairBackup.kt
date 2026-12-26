@@ -583,6 +583,18 @@ class LawnchairBackup(
             }
         }
 
+        /**
+         * True while files that an unfinished restore moved aside can still go back on a later start
+         * (see [rollBackSwap]), so the current layout and settings may not be the ones that stay.
+         */
+        fun isRollbackPending(context: Context): Boolean {
+            val swapDir = swapDir(context)
+            // A directory that can't be listed may still hold files to put back.
+            val entries = swapDir.list() ?: return swapDir.exists()
+            if (entries.isEmpty()) return false
+            return !File(swapDir, SWAP_COMMITTED_FILE_NAME).exists() && !File(swapDir, SWAP_RETURNED_FILE_NAME).exists()
+        }
+
         private fun swapDir(context: Context) = File(context.filesDir, SWAP_DIR_NAME)
 
         private fun databasesDir(context: Context) = context.getDatabasePath(LAUNCHER_DB_FILE_NAME).parentFile!!

@@ -74,6 +74,15 @@ class LifecycleHelper(
 
     override fun onActivityPreCreated(activity: Activity, savedInstanceState: Bundle?) {
         savedStateRegistryController.performRestore(savedInstanceState)
+        // LC-Note: a relaunch (e.g. Activity.recreate()) can keep the previous instance's window and
+        // DecorView, which still point at that instance's destroyed lifecycle until
+        // onActivityPostCreated. A ComposeView attached during onCreate() would build the window's
+        // Recomposer on that dead lifecycle: it never starts, so every Compose view in the window
+        // (e.g. ComposeBottomSheet) stops updating and handling back until the process restarts.
+        activity.window.peekDecorView()?.let { decorView ->
+            decorView.setViewTreeLifecycleOwner(owner)
+            decorView.setViewTreeSavedStateRegistryOwner(owner)
+        }
     }
 
     override fun onActivityPostCreated(activity: Activity, savedInstanceState: Bundle?) {
