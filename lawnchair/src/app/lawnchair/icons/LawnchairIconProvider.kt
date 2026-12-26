@@ -161,7 +161,7 @@ class LawnchairIconProvider @Inject constructor(
         if (overrideEntry != null) {
             val overrideIcon = iconPackIcon
             if (overrideIcon != null) {
-                componentKey?.let { OverrideIconMarker.setOverrideDrawableUnavailable(it, false) }
+                componentKey?.let { OverrideIconMarker.setOverrideDrawableAvailability(it, true) }
                 // Mark the override drawable (and its monochrome layer) so the theme controller
                 // leaves it unthemed.
                 OverrideIconMarker.mark(overrideIcon)
@@ -172,7 +172,7 @@ class LawnchairIconProvider @Inject constructor(
             }
             // The selected override drawable cannot be loaded (for example, the icon pack was
             // removed). Fall back to the system icon and let it go through normal styling.
-            componentKey?.let { OverrideIconMarker.setOverrideDrawableUnavailable(it, true) }
+            componentKey?.let { OverrideIconMarker.setOverrideDrawableAvailability(it, false) }
         }
 
         if (prefs.forceIconMonochrome.get() && baseIcon !is ClockDrawableWrapper) {

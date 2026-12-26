@@ -45,6 +45,12 @@ class IconOverrideRepository @Inject constructor(
     @Volatile
     private var readBeforeInitialLoad = false
 
+    private val writeLock = Any()
+
+    // Local writes not yet reflected by a Room emission. A null value marks a deletion.
+    private val pendingWrites = mutableMapOf<ComponentKey, IconPickerItem?>()
+    private var pendingClearAll = false
+
     private val initialLoadDeferred = CompletableDeferred<Unit>()
 
     val overridesMap: Map<ComponentKey, IconPickerItem>
@@ -71,29 +77,53 @@ class IconOverrideRepository @Inject constructor(
                         keySelector = { it.target },
                         valueTransform = { it.iconPickerItem },
                     )
-                    val previous = _overridesMap
-                    _overridesMap = emitted
-
-                    val isInitialLoad = !initialLoadCompleted
-                    if (isInitialLoad) {
-                        initialLoadCompleted = true
-                        initialLoadDeferred.complete(Unit)
-                    }
-
-                    if (isInitialLoad) {
-                        if (readBeforeInitialLoad && overrides.isNotEmpty()) {
-                            // The launcher may have resolved and cached icons before Room
-                            // delivered the persisted overrides. Regenerate those icons so the
-                            // overrides apply.
-                            refreshTargets(overrides.map { it.target })
+                    val targetsToRefresh = synchronized(writeLock) {
+                        // A pre-write snapshot can arrive after a load timeout or a direct write.
+                        // Drop pending entries only once Room reflects them.
+                        if (pendingClearAll && emitted.all { (key, item) ->
+                                pendingWrites.containsKey(key) && pendingWrites[key] == item
+                            }
+                        ) {
+                            pendingClearAll = false
                         }
-                    } else {
-                        // A delayed snapshot can differ from the map updated by a write. Refresh
-                        // the affected packages so the displayed icon matches the latest state.
-                        val changed = (emitted.keys + previous.keys)
-                            .filter { emitted[it] != previous[it] }
-                        refreshTargets(changed)
+                        val iterator = pendingWrites.entries.iterator()
+                        while (iterator.hasNext()) {
+                            val (key, item) = iterator.next()
+                            if (emitted[key] == item) iterator.remove()
+                        }
+                        val effective = buildMap {
+                            if (!pendingClearAll) putAll(emitted)
+                            pendingWrites.forEach { (key, item) ->
+                                if (item == null) remove(key) else put(key, item)
+                            }
+                        }
+                        val previous = _overridesMap
+                        _overridesMap = effective
+
+                        val isInitialLoad = !initialLoadCompleted
+                        if (isInitialLoad) {
+                            initialLoadCompleted = true
+                            initialLoadDeferred.complete(Unit)
+                        }
+
+                        if (isInitialLoad) {
+                            if (readBeforeInitialLoad && effective.isNotEmpty()) {
+                                // The launcher may have resolved and cached icons before Room
+                                // delivered the persisted overrides. Regenerate those icons so
+                                // the overrides apply.
+                                effective.keys.toList()
+                            } else {
+                                emptyList()
+                            }
+                        } else {
+                            // A delayed snapshot can differ from the map updated by a write.
+                            // Refresh the affected packages so the displayed icon matches the
+                            // latest state.
+                            (effective.keys + previous.keys)
+                                .filter { effective[it] != previous[it] }
+                        }
                     }
+                    refreshTargets(targetsToRefresh)
                 }
         }
     }
@@ -103,10 +133,11 @@ class IconOverrideRepository @Inject constructor(
             // Wait briefly for the initial database load so a late emission cannot overwrite this
             // override. Do not block forever if the full-table read keeps failing.
             awaitInitialLoadOrTimeout()
+            synchronized(writeLock) { pendingWrites[target] = item }
             dao.insert(IconOverride(target, item))
             // Keep the in-memory map in sync before any icon reload. The Room Flow update is
             // async and can race with onAppIconChanged / forceReload, leaving stale icons cached.
-            _overridesMap = _overridesMap + (target to item)
+            synchronized(writeLock) { _overridesMap = _overridesMap + (target to item) }
             // Schedule cache regeneration here, not in the picker, so it also runs when the
             // picker scope is cancelled right after the commit.
             refreshTargets(listOf(target))
@@ -118,8 +149,9 @@ class IconOverrideRepository @Inject constructor(
             // Wait briefly for the initial database load so a late emission cannot restore this
             // override. Do not block forever if the full-table read keeps failing.
             awaitInitialLoadOrTimeout()
+            synchronized(writeLock) { pendingWrites[target] = null }
             dao.delete(target)
-            _overridesMap = _overridesMap - target
+            synchronized(writeLock) { _overridesMap = _overridesMap - target }
             refreshTargets(listOf(target))
         }
     }
@@ -151,8 +183,12 @@ class IconOverrideRepository @Inject constructor(
         // Do not wait for the initial snapshot: reset must also work when the initial query never
         // emits. The delete writes directly to the DAO and does not need the decoded rows.
         withContext(NonCancellable) {
+            synchronized(writeLock) {
+                pendingClearAll = true
+                pendingWrites.clear()
+            }
             dao.deleteAll()
-            _overridesMap = emptyMap()
+            synchronized(writeLock) { _overridesMap = emptyMap() }
         }
         LauncherAppState.getInstance(context).model.reloadIfActive()
     }

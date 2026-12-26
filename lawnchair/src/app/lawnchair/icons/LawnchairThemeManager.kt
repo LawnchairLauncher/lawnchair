@@ -6,6 +6,9 @@ import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.util.Log
 import app.lawnchair.data.iconoverride.IconOverrideRepository
+import app.lawnchair.icons.iconpack.IconPackProvider
+import app.lawnchair.icons.picker.IconPickerItem
+import app.lawnchair.icons.picker.IconType
 import app.lawnchair.icons.shape.IconShape
 import app.lawnchair.icons.shape.PathShapeDelegate
 import app.lawnchair.preferences.PreferenceChangeListener
@@ -209,17 +212,40 @@ constructor(
 
     private fun isOverrideKey(sourceHint: SourceHint?): Boolean {
         val key = sourceHint?.key ?: return false
+        val item = overrideRepo.overridesMap[key] ?: return false
         // If the selected override drawable is unavailable, the provider shows a styled system
-        // fallback instead. Do not suppress styling for that fallback.
-        if (OverrideIconMarker.isOverrideDrawableUnavailable(key)) return false
-        return overrideRepo.overridesMap.containsKey(key)
+        // fallback instead. Do not suppress styling for that fallback. The provider records this
+        // while resolving icons; after a restart, check availability before suppressing cached
+        // themed data.
+        OverrideIconMarker.getOverrideDrawableAvailability(key)?.let { return it }
+        val available = isOverrideDrawableAvailable(key, item)
+        OverrideIconMarker.setOverrideDrawableAvailability(key, available)
+        return available
+    }
+
+    private fun isOverrideDrawableAvailable(key: ComponentKey, item: IconPickerItem): Boolean {
+        val iconEntry = item.toIconEntry().let { entry ->
+            if (entry.type == IconType.Calendar) {
+                val day = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_MONTH) - 1
+                entry.resolveDynamicCalendar(day)
+            } else {
+                entry
+            }
+        }
+        val iconDpi = context.resources.configuration.densityDpi
+        return try {
+            IconPackProvider.INSTANCE.get(context).getDrawable(iconEntry, iconDpi, key.user) != null
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed to resolve override drawable for $key", t)
+            false
+        }
     }
 }
 
 /** Tracks drawables that show a user-selected per-app icon override. */
 object OverrideIconMarker {
     private val markedIcons = WeakHashMap<Drawable, Unit>()
-    private val unavailableOverrides = ConcurrentHashMap.newKeySet<ComponentKey>()
+    private val overrideAvailability = ConcurrentHashMap<ComponentKey, Boolean>()
 
     fun mark(drawable: Drawable) {
         synchronized(markedIcons) {
@@ -234,15 +260,11 @@ object OverrideIconMarker {
         }
     }
 
-    fun setOverrideDrawableUnavailable(key: ComponentKey, unavailable: Boolean) {
-        if (unavailable) {
-            unavailableOverrides.add(key)
-        } else {
-            unavailableOverrides.remove(key)
-        }
+    fun setOverrideDrawableAvailability(key: ComponentKey, available: Boolean) {
+        overrideAvailability[key] = available
     }
 
-    fun isOverrideDrawableUnavailable(key: ComponentKey): Boolean = unavailableOverrides.contains(key)
+    fun getOverrideDrawableAvailability(key: ComponentKey): Boolean? = overrideAvailability[key]
 }
 
 /**
