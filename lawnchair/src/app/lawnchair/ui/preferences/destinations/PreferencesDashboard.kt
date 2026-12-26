@@ -164,8 +164,16 @@ fun PreferencesDashboard(
                 onNavigate = { onNavigate(Dock) },
                 isSelected = currentRoute is Dock,
             )
-
-            ExpandAndShrink(
+            
+            PreferenceCategory(
+                label = "App shortcuts",
+                description = "Hide, rename and reorder",
+                iconResource = R.drawable.ic_apps,
+                onNavigate = { app.lawnchair.ui.popup.ShortcutEdits.showAppList(context) },
+                isSelected = false,
+            )
+            
+              ExpandAndShrink(
                 visible = !deckLayout.state.value,
             ) {
                 PreferenceCategory(
