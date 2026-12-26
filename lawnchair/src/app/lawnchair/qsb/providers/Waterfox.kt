@@ -11,7 +11,7 @@ data object Waterfox : QsbSearchProvider(
     themedIcon = R.drawable.ic_waterfox_tinted,
     themingMethod = ThemingMethod.TINT,
     packageName = "net.waterfox.android.release",
-    action = "org.mozilla.fenix.OPEN_TAB",
+    action = Intent.ACTION_MAIN,
     className = "org.mozilla.fenix.IntentReceiverActivity",
     website = "https://github.com/BrowserWorks/Waterfox",
     type = QsbSearchProviderType.APP,

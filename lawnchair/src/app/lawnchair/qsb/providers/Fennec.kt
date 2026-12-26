@@ -11,7 +11,7 @@ data object Fennec : QsbSearchProvider(
     themedIcon = R.drawable.ic_fennec_tinted,
     themingMethod = ThemingMethod.TINT,
     packageName = "org.mozilla.fennec_fdroid",
-    action = "org.mozilla.fenix.OPEN_TAB",
+    action = Intent.ACTION_MAIN,
     className = "org.mozilla.fenix.IntentReceiverActivity",
     website = "https://f-droid.org/packages/org.mozilla.fennec_fdroid/",
     type = QsbSearchProviderType.APP,

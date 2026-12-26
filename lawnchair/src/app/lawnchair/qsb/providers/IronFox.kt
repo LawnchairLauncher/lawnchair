@@ -11,7 +11,7 @@ data object IronFox : QsbSearchProvider(
     themedIcon = R.drawable.ic_ironfox_tinted,
     themingMethod = ThemingMethod.TINT,
     packageName = "org.ironfoxoss.ironfox",
-    action = "org.mozilla.fenix.OPEN_TAB",
+    action = Intent.ACTION_MAIN,
     className = "org.mozilla.fenix.IntentReceiverActivity",
     website = "https://gitlab.com/ironfox-oss/IronFox",
     type = QsbSearchProviderType.APP,
