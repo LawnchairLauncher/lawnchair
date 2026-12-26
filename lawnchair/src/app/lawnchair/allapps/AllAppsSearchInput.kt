@@ -300,8 +300,14 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                 }
 
                 if (isDirectFocus) {
-                    if (input.text.toString().isEmpty()) {
-                        searchAlgorithm?.doZeroStateSearch(this)
+                    if (input.text.isNullOrEmpty()) {
+                        // Removing the apps list can transfer focus here mid-rebind.
+                        // Wait until its replacement is attached before search can clear results.
+                        input.post {
+                            if (input.isAttachedToWindow && input.hasFocus() && input.text.isNullOrEmpty()) {
+                                searchAlgorithm?.doZeroStateSearch(this)
+                            }
+                        }
                     }
                     setDirectFocus(false)
                     postShowKeyboard()
