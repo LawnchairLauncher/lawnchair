@@ -120,7 +120,7 @@ private fun SearchBar(
                     if (it) {
                         ClickableIcon(
                             imageVector = Icons.Rounded.Clear,
-                            contentDescription = stringResource(R.string.clear_search_box_action),
+                            contentDescription = stringResource(R.string.search_input_action_clear_results),
                             onClick = { onValueChange("") },
                         )
                     }
