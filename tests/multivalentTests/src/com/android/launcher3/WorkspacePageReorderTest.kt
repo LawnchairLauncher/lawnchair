@@ -78,18 +78,84 @@ class WorkspacePageReorderTest {
     fun shouldPreserveEmptyScreenWhenStripping_skipsPersistedNonExtraScreens() {
         val persisted = IntSet.wrap(0, 1, 2)
         assertThat(
-            Workspace.shouldPreserveEmptyScreenWhenStripping(2, persisted, false),
+            Workspace.shouldPreserveEmptyScreenWhenStripping(2, persisted, false, false),
         ).isTrue()
         assertThat(
             Workspace.shouldPreserveEmptyScreenWhenStripping(
                 Workspace.EXTRA_EMPTY_SCREEN_ID,
                 persisted,
                 true,
+                false,
             ),
         ).isFalse()
         assertThat(
-            Workspace.shouldPreserveEmptyScreenWhenStripping(3, persisted, false),
+            Workspace.shouldPreserveEmptyScreenWhenStripping(3, persisted, false, false),
         ).isFalse()
+    }
+
+    @Test
+    fun shouldPreserveEmptyScreenWhenStripping_removesScreenEmptiedByRemoval() {
+        val persisted = IntSet.wrap(0, 1, 2)
+        assertThat(
+            Workspace.shouldPreserveEmptyScreenWhenStripping(2, persisted, false, true),
+        ).isFalse()
+    }
+
+    @Test
+    fun pageIndexAfterRemoval_keepsCurrentScreenWhenPagesOnBothSidesAreRemoved() {
+        val original = IntArray.wrap(0, 1, 2, 3, 4)
+        val remaining = IntArray.wrap(0, 3)
+        assertThat(Workspace.pageIndexAfterRemoval(original, remaining, 3)).isEqualTo(1)
+    }
+
+    @Test
+    fun pageIndexAfterRemoval_selectsNextPageOrLastPageWhenCurrentIsRemoved() {
+        val original = IntArray.wrap(0, 1, 2, 3)
+        assertThat(Workspace.pageIndexAfterRemoval(original, IntArray.wrap(0, 2, 3), 1))
+            .isEqualTo(1)
+        assertThat(Workspace.pageIndexAfterRemoval(original, IntArray.wrap(0, 1), 3))
+            .isEqualTo(1)
+    }
+
+    @Test
+    fun defaultPageAfterRemoval_preservesSelectedScreenOrFallsBack() {
+        val original = IntArray.wrap(0, 1, 2, 3)
+        assertThat(Workspace.defaultPageAfterRemoval(original, IntArray.wrap(0, 2, 3), 2))
+            .isEqualTo(1)
+        assertThat(Workspace.defaultPageAfterRemoval(original, IntArray.wrap(0, 1, 3), 2))
+            .isEqualTo(Workspace.DEFAULT_PAGE)
+    }
+
+    @Test
+    fun remapPendingScreens_preservesLayoutWhenBothPagesRemainEmpty() {
+        val pending = IntSet.wrap(2)
+        val swap = Workspace.createPageGroupSwapMap(IntArray.wrap(0, 1, 2, 3), 2, 3, 1)
+        val result = Workspace.remapPendingScreens(pending, swap, IntSet(), true)
+        assertThat(result.array.toArray().asList()).containsExactly(2)
+    }
+
+    @Test
+    fun remapPendingScreens_tracksEmptyPageAfterOccupiedPageIsRebound() {
+        val pending = IntSet.wrap(2)
+        val swap = Workspace.createPageGroupSwapMap(IntArray.wrap(0, 1, 2, 3), 2, 3, 1)
+        val result = Workspace.remapPendingScreens(pending, swap, IntSet.wrap(2), true)
+        assertThat(result.array.toArray().asList()).containsExactly(3)
+    }
+
+    @Test
+    fun remapPendingScreens_keepsOriginalIdentityWhenRemapFails() {
+        val pending = IntSet.wrap(2)
+        val swap = Workspace.createPageGroupSwapMap(IntArray.wrap(0, 1, 2, 3), 2, 3, 1)
+        val result = Workspace.remapPendingScreens(pending, swap, IntSet.wrap(2), false)
+        assertThat(result.array.toArray().asList()).containsExactly(2)
+    }
+
+    @Test
+    fun remapPendingScreens_keepsOriginalIdentityWhenBothPagesAreOccupied() {
+        val pending = IntSet.wrap(2)
+        val swap = Workspace.createPageGroupSwapMap(IntArray.wrap(0, 1, 2, 3), 2, 3, 1)
+        val result = Workspace.remapPendingScreens(pending, swap, IntSet.wrap(2, 3), true)
+        assertThat(result.array.toArray().asList()).containsExactly(2)
     }
 
     private fun assertSwap(map: SparseIntArray, from: Int, to: Int) {

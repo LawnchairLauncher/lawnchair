@@ -252,8 +252,10 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     boolean mChildrenLayersEnabled = true;
 
     private boolean mStripScreensOnPageStopMoving = false;
+    private final IntSet mScreensEmptiedByRemoval = new IntSet();
 
-    private boolean mDeferStripEmptyScreensForScreenRemap = false;
+    private int mPendingScreenRemaps = 0;
+    private int mWorkspaceBindGeneration = 0;
     public boolean mHasOnLayoutBeenCalled = false;
 
     private boolean mWorkspaceFadeInAdjacentScreens;
@@ -326,6 +328,9 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                 public void onStateTransitionComplete(LauncherState finalState) {
                     if (finalState == NORMAL) {
                         performAccessibilityActionOnViewTree(Workspace.this);
+                        if (!mScreensEmptiedByRemoval.isEmpty()) {
+                            stripEmptyScreens();
+                        }
                     }
                 }
             };
@@ -717,6 +722,10 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         if (mFirstPagePinnedItem != null) {
             ((ViewGroup) mFirstPagePinnedItem.getParent()).removeView(mFirstPagePinnedItem);
         }
+
+        // Old remap callbacks must not affect the new binding.
+        mWorkspaceBindGeneration++;
+        mPendingScreenRemaps = 0;
 
         // Remove the pages and clear the screen models
         removeAllViews();
@@ -1110,7 +1119,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             return;
         }
 
-        if (mDeferStripEmptyScreensForScreenRemap) {
+        if (mPendingScreenRemaps > 0) {
             return;
         }
 
@@ -1125,14 +1134,22 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
 
         IntSet persistedScreenIds = getPersistedWorkspaceScreenIds();
         int currentPage = getNextPage();
+        int defaultPage = getDefaultPage();
+        int storedDefault = mDefaultPage >= 0 ? mDefaultPage
+                : PreferenceCacheExtensionsKt.firstCached(mPreferenceManager2.getDefaultHomePage());
+        IntArray originalScreenOrder = IntArray.wrap(mScreenOrder.toArray());
         IntArray removeScreens = new IntArray();
         int total = mWorkspaceScreens.size();
         for (int i = 0; i < total; i++) {
             int id = mWorkspaceScreens.keyAt(i);
             CellLayout cl = mWorkspaceScreens.valueAt(i);
             // FIRST_SCREEN_ID can never be removed.
+            boolean emptiedByRemoval = id != FIRST_SCREEN_ID
+                    && (mScreensEmptiedByRemoval.contains(id)
+                    || (isTwoPanelEnabled()
+                    && mScreensEmptiedByRemoval.contains(getScreenPair(id))));
             if (shouldPreserveEmptyScreenWhenStripping(
-                    id, persistedScreenIds, isExtraEmptyScreen(id))) {
+                    id, persistedScreenIds, isExtraEmptyScreen(id), emptiedByRemoval)) {
                 continue;
             }
             if ((!PreferenceCacheExtensionsKt.firstCached(PreferenceManager2.INSTANCE.get(getContext()).getEnableSmartspace(), PreferenceManager2.INSTANCE.get(getContext())) || id > FIRST_SCREEN_ID)
@@ -1162,7 +1179,6 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         // to the empty screen(s)
         int minScreens = getPanelCount();
 
-        int pageShift = 0;
         for (int i = 0; i < removeScreens.size(); i++) {
             int id = removeScreens.get(i);
             CellLayout cl = mWorkspaceScreens.get(id);
@@ -1171,9 +1187,6 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
 
             if (getChildCount() > minScreens) {
                 // If this isn't the last page, just remove it
-                if (indexOfChild(cl) < currentPage) {
-                    pageShift++;
-                }
                 removeView(cl);
             } else {
                 // The last page(s) should be converted into extra empty page(s)
@@ -1188,20 +1201,17 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             }
         }
 
-        if (pageShift >= 0) {
-            setCurrentPage(currentPage - pageShift);
-        }
+        setCurrentPage(pageIndexAfterRemoval(originalScreenOrder, mScreenOrder, currentPage));
 
         // Now that we have removed some pages, ensure state description is up to date.
         updateAccessibilityViewPageDescription();
 
-        // LC-Note: Always use default home page feature touch this place!
-        // Reset default home page if it's now out of range after page removal
-        int storedDefault = mDefaultPage >= 0 ? mDefaultPage
-                : PreferenceCacheExtensionsKt.firstCached(mPreferenceManager2.getDefaultHomePage());
-        if (getChildCount() > 0 && storedDefault >= getChildCount()) {
-            setDefaultPage(DEFAULT_PAGE);
+        int newDefaultPage = defaultPageAfterRemoval(originalScreenOrder, mScreenOrder, defaultPage);
+        if (newDefaultPage != defaultPage
+                || (getChildCount() > 0 && storedDefault >= getChildCount())) {
+            setDefaultPage(newDefaultPage);
         }
+        mScreensEmptiedByRemoval.clear();
         persistCurrentScreenOrderSync();
     }
 
@@ -3497,9 +3507,11 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         applyScreenOrderToChildViews();
         if (screenSwapMap.size() > 0) {
             mLauncher.getModelWriter().persistWorkspaceScreenOrderSync(getPersistableScreenOrder());
-            mDeferStripEmptyScreensForScreenRemap = true;
+            mPendingScreenRemaps++;
+            int bindGeneration = mWorkspaceBindGeneration;
             mLauncher.getModelWriter().moveWorkspaceScreensInDatabase(
-                    screenSwapMap, this::onWorkspaceScreenRemapFinished);
+                    screenSwapMap, success -> onWorkspaceScreenRemapFinished(
+                            screenSwapMap, bindGeneration, success));
         }
         int remappedDefaultPage = mScreenOrder.indexOf(defaultScreenId);
         if (remappedDefaultPage >= 0 && remappedDefaultPage != defaultPage) {
@@ -3613,12 +3625,71 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
 
     @VisibleForTesting
     static boolean shouldPreserveEmptyScreenWhenStripping(
-            int screenId, IntSet persistedScreenIds, boolean isExtraEmptyScreen) {
-        return persistedScreenIds.contains(screenId) && !isExtraEmptyScreen;
+            int screenId, IntSet persistedScreenIds, boolean isExtraEmptyScreen,
+            boolean emptiedByRemoval) {
+        return persistedScreenIds.contains(screenId) && !isExtraEmptyScreen && !emptiedByRemoval;
     }
 
-    private void onWorkspaceScreenRemapFinished() {
-        mDeferStripEmptyScreensForScreenRemap = false;
+    @VisibleForTesting
+    static int pageIndexAfterRemoval(IntArray originalOrder, IntArray remainingOrder, int pageIndex) {
+        if (pageIndex < 0 || pageIndex >= originalOrder.size() || remainingOrder.isEmpty()) {
+            return DEFAULT_PAGE;
+        }
+        int newIndex = remainingOrder.indexOf(originalOrder.get(pageIndex));
+        if (newIndex >= 0) {
+            return newIndex;
+        }
+        int precedingPages = 0;
+        for (int i = 0; i < pageIndex; i++) {
+            if (remainingOrder.indexOf(originalOrder.get(i)) >= 0) {
+                precedingPages++;
+            }
+        }
+        return Math.min(precedingPages, remainingOrder.size() - 1);
+    }
+
+    @VisibleForTesting
+    static int defaultPageAfterRemoval(IntArray originalOrder, IntArray remainingOrder, int pageIndex) {
+        if (pageIndex < 0 || pageIndex >= originalOrder.size()) {
+            return DEFAULT_PAGE;
+        }
+        int newIndex = remainingOrder.indexOf(originalOrder.get(pageIndex));
+        return newIndex >= 0 ? newIndex : DEFAULT_PAGE;
+    }
+
+    @VisibleForTesting
+    static IntSet remapPendingScreens(IntSet pendingScreens, SparseIntArray screenMap,
+            IntSet occupiedScreens, boolean success) {
+        IntSet remapped = new IntSet();
+        for (int screenId : pendingScreens) {
+            int mappedId = screenMap.get(screenId, screenId);
+            if (success && occupiedScreens.contains(screenId)
+                    && !occupiedScreens.contains(mappedId)) {
+                remapped.add(mappedId);
+            } else {
+                remapped.add(screenId);
+            }
+        }
+        return remapped;
+    }
+
+    private void onWorkspaceScreenRemapFinished(
+            SparseIntArray screenMap, int bindGeneration, boolean success) {
+        if (bindGeneration != mWorkspaceBindGeneration) {
+            return;
+        }
+        IntSet occupiedScreens = new IntSet();
+        for (int i = 0; i < mWorkspaceScreens.size(); i++) {
+            if (mWorkspaceScreens.valueAt(i).getShortcutsAndWidgets().getChildCount() > 0) {
+                occupiedScreens.add(mWorkspaceScreens.keyAt(i));
+            }
+        }
+        mScreensEmptiedByRemoval.copyFrom(remapPendingScreens(
+                mScreensEmptiedByRemoval, screenMap, occupiedScreens, success));
+        mPendingScreenRemaps--;
+        if (mPendingScreenRemaps == 0 && !mScreensEmptiedByRemoval.isEmpty()) {
+            stripEmptyScreens();
+        }
     }
 
     private void persistCurrentScreenOrderSync() {
@@ -3863,6 +3934,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     public void removeItemsByMatcher(final Predicate<ItemInfo> matcher, boolean persistChanges) {
         for (CellLayout layout : getWorkspaceAndHotseatCellLayouts()) {
             ShortcutAndWidgetContainer container = layout.getShortcutsAndWidgets();
+            int originalChildCount = container.getChildCount();
             // Iterate in reverse order as we are removing items
             for (int i = container.getChildCount() - 1; i >= 0; i--) {
                 View child = container.getChildAt(i);
@@ -3889,6 +3961,12 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                     if (api.anyMatch(matcher)) {
                         mLauncher.removeItem(child, info, persistChanges);
                     }
+                }
+            }
+            if (persistChanges && originalChildCount > 0 && container.getChildCount() == 0) {
+                int screenId = getCellLayoutId(layout);
+                if (mWorkspaceScreens.get(screenId) == layout) {
+                    mScreensEmptiedByRemoval.add(screenId);
                 }
             }
         }
