@@ -19,6 +19,7 @@ import com.android.launcher3.LauncherSettings.Favorites
 import com.android.launcher3.Utilities
 import com.android.launcher3.folder.FolderIcon
 import com.android.launcher3.graphics.ThemeManager
+import com.android.launcher3.icons.BitmapInfo
 import com.android.launcher3.icons.BitmapInfo.Companion.FLAG_THEMED
 import com.android.launcher3.icons.LauncherIcons
 import com.android.launcher3.icons.mono.ThemedIconDrawable
@@ -28,15 +29,17 @@ import com.android.launcher3.util.Executors.MODEL_EXECUTOR
 import com.android.launcher3.util.Executors.UI_HELPER_EXECUTOR
 import java.util.Collections
 import java.util.WeakHashMap
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
 
 /**
  * LC: draws the custom icon of a home screen folder in place of its preview, with the same shape
- * and theme as app icons. Icon pack icons are loaded in the background; until one is ready the
- * folder keeps its normal preview. A failed load is retried after a while, e.g. for an icon pack
- * that is installed after a restore.
+ * and theme as app icons. Icons are preloaded together with the workspace. Otherwise, e.g. after
+ * picking one, they are loaded in the background; until one is ready the folder keeps its normal
+ * preview. A failed load is retried after a while, e.g. for an icon pack that is installed after a
+ * restore.
  *
  * The icon is stored in the folder's own database row ([FolderInfo.customIcon]), so it stays
  * with the folder on grid changes and is removed together with it.
@@ -57,9 +60,16 @@ object FolderCustomIcon {
         val iconState: ThemeManager.IconState,
         val bitmapSize: Int,
         val themeColors: List<Int>?,
-    )
+    ) {
+        /** The colors depend on the theme of the launcher, which isn't known to [preload]. */
+        fun withoutColors() = copy(themeColors = null)
+    }
 
-    private val cache = HashMap<Key, Drawable>()
+    // Only written on the main thread, but also checked by [preload].
+    private val cache: MutableMap<Key, Drawable> = ConcurrentHashMap()
+
+    // Icons loaded by [preload], by their key without colors, until [get] has loaded them completely.
+    private val preloaded: MutableMap<Key, BitmapInfo> = ConcurrentHashMap()
     private val failedAt = HashMap<Key, Long>()
 
     // Views waiting for an icon that is being loaded; all are redrawn when it is ready.
@@ -74,14 +84,15 @@ object FolderCustomIcon {
         return decoded.getOrPut(json) { FolderIconOverride.decode(json) }
     }
 
-    private fun keyOf(context: Context, info: FolderInfo): Key? {
-        val icon = iconOf(info) ?: return null
+    private fun keyOf(context: Context, info: FolderInfo): Key? = iconOf(info)?.let { keyOf(context, it) }
+
+    private fun keyOf(context: Context, icon: FolderIconOverride, withColors: Boolean = true): Key {
         val themeManager = ThemeManager.INSTANCE.get(context)
         return Key(
             icon = icon,
             iconState = themeManager.iconState,
             bitmapSize = LauncherAppState.getIDP(context).iconBitmapSize,
-            themeColors = if (themeManager.isIconThemeEnabled) ThemedIconDrawable.getColors(context).toList() else null,
+            themeColors = if (withColors && themeManager.isIconThemeEnabled) ThemedIconDrawable.getColors(context).toList() else null,
         )
     }
 
@@ -166,44 +177,83 @@ object FolderCustomIcon {
     @JvmStatic
     fun isLoaded(context: Context, info: FolderInfo): Boolean {
         val key = keyOf(context, info) ?: return false
-        return cache.containsKey(key)
+        return getCached(context, key) != null
     }
 
     /** A copy of the folder's custom icon to show elsewhere, or null if it isn't loaded. */
     fun newDrawable(context: Context, info: FolderInfo): Drawable? {
         val key = keyOf(context, info) ?: return null
-        return cache[key]?.constantState?.newDrawable()
+        return getCached(context, key)?.constantState?.newDrawable()
+    }
+
+    /**
+     * Loads the custom icon of [info] while the workspace is being loaded, so that it is ready when
+     * the folder is first drawn.
+     *
+     * Parsing an icon pack can take a while and would delay the whole workspace, so this doesn't
+     * wait for it. Only the metadata of clock icons is missing then, therefore [get] loads the icon
+     * once more in the background.
+     */
+    @JvmStatic
+    @WorkerThread
+    fun preload(context: Context, info: FolderInfo) {
+        val icon = info.customIcon?.let(FolderIconOverride::decode) ?: return
+        val key = keyOf(context, icon, withColors = false)
+        preloaded.keys.removeAll { it.copy(icon = icon) != key }
+        if (cache.keys.any { it.withoutColors() == key }) return
+        loadBitmap(context, key, waitForPack = false)?.let { preloaded[key] = it }
+    }
+
+    /** The icon if it is already loaded or preloaded. Called on the main thread. */
+    private fun getCached(context: Context, key: Key): Drawable? {
+        cache[key]?.let { return it }
+        val bitmap = preloaded[key.withoutColors()] ?: return null
+        return addToCache(context, key, bitmap)
+    }
+
+    @WorkerThread
+    private fun loadBitmap(context: Context, key: Key, waitForPack: Boolean): BitmapInfo? = try {
+        val dpi = LauncherAppState.getIDP(context).fillResIconDpi
+        val entry = key.icon.toIconPickerItem().toIconEntry()
+        val provider = IconPackProvider.INSTANCE.get(context)
+        val drawable = if (waitForPack) {
+            provider.getDrawable(entry, dpi, Process.myUserHandle())
+        } else {
+            provider.getIconPackOrSystem(entry.packPackageName)?.getIcon(entry, dpi)
+        }
+        drawable?.let { icon -> LauncherIcons.obtain(context).use { it.createBadgedIconBitmap(icon) } }
+    } catch (e: Exception) {
+        Log.w(TAG, "Could not load folder icon ${key.icon}", e)
+        null
+    }
+
+    private fun addToCache(context: Context, key: Key, bitmap: BitmapInfo): Drawable {
+        // Icons rendered for a previous shape, size or theme are not used anymore.
+        cache.keys.removeAll { it.copy(icon = key.icon) != key }
+        val flags = if (key.themeColors != null) FLAG_THEMED else 0
+        return bitmap.newIcon(context, flags, Utilities.getIconShapeOrNull(context)).also { cache[key] = it }
     }
 
     private fun get(view: View, info: FolderInfo): Drawable? {
         val context = view.context
         val key = keyOf(context, info) ?: return null
-        cache[key]?.let { return it }
-        failedAt[key]?.let { if (SystemClock.uptimeMillis() - it < RETRY_MS) return null }
+        val cached = getCached(context, key)
+        if (cached != null && key.withoutColors() !in preloaded) return cached
+        failedAt[key]?.let { if (SystemClock.uptimeMillis() - it < RETRY_MS) return cached }
 
         val views = waiting[key]
         if (views != null) {
             views += view
-            return null
+            return cached
         }
         waiting[key] = Collections.newSetFromMap(WeakHashMap<View, Boolean>()).apply { add(view) }
         val appContext = context.applicationContext
         UI_HELPER_EXECUTOR.execute {
-            val bitmap = try {
-                val dpi = LauncherAppState.getIDP(appContext).fillResIconDpi
-                IconPackProvider.INSTANCE.get(appContext)
-                    .getDrawable(key.icon.toIconPickerItem().toIconEntry(), dpi, Process.myUserHandle())
-                    ?.let { icon -> LauncherIcons.obtain(appContext).use { it.createBadgedIconBitmap(icon) } }
-            } catch (e: Exception) {
-                Log.w(TAG, "Could not load folder icon ${key.icon}", e)
-                null
-            }
+            val bitmap = loadBitmap(appContext, key, waitForPack = true)
             MAIN_EXECUTOR.execute {
+                preloaded.remove(key.withoutColors())
                 if (bitmap != null) {
-                    // Icons rendered for a previous shape, size or theme are not used anymore.
-                    cache.keys.removeAll { it.copy(icon = key.icon) != key }
-                    val flags = if (key.themeColors != null) FLAG_THEMED else 0
-                    cache[key] = bitmap.newIcon(context, flags, Utilities.getIconShapeOrNull(context))
+                    addToCache(context, key, bitmap)
                     failedAt.remove(key)
                 } else {
                     failedAt[key] = SystemClock.uptimeMillis()
@@ -212,6 +262,6 @@ object FolderCustomIcon {
                 waiting.remove(key)?.forEach { if (it is FolderIcon) it.updateDotInfo() else it.invalidate() }
             }
         }
-        return null
+        return cached
     }
 }

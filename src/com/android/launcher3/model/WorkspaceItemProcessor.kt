@@ -28,6 +28,7 @@ import android.text.TextUtils
 import android.util.Log
 import android.util.LongSparseArray
 import android.util.SparseArray
+import app.lawnchair.gestures.folder.FolderCustomIcon
 import com.android.launcher3.Flags
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.LauncherSettings.Favorites
@@ -524,6 +525,7 @@ class WorkspaceItemProcessor(
             collection.options = c.options
             // LC: a folder's custom icon is kept in its row, see FolderInfo.customIcon.
             collection.customIcon = c.appWidgetProvider
+            FolderCustomIcon.preload(context, collection)
         } else {
             // An app pair may be inside another folder, so it needs to preserve rank information.
             collection.rank = c.rank
