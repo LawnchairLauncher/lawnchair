@@ -581,7 +581,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         }
         updateBackgroundVisibility(mActivityContext.getDeviceProfile());
         // Reset the base recycler view after transitioning home.
-        updateHeaderScroll(0);
+        int headerScrollOffset = mHeader != null
+                && PreferenceCacheExtensionsKt.firstCached(pref2.getRememberPosition())
+                ? mHeader.getCurrentRVScrollOffset() : 0;
+        updateHeaderScroll(headerScrollOffset);
         if (exitSearch) {
             // Reset the search bar and search RV after transitioning home.
             MAIN_EXECUTOR.getHandler().post(mSearchUiManager::resetSearch);
