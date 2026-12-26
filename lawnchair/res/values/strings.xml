@@ -1110,6 +1110,8 @@
     <string name="lawnchair_actions">Actions</string>
     <string name="lawnchair_action_failed">Failed to trigger action</string>
 
+    <string name="more_options">More options</string>
+    <string name="back">Back</string>
     <string name="please_wait">Please wait…</string>
     <string name="glass_blur_label">Glass &amp; blur</string>
     <string name="glass_blur_description">Liquid glass, blur, texture</string>
