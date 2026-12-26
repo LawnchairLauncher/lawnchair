@@ -474,6 +474,8 @@ dependencies {
     ksp libs.room.compiler
 
     implementation libs.libsu.service
+    implementation libs.shizuku.api
+    implementation libs.shizuku.provider
 
     implementation libs.airbnb.lottie
 
@@ -534,6 +536,8 @@ licensee {
     allowDependency(libs.libsu.service)
     allowUrl("https://github.com/patrykmichalik/opto/blob/master/LICENSE")
     allowUrl("https://github.com/RikkaApps/HiddenApiRefinePlugin/blob/main/LICENSE")
+    // MIT
+    allowUrl("https://github.com/RikkaApps/Shizuku-API/blob/master/LICENSE")
     allowUrl("https://opensource.org/licenses/mit-license.php")
 
     bundleAndroidAsset = true

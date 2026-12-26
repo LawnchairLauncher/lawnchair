@@ -11,6 +11,7 @@ protobuf = "4.37.1"
 retrofit = "3.0.0"
 dagger = "2.61"
 libsu = "6.0.0"
+shizuku = "13.1.5"
 refine = "4.4.0"
 exifinterface = "1.4.2"
 
@@ -134,6 +135,8 @@ leakcanary-android = "com.squareup.leakcanary:leakcanary-android:2.14"
 leakcanary-androidstudio = "com.android.tools.studio.leakcanary:leakcanary:1.1.0"
 libsu-core = { group = "com.github.topjohnwu.libsu", name = "core", version.ref = "libsu" }
 libsu-service = { group = "com.github.topjohnwu.libsu", name = "service", version.ref = "libsu" }
+shizuku-api = { group = "dev.rikka.shizuku", name = "api", version.ref = "shizuku" }
+shizuku-provider = { group = "dev.rikka.shizuku", name = "provider", version.ref = "shizuku" }
 material-motion-compose = "io.github.fornewid:material-motion-compose-core:2.0.1"
 reorderable = "sh.calvin.reorderable:reorderable:3.1.0"
 rikka-annotation = { module = "dev.rikka.tools.refine:annotation", version.ref = "refine" }

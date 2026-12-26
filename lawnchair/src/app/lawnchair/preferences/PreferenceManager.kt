@@ -209,6 +209,12 @@ class PreferenceManager @Inject constructor(
     // Off by default: it blurs the home screen wallpaper all the time, not only behind a surface.
     val glassSurfaceWallpaper = BoolPref("pref_glassSurfaceWallpaper", false, recreate)
 
+    // Copies a live wallpaper through Shizuku when the compositor can't blur; see LiveWallpaperCapture.
+    val glassLiveWallpaperCapture = BoolPref("pref_glassLiveWallpaperCapture", false, recreate)
+
+    // Frames per second of that capture; 0 follows the display. Read when the launcher resumes.
+    val glassLiveWallpaperFps = IntPref("pref_glassLiveWallpaperFps", 0)
+
     val drawerList = BoolPref("pref_drawerList", true, recreate)
     val folderApps = BoolPref("pref_hideFolderApps", true, reloadGrid)
     val hideSingleAppFolders = BoolPref("pref_hideSingleAppFolders", true, reloadGrid)

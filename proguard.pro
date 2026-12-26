@@ -22,6 +22,8 @@
 -keep,allowshrinking,allowoptimization class app.lawnchair.LawnchairApp { *; }
 -keep,allowshrinking,allowoptimization class app.lawnchair.LawnchairLauncher { *; }
 -keep,allowshrinking,allowoptimization class app.lawnchair.compatlib.** { *; }
+# Shizuku starts it by name in its own process.
+-keep class app.lawnchair.blur.WallpaperCaptureService { <init>(); }
 
 -keepclassmembers class app.lawnchair.compatlib.** implements android.app.ActivityOptions$OnAnimationStartedListener {
     public void onAnimationStarted(...);

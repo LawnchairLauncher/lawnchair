@@ -36,7 +36,10 @@ import android.view.ViewTreeObserver
 import android.view.WindowManager
 import androidx.annotation.RequiresApi
 import app.lawnchair.blur.GlassSurface
+import app.lawnchair.blur.LiveWallpaperCapture
 import app.lawnchair.blur.glassConfigFor
+import app.lawnchair.blur.hasCompositorBlur
+import app.lawnchair.blur.isLiveWallpaper
 import app.lawnchair.blur.useGlassFallback
 import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.util.FileAccessManager
@@ -65,7 +68,9 @@ import kotlin.math.roundToInt
  * icons draw slices of it instead of asking the compositor to blur.
  *
  * It needs permission to read the wallpaper and a static wallpaper. Otherwise [isReady] stays
- * false and those surfaces keep the compositor blur.
+ * false and those surfaces keep the compositor blur. Without a compositor blur, a live wallpaper
+ * can be captured through Shizuku while the launcher is in front: frame by frame on API 31+
+ * ([startStream]), otherwise twice a second ([renderCapture]).
  */
 @SuppressLint("NewApi") // Instances only exist on API 29+, see the constructor.
 class HomeBackdrop
@@ -110,7 +115,18 @@ private constructor(
     var onChanged: Runnable? = null
 
     /** Whether there is a blurred wallpaper to draw. */
-    val isReady: Boolean get() = bitmap != null
+    val isReady: Boolean get() = bitmap != null || streamReady
+
+    /** Follows a live wallpaper frame by frame (API 31+); see [startStream]. */
+    private var stream: LiveWallpaperStream? = null
+    private var streamWidth = 0
+    private var streamHeight = 0
+
+    /** Whether [stream] showed a frame, so the node draws it instead of [bitmap]. */
+    private var streamReady = false
+
+    /** Whether frames don't work on this device, so live captures use the slower path. */
+    private var streamFailed = false
 
     /**
      * Whether the first load hasn't finished yet. Surfaces wait instead of creating compositor
@@ -140,9 +156,44 @@ private constructor(
         if (which and WallpaperManager.FLAG_SYSTEM != 0) load()
     }
 
+    private val handler = Handler(Looper.getMainLooper())
+
+    /** Whether the launcher is resumed; a captured live wallpaper only refreshes meanwhile. */
+    private var resumed = true
+
+    /** Whether the current copy is a capture of a live wallpaper, which goes stale as it moves. */
+    private var fromCapture = false
+
+    /** Whether the last load captured a live wallpaper, so it keeps refreshing even if one failed. */
+    private var captureMode = false
+
+    /** Whether a capture is being taken or blurred, so refreshes don't pile up. */
+    private var capturing = false
+
+    private val refreshCapture = Runnable {
+        if (destroyed || !resumed) return@Runnable
+        if (!isShown || capturing) scheduleCaptureRefresh() else load()
+    }
+
+    // The capture service connected, or capture was allowed or revoked.
+    private val captureListener = Runnable {
+        if (destroyed) return@Runnable
+        if (usesCapture()) {
+            if (LiveWallpaperCapture.isConnected) {
+                if (!capturing) load()
+            } else {
+                LiveWallpaperCapture.connect(context)
+            }
+        } else if (fromCapture) {
+            generation++
+            apply(null, 0, 0)
+        }
+    }
+
     private fun start() {
         WallpaperManager.getInstance(context)
             .addOnColorsChangedListener(colorsListener, Handler(Looper.getMainLooper()))
+        LiveWallpaperCapture.addListener(captureListener)
         load()
     }
 
@@ -151,15 +202,118 @@ private constructor(
      * was revoked, so no wallpaper pixels are kept without access.
      */
     fun onResume() {
+        resumed = true
+        if (usesCapture()) {
+            // The live wallpaper moved on while the launcher was away.
+            val s = stream
+            if (s != null) {
+                s.resume()
+            } else if (!capturing) {
+                load()
+            }
+            return
+        }
         val access = hasWallpaperAccess()
         when {
-            isReady && !access -> {
+            // A capture of a live wallpaper that is no longer set or allowed.
+            isReady && (!access || fromCapture) -> {
                 generation++
                 apply(null, 0, 0)
+                if (access) load()
             }
 
             !isReady && !isLoading && access -> load()
         }
+    }
+
+    /** The launcher left the foreground: stop refreshing a captured live wallpaper. */
+    fun onPause() {
+        resumed = false
+        handler.removeCallbacks(refreshCapture)
+        stream?.pause()
+    }
+
+    /**
+     * Follows the live wallpaper frame by frame: [LiveWallpaperStream] captures small frames of
+     * its layer and blurs them on the GPU, and the node draws the newest one. Falls back to
+     * [renderCapture] twice a second if no frame comes.
+     */
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun startStream(width: Int, height: Int, radiusPx: Float) {
+        stream?.let {
+            if (streamWidth == width && streamHeight == height) {
+                if (resumed) it.resume()
+                return
+            }
+        }
+        stopStream()
+        // Any slower capture or copy still running is outdated now.
+        generation++
+        handler.removeCallbacks(refreshCapture)
+        captureMode = false
+        val factor = (radiusPx / 3f).toInt().coerceIn(1, 4)
+        streamWidth = width
+        streamHeight = height
+        stream = LiveWallpaperStream(
+            width = width,
+            height = height,
+            scale = 1f / factor,
+            blurRadius = radiusPx / factor,
+            frameRate = { LiveWallpaperCapture.frameRate(context) },
+            listener = object : LiveWallpaperStream.Listener {
+                override fun onFirstFrame() = showStream(width, height)
+
+                // The node draws the frame node, so a frame of the window is all it needs.
+                override fun onFrame() {
+                    observedRoot?.invalidate()
+                }
+
+                override fun onFailed() {
+                    Log.w(TAG, "No live wallpaper frames; capturing twice a second instead")
+                    stopStream()
+                    streamFailed = true
+                    load()
+                }
+            },
+        ).also { if (resumed) it.resume() }
+    }
+
+    private fun showStream(width: Int, height: Int) {
+        val old = bitmap
+        bitmap = null
+        old?.recycle()
+        streamReady = true
+        fromCapture = true
+        screenWidth = width
+        renderedWidth = width
+        renderedHeight = height
+        panWidth = 0
+        destRect.set(0f, 0f, width.toFloat(), height.toFloat())
+        node.setPosition(0, 0, width, height)
+        recordNode()
+        updateTranslation()
+        isLoading = false
+        (hosts.keys + waiting).toList().forEach { it.invalidate() }
+        hosts.clear()
+        waiting.clear()
+        onChanged?.run()
+    }
+
+    private fun stopStream() {
+        stream?.stop()
+        stream = null
+        streamReady = false
+    }
+
+    /**
+     * Whether the wallpaper is live and the compositor can't blur it, and the user allowed the
+     * launcher to capture it through Shizuku.
+     */
+    private fun usesCapture(): Boolean = isLiveWallpaper(refresh = true) && !hasCompositorBlur() && LiveWallpaperCapture.canCapture(context)
+
+    private fun scheduleCaptureRefresh() {
+        handler.removeCallbacks(refreshCapture)
+        if (!destroyed && resumed && captureMode) handler.postDelayed(refreshCapture, CAPTURE_INTERVAL_MS)
     }
 
     /** The launcher window changed size (rotation, display change): render a new copy. */
@@ -201,7 +355,8 @@ private constructor(
     }
 
     private fun load() {
-        if (destroyed || !hasWallpaperAccess()) {
+        val capture = !destroyed && usesCapture()
+        if (destroyed || !(capture || hasWallpaperAccess())) {
             finishWaiting()
             return
         }
@@ -213,30 +368,92 @@ private constructor(
         val radiusPx = blurRadiusPx
         // The first load decides between the backdrop and the compositor blur.
         if (!isReady) isLoading = true
+        if (capture && !LiveWallpaperCapture.isConnected) {
+            // captureListener loads once the service is up; surfaces stop waiting if it isn't.
+            LiveWallpaperCapture.connect(context)
+            handler.postDelayed({ if (!isReady && !LiveWallpaperCapture.isConnected) finishWaiting() }, CONNECT_TIMEOUT_MS)
+            return
+        }
+        if (capture && !streamFailed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            startStream(width, height, radiusPx)
+            return
+        }
         val gen = ++generation
+        capturing = capture
+        captureMode = capture
         THREAD_POOL_EXECUTOR.execute {
             val result = try {
-                render(width, height, radiusPx)
+                if (capture) renderCapture(width, height, radiusPx) else render(width, height, radiusPx)
             } catch (t: Throwable) {
                 Log.w(TAG, "Wallpaper backdrop unavailable", t)
                 null
             }
             MAIN_EXECUTOR.execute {
-                if (gen != generation || destroyed) return@execute
+                if (gen != generation || destroyed) {
+                    result?.bitmap?.recycle()
+                    return@execute
+                }
+                capturing = false
                 // Rendered for a size the window no longer has, or access was revoked meanwhile.
                 if (windowSize() != (width to height)) {
+                    result?.bitmap?.recycle()
                     load()
-                } else if (result != null && !hasWallpaperAccess()) {
+                } else if (result != null && !result.fromCapture && !hasWallpaperAccess()) {
                     result.bitmap.recycle()
                     apply(null, 0, 0)
+                } else if (result == null && capture && isReady) {
+                    // One capture failed, for example while the wallpaper was hidden; keep the last.
+                    scheduleCaptureRefresh()
+                } else if (result != null && result.fromCapture && fromCapture && isReady) {
+                    swapFrame(result)
+                    scheduleCaptureRefresh()
                 } else {
                     apply(result, width, height)
+                    scheduleCaptureRefresh()
                 }
             }
         }
     }
 
-    private class Rendered(val bitmap: Bitmap, val fullWidth: Int, val top: Int, val fullHeight: Int)
+    private class Rendered(
+        val bitmap: Bitmap,
+        val fullWidth: Int,
+        val top: Int,
+        val fullHeight: Int,
+        /** A capture of a live wallpaper, from LiveWallpaperCapture. */
+        val fromCapture: Boolean = false,
+    )
+
+    /**
+     * A blurred capture of the live wallpaper as shown now. It fills the window and moves with
+     * the wallpaper itself, so it has no extra width to pan.
+     */
+    private fun renderCapture(width: Int, height: Int, radiusPx: Float): Rendered? {
+        val factor = (radiusPx / 3f).toInt().coerceIn(1, 4)
+        val w = ceil(width / factor.toFloat()).toInt()
+        val h = ceil(height / factor.toFloat()).toInt()
+        val shot = LiveWallpaperCapture.capture(w) ?: return null
+        val small = if (shot.width == w && shot.height == h) {
+            shot
+        } else {
+            Bitmap.createScaledBitmap(shot, w, h, true).also { if (it !== shot) shot.recycle() }
+        }
+        val blurred = blur(small, radiusPx / factor, log = false)
+        if (blurred !== small) small.recycle()
+        return Rendered(blurred, width, 0, height, fromCapture = true)
+    }
+
+    /**
+     * Shows a newer capture of the same size. The slices draw the shared node, so recording it
+     * again and redrawing them is enough; nothing else about the backdrop changed.
+     */
+    private fun swapFrame(result: Rendered) {
+        val old = bitmap
+        bitmap = result.bitmap
+        recordNode()
+        if (old != null && old !== bitmap) old.recycle()
+        hosts.keys.toList().forEach { it.invalidate() }
+    }
 
     private fun render(width: Int, height: Int, radiusPx: Float): Rendered? {
         val wm = WallpaperManager.getInstance(context)
@@ -270,7 +487,7 @@ private constructor(
         return Rendered(blurred, fullWidth, top, fullHeight)
     }
 
-    private fun blur(source: Bitmap, radius: Float): Bitmap {
+    private fun blur(source: Bitmap, radius: Float, log: Boolean = true): Bitmap {
         val config = blurConfig(BlurConfig()) {
             this.radius = radius
             downsample = 1
@@ -301,8 +518,11 @@ private constructor(
                     output.eraseColor(0)
                     continue
                 }
-                val change = meanChange(source, output)
-                Log.d(TAG, "Wallpaper blurred with ${backend.id}, ${output.width}x${output.height}, radius $radius, change $change")
+                // A live capture is blurred twice a second; logging each would flood the log.
+                if (log) {
+                    val change = meanChange(source, output)
+                    Log.d(TAG, "Wallpaper blurred with ${backend.id}, ${output.width}x${output.height}, radius $radius, change $change")
+                }
                 return output
             } catch (t: Throwable) {
                 Log.w(TAG, "Blur backend ${backend.id} failed", t)
@@ -342,10 +562,17 @@ private constructor(
      * they redraw, but this node isn't a view, so [drawSlice] records it again when needed.
      */
     private fun recordNode() {
-        val bmp = bitmap ?: return
+        val live = stream.takeIf { streamReady }
+        val bmp = bitmap
+        if (live == null && bmp == null) return
         val canvas = node.beginRecording()
         try {
-            canvas.drawBitmap(bmp, null, destRect, paint)
+            if (live != null) {
+                // Live frames change inside the frame node; this recording stays the same.
+                live.draw(canvas, destRect.width(), destRect.height())
+            } else if (bmp != null) {
+                canvas.drawBitmap(bmp, null, destRect, paint)
+            }
         } finally {
             node.endRecording()
         }
@@ -360,7 +587,10 @@ private constructor(
     }
 
     private fun apply(result: Rendered?, width: Int, height: Int) {
+        // A copy, a slower capture or nothing replaces the live frames.
+        stopStream()
         val old = bitmap
+        fromCapture = result?.fromCapture == true
         if (result == null) {
             bitmap = null
             renderedWidth = 0
@@ -406,7 +636,8 @@ private constructor(
         node.translationX = tx
         // The system scales the wallpaper about the display center for the depth zoom
         // (WallpaperService): from its max scale at home down to 1 when fully zoomed out.
-        val scale = maxWallpaperScale + (1f - maxWallpaperScale) * zoom.coerceIn(0f, 1f)
+        // A capture already shows the wallpaper as the system scaled it.
+        val scale = if (fromCapture) 1f else maxWallpaperScale + (1f - maxWallpaperScale) * zoom.coerceIn(0f, 1f)
         node.pivotX = renderedWidth / 2f - tx
         node.pivotY = renderedHeight / 2f
         node.scaleX = scale
@@ -443,6 +674,7 @@ private constructor(
         }
         // Dropped while the launcher was in the background; see recordNode.
         if (!node.hasDisplayList()) recordNode()
+        stream?.ensureRecorded()
         val matrix = hosts.getOrPut(host) { Matrix() }
         matrix.reset()
         host.transformMatrixToLocal(matrix)
@@ -522,6 +754,9 @@ private constructor(
         destroyed = true
         generation++
         WallpaperManager.getInstance(context).removeOnColorsChangedListener(colorsListener)
+        LiveWallpaperCapture.removeListener(captureListener)
+        handler.removeCallbacksAndMessages(null)
+        stopStream()
         observedRoot?.viewTreeObserver?.takeIf { it.isAlive }?.removeOnPreDrawListener(preDraw)
         observedRoot = null
         hosts.clear()
@@ -532,6 +767,12 @@ private constructor(
 
     companion object {
         private const val TAG = "HomeBackdrop"
+
+        /** How often a captured live wallpaper is taken again while the launcher is in front. */
+        private const val CAPTURE_INTERVAL_MS = 500L
+
+        /** How long surfaces wait for the capture service before they stop waiting. */
+        private const val CONNECT_TIMEOUT_MS = 3_000L
 
         /** Glass surfaces over the home wallpaper that draw slices of the backdrop. */
         private val HOME_SURFACES = listOf(
