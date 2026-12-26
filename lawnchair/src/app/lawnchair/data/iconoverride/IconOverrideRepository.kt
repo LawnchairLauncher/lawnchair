@@ -10,15 +10,19 @@ import com.android.launcher3.dagger.LauncherAppComponent
 import com.android.launcher3.dagger.LauncherAppSingleton
 import com.android.launcher3.util.ComponentKey
 import com.android.launcher3.util.DaggerSingletonObject
+import com.android.launcher3.util.Executors
 import com.android.launcher3.util.SafeCloseable
 import java.util.concurrent.ConcurrentLinkedQueue
 import javax.inject.Inject
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
+import kotlinx.coroutines.withContext
 
 @LauncherAppSingleton
 class IconOverrideRepository @Inject constructor(
@@ -30,7 +34,24 @@ class IconOverrideRepository @Inject constructor(
 
     @Volatile
     private var _overridesMap = mapOf<ComponentKey, IconPickerItem>()
-    val overridesMap get() = _overridesMap
+
+    @Volatile
+    private var initialLoadCompleted = false
+
+    @Volatile
+    private var readBeforeInitialLoad = false
+
+    private val initialLoadDeferred = CompletableDeferred<Unit>()
+
+    val overridesMap: Map<ComponentKey, IconPickerItem>
+        get() {
+            // Remember whether icons were resolved before the database was loaded, so they can
+            // be refreshed once the initial Room emission arrives.
+            if (!initialLoadCompleted) {
+                readBeforeInitialLoad = true
+            }
+            return _overridesMap
+        }
 
     private val updatePackageQueue = ConcurrentLinkedQueue<ComponentKey>()
 
@@ -43,25 +64,56 @@ class IconOverrideRepository @Inject constructor(
                         keySelector = { it.target },
                         valueTransform = { it.iconPickerItem },
                     )
+
+                    val isInitialLoad = !initialLoadCompleted
+                    if (isInitialLoad) {
+                        initialLoadCompleted = true
+                        initialLoadDeferred.complete(Unit)
+                    }
+
                     while (updatePackageQueue.isNotEmpty()) {
                         val target = updatePackageQueue.poll() ?: continue
                         updatePackageIcons(target)
+                    }
+
+                    if (isInitialLoad && readBeforeInitialLoad && overrides.isNotEmpty()) {
+                        // The launcher may have resolved and cached icons before Room delivered
+                        // the persisted overrides. Regenerate those icons so the overrides apply.
+                        val packagesByUser = overrides
+                            .map { it.target }
+                            .groupBy({ it.user }, { it.componentName.packageName })
+                        Executors.MODEL_EXECUTOR.execute {
+                            val model = LauncherAppState.INSTANCE.get(context).model
+                            packagesByUser.forEach { (user, packages) ->
+                                packages.distinct().forEach { packageName ->
+                                    model.onAppIconChanged(packageName, user)
+                                }
+                            }
+                        }
                     }
                 }
         }
     }
 
     suspend fun setOverride(target: ComponentKey, item: IconPickerItem) {
-        dao.insert(IconOverride(target, item))
-        // Keep the in-memory map in sync before any icon reload. The Room Flow update is
-        // async and can race with onAppIconChanged / forceReload, leaving stale icons cached.
-        _overridesMap = _overridesMap + (target to item)
+        // Wait for the initial database load so a late emission cannot overwrite this override.
+        initialLoadDeferred.await()
+        withContext(NonCancellable) {
+            dao.insert(IconOverride(target, item))
+            // Keep the in-memory map in sync before any icon reload. The Room Flow update is
+            // async and can race with onAppIconChanged / forceReload, leaving stale icons cached.
+            _overridesMap = _overridesMap + (target to item)
+        }
         updatePackageQueue.offer(target)
     }
 
     suspend fun deleteOverride(target: ComponentKey) {
-        dao.delete(target)
-        _overridesMap = _overridesMap - target
+        // Wait for the initial database load so a late emission cannot restore this override.
+        initialLoadDeferred.await()
+        withContext(NonCancellable) {
+            dao.delete(target)
+            _overridesMap = _overridesMap - target
+        }
         updatePackageQueue.offer(target)
     }
 
@@ -85,8 +137,11 @@ class IconOverrideRepository @Inject constructor(
     }
 
     suspend fun deleteAll() {
-        dao.deleteAll()
-        _overridesMap = emptyMap()
+        initialLoadDeferred.await()
+        withContext(NonCancellable) {
+            dao.deleteAll()
+            _overridesMap = emptyMap()
+        }
         LauncherAppState.getInstance(context).model.reloadIfActive()
     }
 

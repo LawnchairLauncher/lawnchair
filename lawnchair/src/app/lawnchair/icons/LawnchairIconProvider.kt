@@ -92,21 +92,14 @@ class LawnchairIconProvider @Inject constructor(
             _themeMap!!
         }
 
-    private fun resolveIconEntry(componentName: ComponentName, user: UserHandle): IconEntry? {
-        val componentKey = ComponentKey(componentName, user)
-        // first look for user-overridden icon
-        val overrideItem = overrideRepo.overridesMap[componentKey]
-        if (overrideItem != null) {
-            return overrideItem.toIconEntry()
-        }
-
+    private fun resolveIconEntry(componentName: ComponentName): IconEntry? {
         val iconPack = iconPack ?: return null
-        // then look for dynamic calendar
+        // first look for dynamic calendar
         val calendarEntry = iconPack.getCalendar(componentName)
         if (calendarEntry != null) {
             return calendarEntry
         }
-        // finally, look for normal icon
+        // then look for normal icon
         return iconPack.getIcon(componentName)
     }
 
@@ -145,9 +138,12 @@ class LawnchairIconProvider @Inject constructor(
         val user = UserHandle.getUserHandleForUid(appInfo.uid)
         val componentName = resolveComponentName(info, appInfo, user)
 
-        var iconEntry: IconEntry? = null
-        if (componentName != null) {
-            iconEntry = resolveIconEntry(componentName, user)
+        val overrideEntry = componentName?.let {
+            overrideRepo.overridesMap[ComponentKey(it, user)]?.toIconEntry()
+        }
+        var iconEntry: IconEntry? = overrideEntry
+        if (iconEntry == null && componentName != null) {
+            iconEntry = resolveIconEntry(componentName)
         }
 
         var iconPackEntry = iconEntry
@@ -158,6 +154,12 @@ class LawnchairIconProvider @Inject constructor(
         val iconPackIcon = iconPackEntry?.let { iconPackProvider.getDrawable(it, iconDpi, user) }
         val systemIcon = super.getIcon(info, appInfo, iconDpi)
         val baseIcon = iconPackIcon ?: systemIcon
+
+        // Per-app icon overrides must be shown exactly as selected. Do not let themed or forced
+        // monochrome restyling replace the user-picked icon with a variant of the default icon.
+        if (overrideEntry != null) {
+            return baseIcon
+        }
 
         if (prefs.forceIconMonochrome.get() && baseIcon !is ClockDrawableWrapper) {
             return iconPackIcon?.let {
