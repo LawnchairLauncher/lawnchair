@@ -168,8 +168,7 @@ fun PreferencesDashboard(
                 PreferenceCategory(
                 label = "App shortcuts",
                 description = "Hide, rename and reorder",
-                iconResource = R.drawable.ic_apps,
-                onNavigate = { onNavigate(app.lawnchair.ui.preferences.navigation.AppShortcuts()) },
+                iconResource = R.drawable.ic_edit_shortcuts,                onNavigate = { onNavigate(app.lawnchair.ui.preferences.navigation.AppShortcuts()) },
                 isSelected = currentRoute is app.lawnchair.ui.preferences.navigation.AppShortcuts,
             )
             
