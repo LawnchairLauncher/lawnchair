@@ -16,12 +16,10 @@ import org.junit.runner.RunWith
  * Refer to the [baseline profile documentation](https://d.android.com/topic/performance/baselineprofiles)
  * for more information.
  *
- * You can run the generator with the Generate Baseline Profile run configuration,
- * or directly with `generateBaselineProfile` Gradle task:
+ * Run from the repository root to merge all release channels into src/main/generated/baselineProfiles.
  * ```
- * ./gradlew :lawnchair:generateReleaseBaselineProfile -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.enabledRules=BaselineProfile
+ * ./gradlew :generateBaselineProfile
  * ```
- * The run configuration runs the Gradle task and applies filtering to run only the generators.
  *
  * Check [documentation](https://d.android.com/topic/performance/benchmarking/macrobenchmark-instrumentation-args)
  * for more information about available instrumentation arguments.
