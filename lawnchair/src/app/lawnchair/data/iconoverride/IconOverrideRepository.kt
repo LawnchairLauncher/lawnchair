@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 @LauncherAppSingleton
 class IconOverrideRepository @Inject constructor(
@@ -95,9 +96,10 @@ class IconOverrideRepository @Inject constructor(
     }
 
     suspend fun setOverride(target: ComponentKey, item: IconPickerItem) {
-        // Wait for the initial database load so a late emission cannot overwrite this override.
-        initialLoadDeferred.await()
         withContext(NonCancellable) {
+            // Wait briefly for the initial database load so a late emission cannot overwrite this
+            // override. Do not block forever if the full-table read keeps failing.
+            awaitInitialLoadOrTimeout()
             dao.insert(IconOverride(target, item))
             // Keep the in-memory map in sync before any icon reload. The Room Flow update is
             // async and can race with onAppIconChanged / forceReload, leaving stale icons cached.
@@ -109,9 +111,10 @@ class IconOverrideRepository @Inject constructor(
     }
 
     suspend fun deleteOverride(target: ComponentKey) {
-        // Wait for the initial database load so a late emission cannot restore this override.
-        initialLoadDeferred.await()
         withContext(NonCancellable) {
+            // Wait briefly for the initial database load so a late emission cannot restore this
+            // override. Do not block forever if the full-table read keeps failing.
+            awaitInitialLoadOrTimeout()
             dao.delete(target)
             _overridesMap = _overridesMap - target
             refreshPackage(target)
@@ -151,6 +154,10 @@ class IconOverrideRepository @Inject constructor(
         LauncherAppState.getInstance(context).model.reloadIfActive()
     }
 
+    private suspend fun awaitInitialLoadOrTimeout() {
+        withTimeoutOrNull(INITIAL_LOAD_TIMEOUT_MS) { initialLoadDeferred.await() }
+    }
+
     private fun refreshPackage(target: ComponentKey) {
         val packageName = target.componentName.packageName
         val user = target.user
@@ -168,6 +175,7 @@ class IconOverrideRepository @Inject constructor(
 
     companion object {
         private const val INITIAL_LOAD_RETRY_DELAY_MS = 1_000L
+        private const val INITIAL_LOAD_TIMEOUT_MS = 2_000L
         private const val OVERRIDE_STATE_VERSION = "override-v2"
 
         @JvmField
