@@ -56,10 +56,8 @@ class LawnchairPredictionEngine(
                 if (storeKey in excludedKeys) return@forEach
 
                 try {
-                    launcherApps?.resolveActivity(
-                        android.content.Intent().setComponent(componentName),
-                        parsedKey.user,
-                    ) ?: return@forEach
+                    val activities = launcherApps?.getActivityList(parsedKey.packageName, parsedKey.user)
+                    if (activities?.any { it.componentName == componentName } != true) return@forEach
                 } catch (_: Exception) {
                     return@forEach
                 }
