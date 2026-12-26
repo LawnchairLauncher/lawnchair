@@ -233,6 +233,8 @@ class LawnchairPredictionEngine(
     private fun parseStoreKey(key: String): ParsedStoreKey? {
         val parts = PredictionAppKey.parse(key) ?: return null
         val user = resolveUserToken(parts.userToken) ?: return null
+        // Suggestions are also visible while the private space is locked.
+        if (userCache.getUserInfo(user).isPrivate) return null
         return ParsedStoreKey(parts.packageName, parts.className, user)
     }
 
