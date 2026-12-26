@@ -1,26 +1,19 @@
 package app.lawnchair.ui.popup
 
-import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.LauncherApps
 import android.content.pm.LauncherApps.ShortcutQuery
 import android.content.pm.ShortcutInfo
-import android.os.Process
 import android.os.UserHandle
-import android.view.ContextThemeWrapper
 import android.view.View
 import android.view.ViewGroup
-import android.widget.EditText
 import android.widget.ImageView
-import android.widget.TextView
-import android.widget.Toast
-import androidx.recyclerview.widget.ItemTouchHelper
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
+import app.lawnchair.ui.preferences.PreferenceActivity
+import app.lawnchair.ui.preferences.navigation.AppShortcuts
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APPLICATION
 import com.android.launcher3.R
@@ -30,7 +23,6 @@ import com.android.launcher3.popup.SystemShortcut
 /** User edits (hide, rename, reorder, turn off) for app shortcuts. */
 object ShortcutEdits {
     private const val PREFS = "shortcut_edits"
-    private const val THEME = android.R.style.Theme_DeviceDefault_Dialog_Alert
     private const val SLOTS = 4
     private const val FLAGS =
         ShortcutQuery.FLAG_MATCH_MANIFEST or ShortcutQuery.FLAG_MATCH_DYNAMIC
@@ -61,7 +53,8 @@ object ShortcutEdits {
     ) {
         override fun onClick(v: View) {
             AbstractFloatingView.closeAllOpenViews(launcher)
-            showEditor(launcher, component, mItemInfo.user)
+            val route = AppShortcuts(component.flattenToString(), mItemInfo.user.hashCode())
+            launcher.startActivity(PreferenceActivity.createIntent(launcher, route))
         }
     }
 
@@ -143,162 +136,37 @@ object ShortcutEdits {
         }
     }
 
-    /** Settings entry: every app that has shortcuts. */
-    @JvmStatic
-    fun showAppList(c: Context) {
-        val apps = c.getSystemService(LauncherApps::class.java)
-        val found = apps.profiles.flatMap { user ->
-            query(c, user, null).mapNotNull { it.activity }.distinct().mapNotNull { cn ->
-                val info = apps.getActivityList(cn.packageName, user)
-                    .firstOrNull { it.componentName == cn } ?: return@mapNotNull null
-                val work = if (user == Process.myUserHandle()) "" else " (work)"
-                Triple("${info.label}$work", cn, user)
-            }
-        }.sortedBy { it.first.lowercase() }
-        if (found.isEmpty()) {
-            toast(c, "No shortcuts found. Is Lawnchair your default launcher?")
-            return
+    fun shortcuts(c: Context, app: ComponentName, user: UserHandle): List<ShortcutInfo> =
+        ordered(c, query(c, user, app).sortedBy { it.rank })
+
+    fun allShortcuts(c: Context, user: UserHandle): List<ShortcutInfo> = query(c, user, null)
+
+    fun name(c: Context, s: ShortcutInfo): String = label(c, s).toString()
+
+    fun isShown(c: Context, s: ShortcutInfo) = !isHidden(c, s)
+
+    fun setShown(c: Context, s: ShortcutInfo, shown: Boolean) =
+        prefs(c).edit().putBoolean("hidden:${key(s)}", !shown).apply()
+
+    fun isAppOn(c: Context, app: ComponentName, user: UserHandle) =
+        !prefs(c).getBoolean(offKey(app.packageName, user), false)
+
+    fun setAppOn(c: Context, app: ComponentName, user: UserHandle, on: Boolean) =
+        prefs(c).edit().putBoolean(offKey(app.packageName, user), !on).apply()
+
+    fun rename(c: Context, s: ShortcutInfo, text: String) {
+        val edit = prefs(c).edit()
+        if (text.isBlank()) {
+            edit.remove("label:${key(s)}")
+        } else {
+            edit.putString("label:${key(s)}", text.trim())
         }
-        AlertDialog.Builder(c, THEME)
-            .setTitle("App shortcuts")
-            .setItems(found.map { it.first }.toTypedArray()) { _, i ->
-                showEditor(c, found[i].second, found[i].third)
-            }
-            .setNegativeButton("Close", null)
-            .show()
+        edit.apply()
     }
 
-    /** Editor for one app: drag to reorder, tap for more. */
-    @JvmStatic
-    fun showEditor(c: Context, app: ComponentName, user: UserHandle) {
-        val list = ordered(c, query(c, user, app).sortedBy { it.rank }).toMutableList()
-        if (list.isEmpty()) {
-            toast(c, "No editable shortcuts")
-            return
-        }
-        val themed = ContextThemeWrapper(c, THEME)
-        val off = offKey(app.packageName, user)
-        val isOff = prefs(c).getBoolean(off, false)
-        var dialog: AlertDialog? = null
-
-        val adapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
-            override fun getItemCount() = list.size
-
-            override fun onCreateViewHolder(parent: ViewGroup, type: Int): RecyclerView.ViewHolder {
-                val pad = (16 * themed.resources.displayMetrics.density).toInt()
-                val text = TextView(themed).apply {
-                    textSize = 16f
-                    setPadding(pad, pad, pad, pad)
-                    layoutParams = ViewGroup.LayoutParams(-1, -2)
-                }
-                return object : RecyclerView.ViewHolder(text) {}
-            }
-
-            override fun onBindViewHolder(holder: RecyclerView.ViewHolder, i: Int) {
-                val s = list[i]
-                val note = if (isHidden(c, s)) " (hidden)" else ""
-                (holder.itemView as TextView).text = "☰   ${label(c, s)}$note"
-                holder.itemView.setOnClickListener {
-                    dialog?.dismiss()
-                    showActions(c, app, user, s, list)
-                }
-            }
-        }
-
-        val view = RecyclerView(themed)
-        view.layoutManager = LinearLayoutManager(themed)
-        view.adapter = adapter
-        ItemTouchHelper(
-            object : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0) {
-                override fun onMove(
-                    r: RecyclerView,
-                    from: RecyclerView.ViewHolder,
-                    to: RecyclerView.ViewHolder,
-                ): Boolean {
-                    val a = from.bindingAdapterPosition
-                    val b = to.bindingAdapterPosition
-                    list.add(b, list.removeAt(a))
-                    adapter.notifyItemMoved(a, b)
-                    return true
-                }
-
-                override fun onSwiped(holder: RecyclerView.ViewHolder, direction: Int) {}
-
-                override fun clearView(r: RecyclerView, holder: RecyclerView.ViewHolder) {
-                    super.clearView(r, holder)
-                    saveOrder(c, list)
-                    adapter.notifyDataSetChanged()
-                }
-            },
-        ).attachToRecyclerView(view)
-
-        dialog = AlertDialog.Builder(c, THEME)
-            .setTitle(if (isOff) "All shortcuts are off" else "Hold and drag to reorder")
-            .setView(view)
-            .setPositiveButton("Done", null)
-            .setNeutralButton(if (isOff) "Turn all on" else "Turn all off") { _, _ ->
-                prefs(c).edit().putBoolean(off, !isOff).apply()
-                showEditor(c, app, user)
-            }
-            .show()
-    }
-
-    private fun saveOrder(c: Context, list: List<ShortcutInfo>) {
+    fun saveOrder(c: Context, list: List<ShortcutInfo>) {
         val edit = prefs(c).edit()
         list.forEachIndexed { i, s -> edit.putInt("order:${key(s)}", i) }
         edit.apply()
     }
-
-    private fun showActions(
-        c: Context,
-        app: ComponentName,
-        user: UserHandle,
-        item: ShortcutInfo,
-        list: List<ShortcutInfo>,
-    ) {
-        val toggle = if (isHidden(c, item)) "Show" else "Hide"
-        AlertDialog.Builder(c, THEME)
-            .setTitle(label(c, item))
-            .setItems(arrayOf("Rename", toggle, "Pin to top", "Reset")) { _, which ->
-                val edit = prefs(c).edit()
-                when (which) {
-                    0 -> {
-                        rename(c, app, user, item)
-                        return@setItems
-                    }
-                    1 -> edit.putBoolean("hidden:${key(item)}", !isHidden(c, item)).apply()
-                    2 -> saveOrder(c, listOf(item) + (list - item))
-                    else -> {
-                        listOf("hidden:", "label:", "order:").forEach { edit.remove(it + key(item)) }
-                        edit.apply()
-                    }
-                }
-                showEditor(c, app, user)
-            }
-            .setOnCancelListener { showEditor(c, app, user) }
-            .show()
-    }
-
-    private fun rename(c: Context, app: ComponentName, user: UserHandle, item: ShortcutInfo) {
-        val input = EditText(ContextThemeWrapper(c, THEME)).apply { setText(label(c, item)) }
-        AlertDialog.Builder(c, THEME)
-            .setTitle("Rename")
-            .setView(input)
-            .setPositiveButton("Save") { _, _ ->
-                val text = input.text.toString().trim()
-                val edit = prefs(c).edit()
-                if (text.isEmpty()) {
-                    edit.remove("label:${key(item)}")
-                } else {
-                    edit.putString("label:${key(item)}", text)
-                }
-                edit.apply()
-                showEditor(c, app, user)
-            }
-            .setNegativeButton("Cancel") { _, _ -> showEditor(c, app, user) }
-            .show()
-    }
-
-    private fun toast(c: Context, text: String) =
-        Toast.makeText(c, text, Toast.LENGTH_SHORT).show()
 }
