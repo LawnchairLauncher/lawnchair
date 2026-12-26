@@ -667,6 +667,17 @@
     <string name="gesture_back_tap">Back button</string>
     <string name="gesture_swipe_left">Swipe left</string>
     <string name="gesture_swipe_right">Swipe right</string>
+    <string name="gesture_left_edge_swipe">Swipe in from left edge</string>
+    <string name="gesture_right_edge_swipe">Swipe in from right edge</string>
+    <string name="side_drawer_label">Side drawer</string>
+    <string name="side_drawer_settings_description">Width and letter strip</string>
+    <string name="side_drawer_width">Width</string>
+    <string name="side_drawer_width_standard">Standard</string>
+    <string name="side_drawer_width_fit">Fit the longest app name</string>
+    <string name="side_drawer_width_custom">Custom</string>
+    <string name="side_drawer_custom_width">Custom width</string>
+    <string name="side_drawer_letters_full_height">Spread letters over the full height</string>
+    <string name="side_drawer_letters_at_edge">Letters next to the screen edge</string>
 
     <string name="gesture_handler_no_op">Do nothing</string>
     <string name="gesture_handler_sleep">Sleep</string>
@@ -679,6 +690,8 @@
     <string name="gesture_handler_open_app_search">Open app search</string>
     <string name="gesture_handler_open_search">Open search</string>
     <string name="gesture_handler_open_assistant">Open assistant</string>
+    <string name="gesture_handler_open_side_drawer">Open side drawer</string>
+    <string name="gesture_handler_open_feed">Open feed</string>
 
     <string name="pick_app_for_gesture">Pick app</string>
 

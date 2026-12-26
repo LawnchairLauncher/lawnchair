@@ -43,6 +43,7 @@ import app.lawnchair.preferences.PreferenceManager as LawnchairPreferenceManager
 import app.lawnchair.qsb.providers.QsbSearchProvider
 import app.lawnchair.search.algorithms.LawnchairSearchAlgorithm
 import app.lawnchair.search.algorithms.engine.provider.web.WebSearchProvider
+import app.lawnchair.sidedrawer.SideDrawerWidth
 import app.lawnchair.smartspace.model.SmartspaceCalendar
 import app.lawnchair.smartspace.model.SmartspaceMode
 import app.lawnchair.smartspace.model.SmartspaceTimeFormat
@@ -885,6 +886,40 @@ class PreferenceManager2 @Inject constructor(
     val backPressGestureHandler = serializablePreference<GestureHandlerConfig>(
         key = stringPreferencesKey("back_press_gesture_handler"),
         defaultValue = GestureHandlerConfig.NoOp,
+    )
+
+    /** Swipe starting at the left / right screen edge towards the middle, see [app.lawnchair.gestures.EdgeSwipeTouchController]. */
+    val leftEdgeSwipeGestureHandler = serializablePreference<GestureHandlerConfig>(
+        key = stringPreferencesKey("left_edge_swipe_gesture_handler"),
+        defaultValue = GestureHandlerConfig.NoOp,
+    )
+
+    val rightEdgeSwipeGestureHandler = serializablePreference<GestureHandlerConfig>(
+        key = stringPreferencesKey("right_edge_swipe_gesture_handler"),
+        defaultValue = GestureHandlerConfig.NoOp,
+    )
+
+    val sideDrawerWidth = preference(
+        key = stringPreferencesKey("side_drawer_width"),
+        defaultValue = SideDrawerWidth.STANDARD,
+        parse = { SideDrawerWidth.fromString(it) },
+        save = { it.key },
+    )
+
+    /** In dp, for [SideDrawerWidth.CUSTOM]. */
+    val sideDrawerCustomWidth = preference(
+        key = intPreferencesKey("side_drawer_custom_width"),
+        defaultValue = 300,
+    )
+
+    val sideDrawerLettersFullHeight = preference(
+        key = booleanPreferencesKey("side_drawer_letters_full_height"),
+        defaultValue = false,
+    )
+
+    val sideDrawerLettersAtEdge = preference(
+        key = booleanPreferencesKey("side_drawer_letters_at_edge"),
+        defaultValue = false,
     )
 
     val autoUpdaterNightly = preference(

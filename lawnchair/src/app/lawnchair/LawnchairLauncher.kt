@@ -39,6 +39,7 @@ import app.lawnchair.blur.isLiveWallpaper
 import app.lawnchair.compat.LawnchairQuickstepCompat
 import app.lawnchair.data.AppDatabase
 import app.lawnchair.data.wallpaper.service.WallpaperService
+import app.lawnchair.gestures.EdgeSwipeTouchController
 import app.lawnchair.gestures.GestureController
 import app.lawnchair.gestures.VerticalSwipeTouchController
 import app.lawnchair.gestures.config.GestureHandlerConfig
@@ -350,8 +351,9 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun createTouchControllers(): Array<TouchController> {
+        val edgeSwipeController = EdgeSwipeTouchController(this, gestureController)
         val verticalSwipeController = VerticalSwipeTouchController(this, gestureController)
-        return arrayOf<TouchController>(verticalSwipeController) + super.createTouchControllers()
+        return arrayOf<TouchController>(edgeSwipeController, verticalSwipeController) + super.createTouchControllers()
     }
 
     override fun handleHomeTap() {
