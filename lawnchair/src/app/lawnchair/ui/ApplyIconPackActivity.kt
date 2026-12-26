@@ -17,6 +17,7 @@
 package app.lawnchair.ui
 
 import android.graphics.drawable.Drawable
+import android.os.BadParcelableException
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -66,7 +67,15 @@ class ApplyIconPackActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        val packPackageName = intent.getStringExtra(EXTRA_PACKAGE_NAME).orEmpty()
+        val packPackageName = try {
+            intent.getStringExtra(EXTRA_PACKAGE_NAME).orEmpty()
+        } catch (_: BadParcelableException) {
+            finish()
+            return
+        } catch (_: ClassCastException) {
+            finish()
+            return
+        }
         if (packPackageName.isEmpty()) {
             finish()
             return
