@@ -96,6 +96,7 @@ data class SearchActionCompat(
         else ->
             id == other.id &&
                 title == other.title &&
+                iconsEqual(icon, other.icon) &&
                 subtitle == other.subtitle &&
                 contentDescription == other.contentDescription &&
                 userHandle == other.userHandle &&
@@ -107,6 +108,7 @@ data class SearchActionCompat(
     override fun hashCode(): Int = Objects.hash(
         id,
         title,
+        iconHashCode(icon),
         subtitle,
         contentDescription,
         userHandle,

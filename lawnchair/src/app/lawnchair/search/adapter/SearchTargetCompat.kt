@@ -21,7 +21,9 @@ import android.appwidget.AppWidgetProviderInfo
 import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
+import android.graphics.drawable.Icon
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Parcelable
 import android.os.UserHandle
@@ -181,6 +183,8 @@ data class SearchTargetCompat(
         shortcutInfo?.id,
         shortcutInfo?.`package`,
         shortcutInfo?.userHandle,
+        shortcutInfo?.isEnabled,
+        shortcutInfo?.activity,
         sliceUri,
         appWidgetProviderInfo?.provider,
         appWidgetProviderInfo?.profile,
@@ -378,6 +382,28 @@ internal fun bundleHashCode(bundle: Bundle?): Int {
     return hash
 }
 
+internal fun iconsEqual(a: Icon?, b: Icon?): Boolean {
+    if (a === b) return true
+    if (a == null || b == null) return false
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return true
+    if (a.type != b.type) return false
+    return when (a.type) {
+        Icon.TYPE_RESOURCE -> a.resPackage == b.resPackage && a.resId == b.resId
+        Icon.TYPE_URI, Icon.TYPE_URI_ADAPTIVE_BITMAP -> a.uri == b.uri
+        else -> true
+    }
+}
+
+internal fun iconHashCode(icon: Icon?): Int {
+    if (icon == null) return 0
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return 1
+    return when (icon.type) {
+        Icon.TYPE_RESOURCE -> Objects.hash(icon.type, icon.resPackage, icon.resId)
+        Icon.TYPE_URI, Icon.TYPE_URI_ADAPTIVE_BITMAP -> Objects.hash(icon.type, icon.uri)
+        else -> icon.type
+    }
+}
+
 private fun shortcutInfoEqual(a: ShortcutInfo?, b: ShortcutInfo?): Boolean {
     if (a === b) return true
     if (a == null || b == null) return false
@@ -385,7 +411,9 @@ private fun shortcutInfoEqual(a: ShortcutInfo?, b: ShortcutInfo?): Boolean {
         a.`package` == b.`package` &&
         a.userHandle == b.userHandle &&
         a.shortLabel == b.shortLabel &&
-        a.longLabel == b.longLabel
+        a.longLabel == b.longLabel &&
+        a.isEnabled == b.isEnabled &&
+        a.activity == b.activity
 }
 
 private fun widgetInfoEqual(a: AppWidgetProviderInfo?, b: AppWidgetProviderInfo?): Boolean {

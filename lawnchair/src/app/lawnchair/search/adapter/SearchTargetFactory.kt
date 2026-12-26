@@ -267,11 +267,17 @@ class SearchTargetFactory(
         )
 
         val contactIntent = Intent(Intent.ACTION_VIEW, contactUri)
+        val (contactIcon, iconFingerprint) = ContactsTarget.displayContactPhotoWithFingerprint(
+            context,
+            info.name,
+            info.uri.toUri(),
+        )
         val action = SearchActionCompat.Builder(id, info.name)
-            .setIcon(ContactsTarget.displayContactPhoto(context, info.name, info.uri.toUri()))
+            .setIcon(contactIcon)
             .setContentDescription(info.contactId)
             .setSubtitle(info.number)
             .setIntent(contactIntent)
+            .setExtras(bundleOf(EXTRA_ICON_FINGERPRINT to iconFingerprint))
             .build()
 
         return createSearchTarget(
@@ -302,9 +308,11 @@ class SearchTargetFactory(
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             .setDataAndType(fileUri, mimeType)
 
+        val (previewIcon, iconFingerprint) = FilesTarget.getPreviewIconWithFingerprint(context, info)
         val action = SearchActionCompat.Builder(info.path, info.name)
-            .setIcon(FilesTarget.getPreviewIcon(context, info))
+            .setIcon(previewIcon)
             .setIntent(fileIntent)
+            .setExtras(bundleOf(EXTRA_ICON_FINGERPRINT to iconFingerprint))
             .build()
 
         return createSearchTarget(
@@ -364,6 +372,8 @@ class SearchTargetFactory(
     }
 
     companion object {
+        private const val EXTRA_ICON_FINGERPRINT = "lc_icon_fingerprint"
+
         private fun generateHashKey(input: String): String = ByteString.of(*input.toByteArray()).sha256().hex()
 
         fun createSearchTarget(
@@ -403,21 +413,30 @@ object FilesTarget {
     fun getPreviewIcon(
         context: Context,
         info: IFileInfo,
-    ): Icon {
+    ): Icon = getPreviewIconWithFingerprint(context, info).first
+
+    fun getPreviewIconWithFingerprint(
+        context: Context,
+        info: IFileInfo,
+    ): Pair<Icon, Long> {
         val fileInfo = info as? FileInfo
         return if (fileInfo?.isImageType == true) {
-            decodeThumbnailIcon(fileInfo.path)
-                ?: Icon.createWithBitmap(createFilePreviewFallbackBitmap(context, fileInfo.iconRes))
+            decodeThumbnailBitmap(fileInfo.path)?.let { bitmap ->
+                Icon.createWithBitmap(bitmap) to bitmapFingerprint(bitmap)
+            } ?: run {
+                val bitmap = createFilePreviewFallbackBitmap(context, fileInfo.iconRes)
+                Icon.createWithBitmap(bitmap) to bitmapFingerprint(bitmap)
+            }
         } else {
             val bitmap = createFilePreviewFallbackBitmap(
                 context,
                 fileInfo?.iconRes ?: R.drawable.ic_folder,
             )
-            Icon.createWithBitmap(bitmap)
+            Icon.createWithBitmap(bitmap) to bitmapFingerprint(bitmap)
         }
     }
 
-    private fun decodeThumbnailIcon(path: String): Icon? {
+    private fun decodeThumbnailBitmap(path: String): Bitmap? {
         return try {
             val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(path, options)
@@ -467,7 +486,7 @@ object FilesTarget {
                     matrix.postScale(-1f, 1f)
                 }
 
-                else -> return Icon.createWithBitmap(bitmap) // ORIENTATION_NORMAL or ORIENTATION_UNDEFINED
+                else -> return bitmap // ORIENTATION_NORMAL or ORIENTATION_UNDEFINED
             }
 
             val oriented = Bitmap.createBitmap(
@@ -480,7 +499,7 @@ object FilesTarget {
                 true,
             )
             bitmap.recycle() // Recycle instantly without waiting for GC
-            Icon.createWithBitmap(oriented)
+            oriented
         } catch (e: Exception) {
             Log.w("FilesTarget", "Failed to decode thumbnail", e)
             null
@@ -489,13 +508,21 @@ object FilesTarget {
 }
 
 object ContactsTarget {
-    fun displayContactPhoto(context: Context, name: String, contactUri: Uri): Icon {
+    fun displayContactPhoto(context: Context, name: String, contactUri: Uri): Icon = displayContactPhotoWithFingerprint(context, name, contactUri).first
+
+    fun displayContactPhotoWithFingerprint(
+        context: Context,
+        name: String,
+        contactUri: Uri,
+    ): Pair<Icon, Long> {
         var inputStream: InputStream? = null
         try {
             inputStream = context.contentResolver.openInputStream(contactUri)
             inputStream?.use { input ->
                 val bitmap = BitmapFactory.decodeStream(input)
-                return Icon.createWithAdaptiveBitmap(bitmap)
+                if (bitmap != null) {
+                    return Icon.createWithAdaptiveBitmap(bitmap) to bitmapFingerprint(bitmap)
+                }
             }
         } catch (e: IOException) {
             // ignore
@@ -506,8 +533,29 @@ object ContactsTarget {
         // If contact photo is not available, create an icon with the first letter of the contact's name
         val initial = if (name.isNotEmpty()) name[0].uppercaseChar().toString() else "U"
         val textBitmap = createTextBitmap(context, initial)
-        return Icon.createWithAdaptiveBitmap(textBitmap)
+        return Icon.createWithAdaptiveBitmap(textBitmap) to bitmapFingerprint(textBitmap)
     }
+}
+
+private fun bitmapFingerprint(bitmap: Bitmap): Long {
+    val width = bitmap.width
+    val height = bitmap.height
+    var hash = 1125899906842597L
+    hash = 31L * hash + width
+    hash = 31L * hash + height
+    if (width <= 0 || height <= 0) return hash
+    val stepX = maxOf(1, width / 8)
+    val stepY = maxOf(1, height / 8)
+    var y = 0
+    while (y < height) {
+        var x = 0
+        while (x < width) {
+            hash = 31L * hash + bitmap.getPixel(x, y)
+            x += stepX
+        }
+        y += stepY
+    }
+    return hash
 }
 
 object SearchLinksTarget {

@@ -33,7 +33,6 @@ import com.android.launcher3.LauncherAppState
 import com.android.launcher3.R
 import com.android.launcher3.allapps.BaseAllAppsAdapter
 import com.android.launcher3.search.SearchCallback
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -54,7 +53,8 @@ class LawnchairLocalSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm
     private val coroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private var currentJob: Job? = null
     private var modelRetryJob: Job? = null
-    private val lastProviderResults = ConcurrentHashMap<String, List<SearchResult>>()
+    private val cacheLock = Any()
+    private val lastProviderResults = HashMap<String, List<SearchResult>>()
     private val searchGeneration = AtomicLong(0L)
 
     private val appSearchProvider = AppSearchProvider
@@ -69,7 +69,7 @@ class LawnchairLocalSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm
     )
 
     override fun doSearch(query: String, callback: SearchCallback<BaseAllAppsAdapter.AdapterItem>) {
-        val generation = searchGeneration.incrementAndGet()
+        val generation = synchronized(cacheLock) { searchGeneration.incrementAndGet() }
         modelRetryJob?.cancel()
         modelRetryJob = appState.model.runWhenModelLoaded(coroutineScope) { apps ->
             if (searchGeneration.get() != generation) return@runWhenModelLoaded
@@ -85,11 +85,15 @@ class LawnchairLocalSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm
                 // See issue #7325 (symptom 1: results gated behind the slowest provider).
                 val nonAppProvidersFlow = combine(
                     searchProviders.map { provider ->
-                        val initial = lastProviderResults[provider.id].orEmpty()
+                        val initial = synchronized(cacheLock) {
+                            lastProviderResults[provider.id].orEmpty()
+                        }
                         provider.search(context, query)
                             .onEach { results ->
-                                if (searchGeneration.get() == generation) {
-                                    lastProviderResults[provider.id] = results
+                                synchronized(cacheLock) {
+                                    if (searchGeneration.get() == generation) {
+                                        lastProviderResults[provider.id] = results
+                                    }
                                 }
                             }
                             .onStart { emit(initial) }
@@ -121,10 +125,12 @@ class LawnchairLocalSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm
     }
 
     override fun doZeroStateSearch(callback: SearchCallback<BaseAllAppsAdapter.AdapterItem>) {
-        searchGeneration.incrementAndGet()
+        synchronized(cacheLock) {
+            searchGeneration.incrementAndGet()
+            lastProviderResults.clear()
+        }
         modelRetryJob?.cancel()
         currentJob?.cancel()
-        lastProviderResults.clear()
 
         val prefs = PreferenceManager.getInstance(context)
         val historyEnabled = prefs.searchResulRecentSuggestion.get()
@@ -163,8 +169,10 @@ class LawnchairLocalSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm
         modelRetryJob?.cancel()
         currentJob?.cancel()
         if (interruptActiveRequests) {
-            searchGeneration.incrementAndGet()
-            lastProviderResults.clear()
+            synchronized(cacheLock) {
+                searchGeneration.incrementAndGet()
+                lastProviderResults.clear()
+            }
         }
     }
 
