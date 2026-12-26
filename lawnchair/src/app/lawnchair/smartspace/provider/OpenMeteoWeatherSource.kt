@@ -18,10 +18,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import app.lawnchair.preferences.customPreferenceAdapter
 import app.lawnchair.smartspace.model.SmartspaceAction
 import app.lawnchair.smartspace.model.SmartspaceScores
 import app.lawnchair.smartspace.model.SmartspaceTarget
+import app.lawnchair.preferences.customPreferenceAdapter
 import app.lawnchair.ui.preferences.components.controls.ClickablePreference
 import app.lawnchair.ui.preferences.components.controls.ListPreference
 import app.lawnchair.ui.preferences.components.controls.ListPreferenceEntry
@@ -108,7 +108,8 @@ class OpenMeteoWeatherSource(context: Context) :
         return fresh
     }
 
-    override suspend fun requiresSetup() = !weatherPrefs(context).contains("city")
+    // Never opens the city dialog by itself. The city is added from the settings row.
+    override suspend fun requiresSetup() = false
 
     override suspend fun startSetup(activity: Activity) {
         val name = askCity(activity) ?: return
