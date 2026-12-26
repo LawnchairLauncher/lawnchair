@@ -2,31 +2,35 @@ package app.lawnchair.smartspace
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.graphics.Typeface
+import android.text.format.DateFormat
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.widget.LinearLayout
-import android.widget.RelativeLayout
 import android.widget.TextClock
 import android.widget.TextView
+import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import app.lawnchair.smartspace.model.SmartspaceTimeFormat
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import com.android.launcher3.R
 
 private const val PREFS = "stacked_clock"
 private const val ENABLED = "enabled"
+private val mediumFont = Typeface.create("sans-serif-medium", Typeface.NORMAL)
 
 private fun layoutPrefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-/** Large centred clock layout, applied or removed as soon as the switch changes. */
+/** Centred At a Glance layout, applied or removed as soon as the switch changes. */
 fun applyStackedLayout(card: LinearLayout) {
     val controller = StackedController(card)
     card.addOnAttachStateChangeListener(controller)
@@ -45,10 +49,11 @@ private class StackedController(private val card: LinearLayout) :
     private val original = (date ?: card.findViewById<View>(R.id.title_text))?.parent as? ViewGroup
 
     // Cards without the date are centred in place. Their layout is remembered to undo it.
-    private val saved = mutableMapOf<View, Pair<RelativeLayout.LayoutParams, Int>>()
+    private val saved = mutableMapOf<View, Triple<Int, Int, Boolean>>()
 
     private var column: LinearLayout? = null
     private var clock: TextClock? = null
+    private val smallWeather = weatherText?.textSize ?: 0f
     private var divider: TextView? = null
     private var dateParams: ViewGroup.LayoutParams? = null
     private var weatherParams: ViewGroup.LayoutParams? = null
@@ -70,6 +75,7 @@ private class StackedController(private val card: LinearLayout) :
 
     fun update() {
         val wanted = prefs.getBoolean(ENABLED, false)
+        (date as? IcuDateTextView)?.hideTime = wanted
         if (wanted == applied) return
         applied = wanted
         if (date != null) {
@@ -82,16 +88,48 @@ private class StackedController(private val card: LinearLayout) :
 
     override fun onPreDraw(): Boolean {
         val dateView = date ?: return true
+        styleWeather(dateView)
         if (!applied) return true
+        val options = (dateView as? IcuDateTextView)?.options ?: return true
+
         clock?.let {
+            val pattern = when (options.timeFormat) {
+                is SmartspaceTimeFormat.TwelveHourFormat -> "h:mm a"
+                is SmartspaceTimeFormat.TwentyFourHourFormat -> "H:mm"
+                else -> if (DateFormat.is24HourFormat(card.context)) "H:mm" else "h:mm a"
+            }
+            if (it.format12Hour?.toString() != pattern) {
+                it.format12Hour = pattern
+                it.format24Hour = pattern
+            }
+            show(it, options.showTime)
             if (it.currentTextColor != dateView.currentTextColor) {
                 it.setTextColor(dateView.textColors)
                 divider?.setTextColor(dateView.textColors)
             }
         }
-        val wanted = if (weatherText?.text.isNullOrEmpty()) View.GONE else View.VISIBLE
-        if (divider?.visibility != wanted) divider?.visibility = wanted
+        show(dateView, options.showDate)
+        divider?.let { show(it, options.showDate && !weatherText?.text.isNullOrEmpty()) }
         return true
+    }
+
+    private fun show(view: View, visible: Boolean) {
+        val wanted = if (visible) View.VISIBLE else View.GONE
+        if (view.visibility != wanted) view.visibility = wanted
+    }
+
+    /** Makes the weather larger, bolder and as bright as the date. */
+    private fun styleWeather(dateView: TextView) {
+        val text = weatherText ?: return
+        val metrics = card.resources.displayMetrics
+        val medium = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 17f, metrics)
+        val size = if (applied) dateView.textSize else maxOf(medium, smallWeather)
+        if (text.textSize != size) text.setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
+        if (text.typeface != mediumFont) text.typeface = mediumFont
+        if (text.currentTextColor != dateView.currentTextColor) {
+            text.setTextColor(dateView.textColors)
+        }
+        if (text.alpha != 1f) text.alpha = 1f
     }
 
     private fun wrap() = LinearLayout.LayoutParams(
@@ -110,8 +148,6 @@ private class StackedController(private val card: LinearLayout) :
         dateSize = dateView.textSize
 
         val time = TextClock(context).apply {
-            format12Hour = "h:mm a"
-            format24Hour = "H:mm"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 44f)
             setTextColor(dateView.textColors)
             setShadowLayer(8f, 0f, 2f, 0x55000000)
@@ -126,7 +162,7 @@ private class StackedController(private val card: LinearLayout) :
         parent.removeView(dateView)
         parent.removeView(weatherView)
         parent.visibility = View.GONE
-        dateView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+        dateView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
 
         val line = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -166,28 +202,34 @@ private class StackedController(private val card: LinearLayout) :
         parent.addView(dateView, 0, dateParams)
         parent.addView(weatherView, 1, weatherParams)
         parent.visibility = View.VISIBLE
+        dateView.visibility = View.VISIBLE
         column = null
         clock = null
         divider = null
     }
 
     private fun centre() {
-        val parent = original as? RelativeLayout ?: return
+        val parent = original as? ConstraintLayout ?: return
         for (i in 0 until parent.childCount) {
             val child = parent.getChildAt(i)
-            val params = child.layoutParams as RelativeLayout.LayoutParams
-            saved[child] = RelativeLayout.LayoutParams(params) to params.width
-            params.width = ViewGroup.LayoutParams.WRAP_CONTENT
-            params.removeRule(RelativeLayout.ALIGN_PARENT_START)
-            params.removeRule(RelativeLayout.ALIGN_PARENT_END)
-            params.addRule(RelativeLayout.CENTER_HORIZONTAL)
+            val params = child.layoutParams as ConstraintLayout.LayoutParams
+            saved[child] = Triple(params.width, params.endToEnd, params.constrainedWidth)
+            if (child.id == R.id.title_text) {
+                params.width = ViewGroup.LayoutParams.WRAP_CONTENT
+                params.constrainedWidth = true
+            }
+            params.endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
             child.layoutParams = params
         }
     }
 
     private fun uncentre() {
         saved.forEach { (child, state) ->
-            child.layoutParams = state.first.apply { width = state.second }
+            val params = child.layoutParams as ConstraintLayout.LayoutParams
+            params.width = state.first
+            params.endToEnd = state.second
+            params.constrainedWidth = state.third
+            child.layoutParams = params
         }
         saved.clear()
     }
@@ -205,7 +247,7 @@ fun StackedClockPreference() {
                 on = it
                 layoutPrefs(context).edit().putBoolean(ENABLED, it).apply()
             },
-            label = "Large centred clock",
+            label = "Centred layout",
         )
     }
 }
