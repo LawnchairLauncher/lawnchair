@@ -102,11 +102,46 @@ val isLauncherGlassSupported: Boolean
     get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
 
 /**
- * Below API 31 the cached wallpaper copy is the only way to blur, and it needs wallpaper access.
- * Without it the surfaces keep their normal drawables, so the opacity caps and clear layers that
- * assume a blur behind them don't apply either.
+ * Whether launcher glass has a way to blur: the window compositor, or the cached wallpaper copy,
+ * which needs wallpaper access. Without either (API 29 and 30, or a ROM without window blur or
+ * with it turned off in developer options, and no access) the surfaces keep their normal
+ * drawables, so the opacity caps and clear layers that assume a blur behind them don't apply.
  */
-fun canBlurLauncherSurfaces(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S || hasWallpaperAccess()
+fun canBlurLauncherSurfaces(): Boolean = hasCompositorBlur() || (hasWallpaperAccess() && !isLiveWallpaper())
+
+/**
+ * Whether the wallpaper is live. A live wallpaper animates in its own window and can't be read as
+ * an image, so without the compositor nothing can blur it. Cached for a moment: lookups happen
+ * while views inflate.
+ */
+fun isLiveWallpaper(refresh: Boolean = false): Boolean {
+    val now = android.os.SystemClock.uptimeMillis()
+    if (refresh || now - liveWallpaperCheckedAt > LIVE_WALLPAPER_CACHE_MS) {
+        liveWallpaper = try {
+            android.app.WallpaperManager.getInstance(LawnchairApp.instance).wallpaperInfo != null
+        } catch (t: Throwable) {
+            false
+        }
+        liveWallpaperCheckedAt = now
+    }
+    return liveWallpaper
+}
+
+@Volatile private var liveWallpaper = false
+
+@Volatile private var liveWallpaperCheckedAt = Long.MIN_VALUE / 2
+private const val LIVE_WALLPAPER_CACHE_MS = 2_000L
+
+/**
+ * Whether the window compositor can blur behind the launcher. Battery saver turns it off only for
+ * a while, and the surfaces show their plain tint meanwhile, so it counts as available then.
+ */
+fun hasCompositorBlur(): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
+    val app = LawnchairApp.instance
+    val wm = app.getSystemService(WindowManager::class.java) ?: return false
+    return wm.isCrossWindowBlurEnabled || (GlassPowerSave.isOn(app) && HomeBackdrop.deviceHasWindowBlur(app))
+}
 
 private fun hasWallpaperAccess(): Boolean = FileAccessManager.getInstance(LawnchairApp.instance)
     .wallpaperAccessState.value == FileAccessState.Full
