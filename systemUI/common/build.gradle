@@ -3,8 +3,8 @@ plugins {
 }
 
 android {
-    buildToolsVersion "37.0.0"
-    namespace "com.android.systemui.common"
+    buildToolsVersion = "37.0.0"
+    namespace = "com.android.systemui.common"
 
     sourceSets {
         main {
