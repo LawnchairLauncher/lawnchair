@@ -30,6 +30,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -57,7 +58,8 @@ class WallpaperCarouselView @JvmOverloads constructor(
     }
 
     private fun observeWallpapers() {
-        viewModel.wallpapers.observeOnce(context as LifecycleOwner) { wallpapers ->
+        // Stay visible while loading: the popup is positioned for the height it has when it opens.
+        viewModel.wallpapers.filterNotNull().observeOnce(context as LifecycleOwner) { wallpapers ->
             visibility = if (wallpapers.isEmpty()) GONE else VISIBLE
             loadingView.visibility = if (wallpapers.isEmpty()) GONE else VISIBLE
             if (wallpapers.isNotEmpty()) displayWallpapers(wallpapers)

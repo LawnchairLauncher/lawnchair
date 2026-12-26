@@ -15,8 +15,9 @@ import kotlinx.coroutines.sync.withLock
 class WallpaperViewModel(application: Application) : AndroidViewModel(application) {
     private val wallpaperManagerCompat = WallpaperManagerCompat.INSTANCE.get(application)
 
-    val wallpapers: StateFlow<List<Wallpaper>>
-        field = MutableStateFlow<List<Wallpaper>>(emptyList())
+    /** The most recently used wallpapers, or null while they are being loaded. */
+    val wallpapers: StateFlow<List<Wallpaper>?>
+        field = MutableStateFlow<List<Wallpaper>?>(null)
 
     private val mutex = Mutex()
 
