@@ -32,4 +32,4 @@ jobs:
           else
             git commit -am "Apply code formatting"
             git push origin HEAD:Shortcut-edit
-          fi 
+          fi
