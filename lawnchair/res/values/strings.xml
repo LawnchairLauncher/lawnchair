@@ -525,6 +525,26 @@
     <string name="battery_charging_percentage_charging_time">"%1$d%% — Full in %2$s"</string>
 
     <string name="smartspace_widget">At a Glance</string>
+    <string name="smartspace_calendar_events">Calendar events</string>
+    <string name="smartspace_calendar_event_now">Now · until %1$s</string>
+    <string name="smartspace_calendar_event_untitled">(No title)</string>
+    <string name="smartspace_calendar_show_from">Show events from</string>
+    <string name="smartspace_calendar_none">No calendars to choose from. Turn on Calendar events and allow calendar access.</string>
+    <string name="smartspace_calendar_open_with">Open events in</string>
+    <string name="smartspace_calendar_open_with_default">System default</string>
+    <string name="smartspace_display_mode_label">Layout</string>
+    <string name="smartspace_display_mode_swipe">Swipe between cards</string>
+    <string name="smartspace_display_mode_stacked">Show all, one per row</string>
+    <string name="smartspace_display_mode_side_by_side">Side by side</string>
+    <string name="smartspace_display_mode_stacked_description">Make the widget taller to give each card more room</string>
+    <string name="smartspace_side_by_side_heading">Show side by side</string>
+    <string name="smartspace_card_order_description">Drag to choose which cards come first. Until you do, the most relevant card comes first.</string>
+    <string name="smartspace_own_row_heading">Own row</string>
+    <string name="smartspace_own_row_description">Shown full width below the other cards, in any layout. Now playing gets album art and playback controls there, and stays while paused.</string>
+    <string name="smartspace_media_play">Play</string>
+    <string name="smartspace_media_pause">Pause</string>
+    <string name="smartspace_media_previous">Previous</string>
+    <string name="smartspace_media_next">Next</string>
     <string name="smartspace_widget_description">What to show</string>
 
     <!-- Data and time format settings -->

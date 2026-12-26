@@ -44,6 +44,7 @@ import app.lawnchair.qsb.providers.QsbSearchProvider
 import app.lawnchair.search.algorithms.LawnchairSearchAlgorithm
 import app.lawnchair.search.algorithms.engine.provider.web.WebSearchProvider
 import app.lawnchair.smartspace.model.SmartspaceCalendar
+import app.lawnchair.smartspace.model.SmartspaceDisplayMode
 import app.lawnchair.smartspace.model.SmartspaceMode
 import app.lawnchair.smartspace.model.SmartspaceTimeFormat
 import app.lawnchair.theme.color.ColorMode
@@ -762,6 +763,36 @@ class PreferenceManager2 @Inject constructor(
         onSet = { reloadHelper.recreate() },
     )
 
+    val smartspaceDisplayMode = preference(
+        key = stringPreferencesKey("smartspace_display_mode"),
+        defaultValue = SmartspaceDisplayMode.SWIPE,
+        parse = { SmartspaceDisplayMode.fromString(it) },
+        save = { it.key },
+    )
+
+    /** Sources whose cards don't share the bar in [SmartspaceDisplayMode.SIDE_BY_SIDE]; new sources do. */
+    val smartspaceSideBySideExcludedSources = preference(
+        key = stringSetPreferencesKey("smartspace_side_by_side_excluded_sources"),
+        defaultValue = setOf(),
+    )
+
+    /**
+     * The order of At a Glance's cards by source key, first to last; empty for the most relevant
+     * card first.
+     */
+    val smartspaceCardOrder = preference(
+        key = stringPreferencesKey("smartspace_card_order"),
+        defaultValue = emptyList<String>(),
+        parse = { it.split(',').filter(String::isNotEmpty) },
+        save = { it.joinToString(",") },
+    )
+
+    /** Sources whose cards get a full-width row of their own below the other cards. */
+    val smartspaceOwnRowSources = preference(
+        key = stringSetPreferencesKey("smartspace_own_row_sources"),
+        defaultValue = setOf(),
+    )
+
     val smartspaceAagWidget = preference(
         key = booleanPreferencesKey("enable_smartspace_aag_widget"),
         defaultValue = true,
@@ -770,6 +801,26 @@ class PreferenceManager2 @Inject constructor(
     val smartspaceBatteryStatus = preference(
         key = booleanPreferencesKey("enable_smartspace_battery_status"),
         defaultValue = true,
+    )
+
+    val smartspaceCalendarEvents = preference(
+        key = booleanPreferencesKey("enable_smartspace_calendar_events"),
+        defaultValue = false,
+    )
+
+    /**
+     * Calendars At a Glance leaves out, by [app.lawnchair.smartspace.provider.CalendarEventsProvider.Calendar.key];
+     * calendars added later are shown.
+     */
+    val smartspaceCalendarExcluded = preference(
+        key = stringSetPreferencesKey("smartspace_calendar_excluded"),
+        defaultValue = setOf(),
+    )
+
+    /** Package name of the app calendar events open in; empty for the app Android picks. */
+    val smartspaceCalendarApp = preference(
+        key = stringPreferencesKey("smartspace_calendar_app"),
+        defaultValue = "",
     )
 
     val smartspaceTorch = preference(

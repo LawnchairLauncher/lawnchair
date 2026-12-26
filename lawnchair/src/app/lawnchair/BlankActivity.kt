@@ -41,6 +41,17 @@ class BlankActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        intent.getStringExtra("permission")?.let { permission ->
+            val request = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                resultReceiver.send(if (granted) RESULT_OK else RESULT_CANCELED, null)
+                resultSent = true
+                finish()
+            }
+            // Recreated (e.g. rotated) while the prompt is up: the request is still pending, and its
+            // result comes to this instance through the same registration.
+            if (savedInstanceState == null) request.launch(permission)
+            return
+        }
         if (!intent.hasExtra("dialogTitle")) {
             startTargetActivity()
             return
@@ -117,6 +128,8 @@ class BlankActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
 
+        // A pending permission request carries over to the recreated activity, which answers it.
+        if (isChangingConfigurations && intent.hasExtra("permission")) return
         if (!resultSent && intent.hasExtra("callback")) {
             resultSent = true
             resultReceiver.send(RESULT_CANCELED, null)
@@ -148,11 +161,16 @@ class BlankActivity : ComponentActivity() {
             return start(activity, targetIntent, Bundle.EMPTY)
         }
 
-        private suspend fun start(activity: Activity, targetIntent: Intent, extras: Bundle): ActivityResult {
+        /** Asks for a runtime permission; returns whether it's granted. */
+        suspend fun requestPermission(activity: Activity, permission: String): Boolean {
+            return start(activity, null, bundleOf("permission" to permission)).resultCode == RESULT_OK
+        }
+
+        private suspend fun start(activity: Activity, targetIntent: Intent?, extras: Bundle): ActivityResult {
             return suspendCancellableCoroutine { continuation ->
                 val intent = Intent(activity, BlankActivity::class.java)
                     .putExtras(extras)
-                    .putExtra("intent", targetIntent)
+                if (targetIntent != null) intent.putExtra("intent", targetIntent)
                 val resultReceiver = createResultReceiver {
                     if (continuation.isActive) {
                         continuation.resume(it)

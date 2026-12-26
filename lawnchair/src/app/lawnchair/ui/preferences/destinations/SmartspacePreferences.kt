@@ -21,6 +21,7 @@ import android.view.ContextThemeWrapper
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -42,11 +43,14 @@ import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.smartspace.SmartspaceViewContainer
 import app.lawnchair.smartspace.model.LawnchairSmartspace
 import app.lawnchair.smartspace.model.SmartspaceCalendar
+import app.lawnchair.smartspace.model.SmartspaceDisplayMode
 import app.lawnchair.smartspace.model.SmartspaceMode
 import app.lawnchair.smartspace.model.SmartspaceTimeFormat
 import app.lawnchair.smartspace.model.Smartspacer
+import app.lawnchair.smartspace.provider.CalendarEventsProvider
 import app.lawnchair.smartspace.provider.SmartspaceProvider
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
+import app.lawnchair.ui.preferences.LocalNavController
 import app.lawnchair.ui.preferences.components.controls.ClickablePreference
 import app.lawnchair.ui.preferences.components.controls.ListPreference
 import app.lawnchair.ui.preferences.components.controls.ListPreferenceEntry
@@ -55,7 +59,12 @@ import app.lawnchair.ui.preferences.components.controls.SliderPreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.layout.ExpandAndShrink
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
+import app.lawnchair.ui.preferences.components.layout.PreferenceGroupDescription
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
+import app.lawnchair.ui.preferences.components.reorderable.ReorderableDragHandle
+import app.lawnchair.ui.preferences.components.reorderable.ReorderablePreferenceGroup
+import app.lawnchair.ui.preferences.components.reorderable.ReorderableSwitchPreference
+import app.lawnchair.ui.preferences.navigation.SmartspaceCalendarEvents
 import app.lawnchair.ui.theme.isSelectedThemeDark
 import app.lawnchair.ui.theme.preferenceGroupColor
 import com.android.launcher3.R
@@ -125,23 +134,143 @@ private fun LawnchairSmartspaceSettings(
     Column(
         modifier = modifier,
     ) {
+        SmartspaceCardsPreference(
+            smartspaceProvider = smartspaceProvider,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        SmartspaceLayoutPreferences(smartspaceProvider)
+        SmartspaceDateAndTimePreferences()
+    }
+}
+
+/**
+ * What At a Glance shows, in the order it shows it: each source can be turned off and dragged to
+ * where its cards go.
+ */
+@Composable
+private fun SmartspaceCardsPreference(
+    smartspaceProvider: SmartspaceProvider,
+    modifier: Modifier = Modifier,
+) {
+    val orderAdapter = preferenceManager2().smartspaceCardOrder.getAdapter()
+    val defaultSources = remember(smartspaceProvider) { smartspaceProvider.dataSources.filter { it.isAvailable } }
+    val order = orderAdapter.state.value
+    val sources = remember(order, defaultSources) {
+        if (order.isEmpty()) {
+            defaultSources
+        } else {
+            // Sources the saved order doesn't know yet go last.
+            defaultSources.sortedBy { source -> order.indexOf(source.sourceKey).takeIf { it >= 0 } ?: order.size }
+        }
+    }
+
+    Column(modifier = modifier) {
+        ReorderablePreferenceGroup(
+            label = stringResource(id = R.string.what_to_show),
+            items = sources,
+            defaultList = defaultSources,
+            onOrderChange = { newOrder ->
+                // The default list stands for "most relevant first", which is also how a reset is saved.
+                orderAdapter.onChange(if (newOrder == defaultSources) emptyList() else newOrder.map { it.sourceKey })
+            },
+        ) { source, _, _ ->
+            val enabledAdapter = source.enabledPref.getAdapter()
+            val interactionSource = remember { MutableInteractionSource() }
+            val navController = LocalNavController.current
+            ReorderableSwitchPreference(
+                label = stringResource(id = source.providerName),
+                checked = enabledAdapter.state.value,
+                onCheckedChange = enabledAdapter::onChange,
+                dragHandle = {
+                    ReorderableDragHandle(scope = this, interactionSource = interactionSource)
+                },
+                interactionSource = interactionSource,
+                // Calendar events has its own page: which calendars, and the app events open in.
+                onClick = if (source is CalendarEventsProvider) {
+                    { navController.navigate(SmartspaceCalendarEvents) }
+                } else {
+                    null
+                },
+            )
+        }
+        PreferenceGroupDescription(description = stringResource(id = R.string.smartspace_card_order_description))
+    }
+}
+
+@Composable
+private fun SmartspaceLayoutPreferences(
+    smartspaceProvider: SmartspaceProvider,
+    modifier: Modifier = Modifier,
+) {
+    val preferenceManager2 = preferenceManager2()
+    val displayModeAdapter = preferenceManager2.smartspaceDisplayMode.getAdapter()
+    val excludedSourcesAdapter = preferenceManager2.smartspaceSideBySideExcludedSources.getAdapter()
+    val displayMode = displayModeAdapter.state.value
+    val entries = remember {
+        SmartspaceDisplayMode.entries.map { mode ->
+            ListPreferenceEntry(value = mode, label = { stringResource(id = mode.labelResourceId) })
+        }
+    }
+
+    Column(modifier = modifier) {
         PreferenceGroup(
-            heading = stringResource(id = R.string.what_to_show),
+            heading = stringResource(id = R.string.smartspace_display_mode_label),
+            description = stringResource(id = R.string.smartspace_display_mode_stacked_description)
+                .takeIf { displayMode == SmartspaceDisplayMode.STACKED },
             modifier = Modifier.padding(top = 8.dp),
         ) {
-            smartspaceProvider.dataSources
-                .asSequence()
-                .filter { it.isAvailable }
-                .forEach {
-                    key(it.providerName) {
+            ListPreference(
+                adapter = displayModeAdapter,
+                entries = entries,
+                label = stringResource(id = R.string.smartspace_display_mode_label),
+            )
+        }
+        val ownRowSources = smartspaceProvider.dataSources.filter { it.isAvailable && it.supportsOwnRow }
+        if (ownRowSources.isNotEmpty()) {
+            val ownRowAdapter = preferenceManager2.smartspaceOwnRowSources.getAdapter()
+            val ownRow = ownRowAdapter.state.value
+            PreferenceGroup(
+                heading = stringResource(id = R.string.smartspace_own_row_heading),
+                description = stringResource(id = R.string.smartspace_own_row_description),
+                modifier = Modifier.padding(top = 8.dp),
+            ) {
+                ownRowSources.forEach { source ->
+                    key(source.sourceKey) {
                         SwitchPreference(
-                            adapter = it.enabledPref.getAdapter(),
-                            label = stringResource(id = it.providerName),
+                            checked = source.sourceKey in ownRow,
+                            onCheckedChange = { checked ->
+                                ownRowAdapter.onChange(if (checked) ownRow + source.sourceKey else ownRow - source.sourceKey)
+                            },
+                            label = stringResource(id = source.providerName),
                         )
                     }
                 }
+            }
         }
-        SmartspaceDateAndTimePreferences()
+        ExpandAndShrink(visible = displayMode == SmartspaceDisplayMode.SIDE_BY_SIDE) {
+            PreferenceGroup(
+                heading = stringResource(id = R.string.smartspace_side_by_side_heading),
+                modifier = Modifier.padding(top = 8.dp),
+            ) {
+                val excludedSources = excludedSourcesAdapter.state.value
+                smartspaceProvider.dataSources
+                    .asSequence()
+                    .filter { it.isAvailable }
+                    .forEach { source ->
+                        key(source.sourceKey) {
+                            SwitchPreference(
+                                checked = source.sourceKey !in excludedSources,
+                                onCheckedChange = { checked ->
+                                    excludedSourcesAdapter.onChange(
+                                        if (checked) excludedSources - source.sourceKey else excludedSources + source.sourceKey,
+                                    )
+                                },
+                                label = stringResource(id = source.providerName),
+                            )
+                        }
+                    }
+            }
+        }
     }
 }
 
