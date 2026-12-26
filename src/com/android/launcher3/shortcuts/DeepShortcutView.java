@@ -40,6 +40,7 @@ import com.android.launcher3.views.BubbleTextHolder;
 
 import app.lawnchair.theme.color.tokens.ColorTokens;
 import app.lawnchair.util.DrawableUtilsKt;
+import app.lawnchair.ui.popup.ShortcutEdits;
 
 /**
  * A {@link android.widget.FrameLayout} that contains an icon and a {@link BubbleTextView} for text.
@@ -153,7 +154,9 @@ public class DeepShortcutView extends FrameLayout implements BubbleTextHolder {
                 - mBubbleText.getTotalPaddingRight();
         boolean usingLongLabel = !TextUtils.isEmpty(longLabel)
                 && mBubbleText.getPaint().measureText(longLabel.toString()) <= availableWidth;
-        mBubbleText.setText(usingLongLabel ? longLabel : mDetail.getShortLabel());
+                CharSequence custom = ShortcutEdits.customLabel(getContext(), detail);
+        mBubbleText.setText(custom != null ? custom
+                : usingLongLabel ? longLabel : mDetail.getShortLabel());
 
         // TODO: Add the click handler to this view directly and not the child view.
         mBubbleText.setOnClickListener(container.getItemClickListener());
