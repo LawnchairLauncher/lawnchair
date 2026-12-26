@@ -3,6 +3,7 @@ package app.lawnchair.data.iconoverride
 import android.content.Context
 import android.os.UserHandle
 import app.lawnchair.data.AppDatabase
+import app.lawnchair.icons.CustomIconStorage
 import app.lawnchair.icons.picker.IconPickerItem
 import com.android.launcher3.LauncherAppState
 import com.android.launcher3.dagger.ApplicationContext
@@ -10,6 +11,7 @@ import com.android.launcher3.dagger.LauncherAppComponent
 import com.android.launcher3.dagger.LauncherAppSingleton
 import com.android.launcher3.util.ComponentKey
 import com.android.launcher3.util.DaggerSingletonObject
+import com.android.launcher3.util.Executors
 import com.android.launcher3.util.SafeCloseable
 import java.util.concurrent.ConcurrentLinkedQueue
 import javax.inject.Inject
@@ -19,6 +21,7 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
+import kotlinx.coroutines.withContext
 
 @LauncherAppSingleton
 class IconOverrideRepository @Inject constructor(
@@ -30,7 +33,20 @@ class IconOverrideRepository @Inject constructor(
 
     @Volatile
     private var _overridesMap = mapOf<ComponentKey, IconPickerItem>()
-    val overridesMap get() = _overridesMap
+
+    @Volatile
+    private var initialLoadCompleted = false
+
+    @Volatile
+    private var readBeforeInitialLoad = false
+
+    val overridesMap: Map<ComponentKey, IconPickerItem>
+        get() {
+            if (!initialLoadCompleted) {
+                readBeforeInitialLoad = true
+            }
+            return _overridesMap
+        }
 
     private val updatePackageQueue = ConcurrentLinkedQueue<ComponentKey>()
 
@@ -39,10 +55,25 @@ class IconOverrideRepository @Inject constructor(
             dao.observeAll()
                 .flowOn(Dispatchers.Main)
                 .collect { overrides ->
-                    _overridesMap = overrides.associateBy(
+                    val wasInitialLoad = !initialLoadCompleted
+                    val updatedMap = overrides.associateBy(
                         keySelector = { it.target },
                         valueTransform = { it.iconPickerItem },
                     )
+                    _overridesMap = updatedMap
+                    initialLoadCompleted = true
+                    if (wasInitialLoad && readBeforeInitialLoad && updatedMap.isNotEmpty()) {
+                        val packagesByUser = updatedMap.keys
+                            .groupBy({ it.user }, { it.componentName.packageName })
+                        val model = LauncherAppState.INSTANCE.get(context).model
+                        Executors.MODEL_EXECUTOR.execute {
+                            packagesByUser.forEach { (user, packages) ->
+                                packages.distinct().forEach { pkg ->
+                                    model.onAppIconChanged(pkg, user)
+                                }
+                            }
+                        }
+                    }
                     while (updatePackageQueue.isNotEmpty()) {
                         val target = updatePackageQueue.poll() ?: continue
                         updatePackageIcons(target)
@@ -52,16 +83,22 @@ class IconOverrideRepository @Inject constructor(
     }
 
     suspend fun setOverride(target: ComponentKey, item: IconPickerItem) {
+        val previous = _overridesMap[target]
         dao.insert(IconOverride(target, item))
         // Keep the in-memory map in sync before any icon reload. The Room Flow update is
         // async and can race with onAppIconChanged / forceReload, leaving stale icons cached.
-        _overridesMap = _overridesMap + (target to item)
+        val updatedMap = _overridesMap + (target to item)
+        _overridesMap = updatedMap
+        deleteCustomImageIfUnused(previous, updatedMap)
         updatePackageQueue.offer(target)
     }
 
     suspend fun deleteOverride(target: ComponentKey) {
+        val previous = _overridesMap[target]
         dao.delete(target)
-        _overridesMap = _overridesMap - target
+        val updatedMap = _overridesMap - target
+        _overridesMap = updatedMap
+        deleteCustomImageIfUnused(previous, updatedMap)
         updatePackageQueue.offer(target)
     }
 
@@ -87,7 +124,25 @@ class IconOverrideRepository @Inject constructor(
     suspend fun deleteAll() {
         dao.deleteAll()
         _overridesMap = emptyMap()
+        withContext(Dispatchers.IO) {
+            CustomIconStorage.deleteAll(context)
+        }
         LauncherAppState.getInstance(context).model.reloadIfActive()
+    }
+
+    private suspend fun deleteCustomImageIfUnused(
+        previous: IconPickerItem?,
+        currentOverrides: Map<ComponentKey, IconPickerItem>,
+    ) {
+        if (previous == null || !previous.type.isCustomImage) return
+        val stillReferenced = currentOverrides.values.any {
+            it.type.isCustomImage && it.drawableName == previous.drawableName
+        }
+        if (!stillReferenced) {
+            withContext(Dispatchers.IO) {
+                CustomIconStorage.deleteFile(context, previous.drawableName)
+            }
+        }
     }
 
     private fun updatePackageIcons(target: ComponentKey) {

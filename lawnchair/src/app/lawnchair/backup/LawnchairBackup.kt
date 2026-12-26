@@ -13,6 +13,7 @@ import android.widget.Toast
 import androidx.core.graphics.drawable.toBitmap
 import app.lawnchair.LawnchairProto.BackupInfo
 import app.lawnchair.data.AppDatabase
+import app.lawnchair.icons.CustomIconStorage
 import app.lawnchair.util.hasFlag
 import app.lawnchair.util.scaleDownTo
 import app.lawnchair.util.scaleDownToDisplaySize
@@ -77,6 +78,7 @@ class LawnchairBackup(
      */
     suspend fun restore(selectedContents: Int) {
         val handlers = mutableMapOf<String, suspend (InputStream) -> Unit>()
+        val prefixHandlers = mutableMapOf<String, suspend (String, InputStream) -> Unit>()
         val contents = selectedContents and info.contents
         val stageLayout = contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)
         val stagingDir = pendingRestoreDir(context)
@@ -90,6 +92,24 @@ class LawnchairBackup(
                     File(stagingDir, name).outputStream().use { out -> input.copyTo(out) }
                 }
             }
+            val stagedCustomIconsDir = File(stagingDir, CustomIconStorage.CUSTOM_ICONS_DIR_NAME)
+            prefixHandlers[CUSTOM_ICONS_ZIP_PREFIX] = { relativeName, input ->
+                if (CustomIconStorage.isValidFileName(relativeName)) {
+                    stagedCustomIconsDir.mkdirs()
+                    File(stagedCustomIconsDir, relativeName).outputStream().use { out ->
+                        input.copyTo(out)
+                    }
+                }
+            }
+            val stagedCustomIconSourcesDir = File(stagingDir, CustomIconStorage.CUSTOM_ICON_SOURCES_DIR_NAME)
+            prefixHandlers[CUSTOM_ICON_SOURCES_ZIP_PREFIX] = { relativeName, input ->
+                if (CustomIconStorage.isValidFileName(relativeName)) {
+                    stagedCustomIconSourcesDir.mkdirs()
+                    File(stagedCustomIconSourcesDir, relativeName).outputStream().use { out ->
+                        input.copyTo(out)
+                    }
+                }
+            }
         }
         if (contents.hasFlag(INCLUDE_WALLPAPER)) {
             handlers[WALLPAPER_FILE_NAME] = {
@@ -97,7 +117,7 @@ class LawnchairBackup(
                 wallpaperManager.setBitmap(BitmapFactory.decodeStream(it))
             }
         }
-        readZip(handlers)
+        readZip(handlers, prefixHandlers)
         if (stageLayout) {
             withContext(Dispatchers.IO) {
                 File(stagingDir, INFO_FILE_NAME).outputStream().use { info.writeTo(it) }
@@ -108,7 +128,10 @@ class LawnchairBackup(
         }
     }
 
-    private suspend fun readZip(handlers: Map<String, suspend (InputStream) -> Unit>) {
+    private suspend fun readZip(
+        handlers: Map<String, suspend (InputStream) -> Unit>,
+        prefixHandlers: Map<String, suspend (String, InputStream) -> Unit> = emptyMap(),
+    ) {
         withContext(Dispatchers.IO) {
             val pfd = context.contentResolver.openFileDescriptor(uri, "r")!!
             pfd.use {
@@ -118,7 +141,16 @@ class LawnchairBackup(
                         while (true) {
                             entry = zipIs.nextEntry
                             if (entry == null) break
-                            handlers[entry.name]?.invoke(zipIs)
+                            val exactHandler = handlers[entry.name]
+                            if (exactHandler != null) {
+                                exactHandler.invoke(zipIs)
+                            } else {
+                                prefixHandlers.entries.firstOrNull { (prefix, _) ->
+                                    entry.name.startsWith(prefix)
+                                }?.let { (prefix, handler) ->
+                                    handler.invoke(entry.name.removePrefix(prefix), zipIs)
+                                }
+                            }
                         }
                     }
                 }
@@ -137,6 +169,8 @@ class LawnchairBackup(
         const val SCREENSHOT_FILE_NAME = "screenshot.png"
         const val LAUNCHER_DB_FILE_NAME = "launcher.db"
         const val RESTORED_DB_FILE_NAME = "restored.db"
+        private const val CUSTOM_ICONS_ZIP_PREFIX = "${CustomIconStorage.CUSTOM_ICONS_DIR_NAME}/"
+        private const val CUSTOM_ICON_SOURCES_ZIP_PREFIX = "${CustomIconStorage.CUSTOM_ICON_SOURCES_DIR_NAME}/"
 
         private const val TAG = "LawnchairBackup"
         private const val PENDING_RESTORE_DIR_NAME = "pending_restore"
@@ -248,6 +282,16 @@ class LawnchairBackup(
                         staged.copyTo(copy, overwrite = true)
                     }
                 }
+                stageCustomIconDirectory(
+                    stagedDir = File(stagingDir, CustomIconStorage.CUSTOM_ICONS_DIR_NAME),
+                    destDir = CustomIconStorage.customIconsDir(context),
+                    replacements = replacements,
+                )
+                stageCustomIconDirectory(
+                    stagedDir = File(stagingDir, CustomIconStorage.CUSTOM_ICON_SOURCES_DIR_NAME),
+                    destDir = CustomIconStorage.customIconSourcesDir(context),
+                    replacements = replacements,
+                )
                 // Move the current files aside: every database, as the restore has always started
                 // from clean databases (this also drops stale -wal/-shm/-journal files that SQLite
                 // would otherwise apply to the restored ones), and the other files being replaced,
@@ -284,7 +328,7 @@ class LawnchairBackup(
                 runCatching { rollBackSwap(context) }.onFailure { Log.e(TAG, "Couldn't roll back the restore", it) }
                 showRestoreFailed(context)
             } finally {
-                replacements.forEach { (copy, _) -> copy.delete() }
+                replacements.forEach { (copy, _) -> copy.deleteRecursively() }
                 // Without its marker, a staging directory that's only partly deleted is never applied.
                 File(stagingDir, PENDING_RESTORE_READY_FILE_NAME).delete()
                 stagingDir.deleteRecursively()
@@ -326,8 +370,10 @@ class LawnchairBackup(
                 return deleteWithMarkerLast(swapDir, SWAP_RETURNED_FILE_NAME)
             }
             Log.w(TAG, "Rolling back a restore that didn't complete")
-            val destinations = getFiles(context, forRestore = true).values
-            destinations.forEach { File(it.path + RESTORING_SUFFIX).delete() }
+            val destinations = getFiles(context, forRestore = true).values +
+                CustomIconStorage.customIconsDir(context) +
+                CustomIconStorage.customIconSourcesDir(context)
+            destinations.forEach { File(it.path + RESTORING_SUFFIX).deleteRecursively() }
             // The finish record of the restore being rolled back must go with it, or the next
             // start would "finish" that restore on the original files.
             if (!clearFinishRecords(context)) {
@@ -339,7 +385,7 @@ class LawnchairBackup(
                 // Every file being replaced had been moved aside, so these can only be restored ones.
                 File(swapDir, SWAP_REPLACED_FILE_NAME).takeIf { it.exists() }?.readLines().orEmpty()
                     .filter { it.isNotBlank() }
-                    .forEach { File(it).delete() }
+                    .forEach { File(it).deleteRecursively() }
                 // With the marker still there, the next attempt would delete these paths again,
                 // after the moved files went back to them.
                 if (!moved.delete()) {
@@ -583,6 +629,25 @@ class LawnchairBackup(
             }
         }
 
+        private fun stageCustomIconDirectory(
+            stagedDir: File,
+            destDir: File,
+            replacements: MutableList<Pair<File, File>>,
+        ) {
+            if (!stagedDir.isDirectory && !destDir.exists()) return
+            val copyDir = File(destDir.path + RESTORING_SUFFIX)
+            copyDir.deleteRecursively()
+            copyDir.mkdirs()
+            if (stagedDir.isDirectory) {
+                stagedDir.listFiles()
+                    ?.filter { it.isFile && CustomIconStorage.isValidFileName(it.name) }
+                    ?.forEach { file ->
+                        file.copyTo(File(copyDir, file.name), overwrite = true)
+                    }
+            }
+            replacements += copyDir to destDir
+        }
+
         private fun swapDir(context: Context) = File(context.filesDir, SWAP_DIR_NAME)
 
         private fun databasesDir(context: Context) = context.getDatabasePath(LAUNCHER_DB_FILE_NAME).parentFile!!
@@ -634,6 +699,20 @@ class LawnchairBackup(
                             if (!it.value.exists()) return@forEach
                             out.putNextEntry(ZipEntry(it.key))
                             it.value.inputStream().use { input -> input.copyTo(out) }
+                        }
+
+                        if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
+                            listOf(
+                                CUSTOM_ICONS_ZIP_PREFIX to CustomIconStorage.customIconsDir(context),
+                                CUSTOM_ICON_SOURCES_ZIP_PREFIX to CustomIconStorage.customIconSourcesDir(context),
+                            ).forEach { (zipPrefix, dir) ->
+                                dir.listFiles()
+                                    ?.filter { it.isFile && CustomIconStorage.isValidFileName(it.name) }
+                                    ?.forEach { iconFile ->
+                                        out.putNextEntry(ZipEntry("$zipPrefix${iconFile.name}"))
+                                        iconFile.inputStream().use { input -> input.copyTo(out) }
+                                    }
+                            }
                         }
                     }
                 }

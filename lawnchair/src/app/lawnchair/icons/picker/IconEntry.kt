@@ -14,4 +14,10 @@ data class IconEntry(
 enum class IconType {
     Normal,
     Calendar,
+    CustomImage,
+    CustomImageAdaptive,
+    ;
+
+    val isCustomImage: Boolean
+        get() = this == CustomImage || this == CustomImageAdaptive
 }
