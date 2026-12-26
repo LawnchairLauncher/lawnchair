@@ -28,7 +28,12 @@ import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
+import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
+
+import androidx.annotation.Nullable;
+
+import app.lawnchair.theme.blur.GlassDrawable;
 
 import com.android.launcher3.Utilities;
 
@@ -38,10 +43,15 @@ import com.android.launcher3.Utilities;
  * Draws a triangle with one rounded tip, the opposite edge is clipped by the body of the popup
  * so there is no overlap when drawing them together.
  */
-public class RoundedArrowDrawable extends Drawable {
+public class RoundedArrowDrawable extends Drawable implements Drawable.Callback {
 
     private final Path mPath;
     private final Paint mPaint;
+
+    /** LC: Glass drawn in the arrow shape instead of the flat fill, or null. */
+    @Nullable private GlassDrawable mGlass;
+    /** LC: Whether the tip points up, used to keep the blur inside the triangle. */
+    private boolean mPointingUp;
 
     /**
      * Default constructor.
@@ -67,6 +77,7 @@ public class RoundedArrowDrawable extends Drawable {
         mPaint.setColor(color);
         mPaint.setStyle(Paint.Style.FILL);
         mPaint.setAntiAlias(true);
+        mPointingUp = isPointingUp;
 
         // Make the drawable with the triangle pointing down and positioned on the left..
         addDownPointingRoundedTriangleToPath(width, height, radius, mPath);
@@ -146,13 +157,67 @@ public class RoundedArrowDrawable extends Drawable {
         return new RoundedArrowDrawable(width, height, radius, false, isPointingUp, color);
     }
 
+    /**
+     * LC: Draws the arrow as glass when glass is on for popups, so it matches the items. Pass the
+     * resolved popup token; anything other than a {@link GlassDrawable} keeps the flat fill.
+     */
+    public RoundedArrowDrawable setGlass(@Nullable Drawable glass) {
+        if (!(glass instanceof GlassDrawable)) return this;
+        mGlass = (GlassDrawable) glass;
+        mGlass.setColor(mPaint.getColor());
+        mGlass.setShapePath(mPath);
+        // The compositor blurs rectangles only: keep the blur in the wide half of the triangle,
+        // so none shows outside the tip.
+        mGlass.setBlurRegions(new float[] {
+                0.25f, mPointingUp ? 0.5f : 0f, 0.75f, mPointingUp ? 1f : 0.5f, 0f, 0f, 0f, 0f});
+        mGlass.setCallback(this);
+        mGlass.setBounds(getBounds());
+        return this;
+    }
+
+    @Override
+    protected void onBoundsChange(Rect bounds) {
+        super.onBoundsChange(bounds);
+        if (mGlass != null) mGlass.setBounds(bounds);
+    }
+
+    @Override
+    public boolean setVisible(boolean visible, boolean restart) {
+        if (mGlass != null) mGlass.setVisible(visible, restart);
+        return super.setVisible(visible, restart);
+    }
+
     @Override
     public void draw(Canvas canvas) {
-        canvas.drawPath(mPath, mPaint);
+        if (mGlass != null) {
+            mGlass.draw(canvas);
+        } else {
+            canvas.drawPath(mPath, mPaint);
+        }
+    }
+
+    @Override
+    public void invalidateDrawable(Drawable who) {
+        invalidateSelf();
+    }
+
+    @Override
+    public void scheduleDrawable(Drawable who, Runnable what, long when) {
+        scheduleSelf(what, when);
+    }
+
+    @Override
+    public void unscheduleDrawable(Drawable who, Runnable what) {
+        unscheduleSelf(what);
     }
 
     @Override
     public void getOutline(Outline outline) {
+        if (mGlass != null) {
+            // LC: No shadow under glass; it would show through.
+            outline.setEmpty();
+            return;
+        }
         if (Utilities.ATLEAST_R) {
             outline.setPath(mPath);
         } else {
@@ -172,6 +237,7 @@ public class RoundedArrowDrawable extends Drawable {
     @Override
     public void setAlpha(int i) {
         mPaint.setAlpha(i);
+        if (mGlass != null) mGlass.setAlpha(i);
     }
 
     @Override

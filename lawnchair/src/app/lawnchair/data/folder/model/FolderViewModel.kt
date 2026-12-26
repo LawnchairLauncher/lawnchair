@@ -63,6 +63,12 @@ class FolderViewModel(
         }
     }
 
+    fun replaceStaleKey(folderId: Int, oldKey: String, newKey: String) {
+        viewModelScope.launch {
+            repository.replaceStaleKey(folderId, oldKey, newKey)
+        }
+    }
+
     fun createFolder(title: String) {
         viewModelScope.launch {
             repository.saveFolderInfo(title)
