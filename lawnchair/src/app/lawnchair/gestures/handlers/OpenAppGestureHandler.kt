@@ -1,14 +1,18 @@
 package app.lawnchair.gestures.handlers
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.os.UserHandle
+import android.util.Log
+import android.widget.Toast
 import androidx.core.content.getSystemService
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.util.ComponentKeySerializer
 import app.lawnchair.util.IntentSerializer
 import app.lawnchair.util.UserHandlerSerializer
+import com.android.launcher3.R
 import com.android.launcher3.util.ComponentKey
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -22,12 +26,15 @@ class OpenAppGestureHandler(
         when (target) {
             is OpenAppTarget.App -> {
                 val key = target.key
-                launcher.getSystemService<LauncherApps>()?.startMainActivity(
-                    key.componentName,
-                    key.user,
-                    null,
-                    null,
-                )
+                try {
+                    launcher.getSystemService<LauncherApps>()?.startMainActivity(key.componentName, key.user, null, null)
+                } catch (_: SecurityException) {
+                    Toast.makeText(launcher, R.string.activity_not_available, Toast.LENGTH_SHORT).show()
+                    Log.d("OpenAppGestureHandler", "Failed to open app ${key.componentName} for user ${key.user}")
+                } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(launcher, R.string.activity_not_found, Toast.LENGTH_SHORT).show()
+                    Log.d("OpenAppGestureHandler", "Failed to open app ${key.componentName} for user ${key.user}")
+                }
             }
 
             is OpenAppTarget.Shortcut -> Unit
