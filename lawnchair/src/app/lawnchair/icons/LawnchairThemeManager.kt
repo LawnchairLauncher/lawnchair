@@ -267,7 +267,11 @@ private class OverrideAwareIconThemeController(
         info: BitmapInfo,
         factory: BaseIconFactory,
         sourceHint: SourceHint,
-    ): ThemedBitmap = delegate.decode(data, info, factory, sourceHint)
+    ): ThemedBitmap {
+        // Cached rows may contain themed data for an app that now has a per-app override.
+        if (isOverrideKey(sourceHint)) return ThemedBitmap.NOT_SUPPORTED
+        return delegate.decode(data, info, factory, sourceHint)
+    }
 
     override fun createThemedAdaptiveIcon(
         context: Context,

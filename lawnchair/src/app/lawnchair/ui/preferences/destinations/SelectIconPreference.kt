@@ -23,14 +23,11 @@ import app.lawnchair.ui.preferences.components.layout.preferenceGroupItems
 import app.lawnchair.ui.preferences.navigation.IconPicker
 import app.lawnchair.ui.util.OnResult
 import app.lawnchair.util.requireSystemService
-import com.android.launcher3.LauncherAppState
 import com.android.launcher3.R
 import com.android.launcher3.util.ComponentKey
 import com.android.launcher3.util.MSDLPlayerWrapper
 import com.google.android.msdl.data.model.MSDLToken
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 private const val TAG = "SelectIconPreference"
 
@@ -44,19 +41,11 @@ fun SelectIconPreference(componentKey: ComponentKey) {
     val iconPacks by LocalPreferenceInteractor.current.iconPacks.collectAsStateWithLifecycle()
     val navController = LocalNavController.current
     val scope = rememberCoroutineScope()
-    val launcherAppState = LauncherAppState.getInstance(context)
-    val model = launcherAppState.model
 
     val repo = IconOverrideRepository.INSTANCE.get(context)
     OnResult<IconPickerItem> { item ->
         scope.launch {
             repo.setOverride(componentKey, item)
-            // Refresh package icons while the model is still loaded; forceReload alone can
-            // skip PackageUpdatedTask and leave icon-cache entries that look "fresh".
-            // onAppIconChanged is @WorkerThread (blocking ShortcutManager query).
-            withContext(Dispatchers.IO) {
-                model.onAppIconChanged(componentKey.componentName.packageName, componentKey.user)
-            }
             (context as Activity).let {
                 it.setResult(Activity.RESULT_OK)
                 it.finish()
@@ -75,12 +64,6 @@ fun SelectIconPreference(componentKey: ComponentKey) {
                     onClick = {
                         scope.launch {
                             repo.deleteOverride(componentKey)
-                            withContext(Dispatchers.IO) {
-                                model.onAppIconChanged(
-                                    componentKey.componentName.packageName,
-                                    componentKey.user,
-                                )
-                            }
                             (context as Activity).let {
                                 it.setResult(Activity.RESULT_OK)
                                 it.finish()

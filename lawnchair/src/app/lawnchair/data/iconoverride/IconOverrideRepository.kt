@@ -12,14 +12,15 @@ import com.android.launcher3.util.ComponentKey
 import com.android.launcher3.util.DaggerSingletonObject
 import com.android.launcher3.util.Executors
 import com.android.launcher3.util.SafeCloseable
-import java.util.concurrent.ConcurrentLinkedQueue
 import javax.inject.Inject
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
@@ -53,12 +54,15 @@ class IconOverrideRepository @Inject constructor(
             return _overridesMap
         }
 
-    private val updatePackageQueue = ConcurrentLinkedQueue<ComponentKey>()
-
     init {
         scope.launch {
             dao.observeAll()
                 .flowOn(Dispatchers.Main)
+                // Retry a failed query so the initial-load barrier stays recoverable.
+                .retryWhen { _, _ ->
+                    delay(INITIAL_LOAD_RETRY_DELAY_MS)
+                    true
+                }
                 .collect { overrides ->
                     _overridesMap = overrides.associateBy(
                         keySelector = { it.target },
@@ -69,11 +73,6 @@ class IconOverrideRepository @Inject constructor(
                     if (isInitialLoad) {
                         initialLoadCompleted = true
                         initialLoadDeferred.complete(Unit)
-                    }
-
-                    while (updatePackageQueue.isNotEmpty()) {
-                        val target = updatePackageQueue.poll() ?: continue
-                        updatePackageIcons(target)
                     }
 
                     if (isInitialLoad && readBeforeInitialLoad && overrides.isNotEmpty()) {
@@ -103,8 +102,10 @@ class IconOverrideRepository @Inject constructor(
             // Keep the in-memory map in sync before any icon reload. The Room Flow update is
             // async and can race with onAppIconChanged / forceReload, leaving stale icons cached.
             _overridesMap = _overridesMap + (target to item)
+            // Schedule cache regeneration here, not in the picker, so it also runs when the
+            // picker scope is cancelled right after the commit.
+            refreshPackage(target)
         }
-        updatePackageQueue.offer(target)
     }
 
     suspend fun deleteOverride(target: ComponentKey) {
@@ -113,8 +114,8 @@ class IconOverrideRepository @Inject constructor(
         withContext(NonCancellable) {
             dao.delete(target)
             _overridesMap = _overridesMap - target
+            refreshPackage(target)
         }
-        updatePackageQueue.offer(target)
     }
 
     fun observeTarget(target: ComponentKey) = dao.observeTarget(target)
@@ -126,7 +127,7 @@ class IconOverrideRepository @Inject constructor(
      * Used as part of icon-cache freshness so clearing an override invalidates the cache entry.
      */
     fun getPackageOverrideState(packageName: String, user: UserHandle): String {
-        return overridesMap.asSequence()
+        val entries = overridesMap.asSequence()
             .filter {
                 it.key.componentName.packageName == packageName && it.key.user == user
             }
@@ -134,10 +135,15 @@ class IconOverrideRepository @Inject constructor(
             .joinToString(";") { (key, item) ->
                 "${key.componentName.className}:${item.packPackageName}/${item.drawableName}/${item.type}"
             }
+        if (entries.isEmpty()) return ""
+        // Bump the version when override rendering changes so cached themed bitmaps from older
+        // builds no longer match and are regenerated with the current policy.
+        return "$OVERRIDE_STATE_VERSION|$entries"
     }
 
     suspend fun deleteAll() {
-        initialLoadDeferred.await()
+        // Do not wait for the initial snapshot: reset must also work when the initial query never
+        // emits. The delete writes directly to the DAO and does not need the decoded rows.
         withContext(NonCancellable) {
             dao.deleteAll()
             _overridesMap = emptyMap()
@@ -145,10 +151,15 @@ class IconOverrideRepository @Inject constructor(
         LauncherAppState.getInstance(context).model.reloadIfActive()
     }
 
-    private fun updatePackageIcons(target: ComponentKey) {
-        val model = LauncherAppState.INSTANCE.get(context).model
-
-        model.onPackageIconsUpdated(hashSetOf(target.componentName.packageName), target.user)
+    private fun refreshPackage(target: ComponentKey) {
+        val packageName = target.componentName.packageName
+        val user = target.user
+        Executors.MODEL_EXECUTOR.execute {
+            val model = LauncherAppState.INSTANCE.get(context).model
+            // Regenerate the cached icon first; onPackageIconsUpdated assumes the cache is fresh.
+            model.onAppIconChanged(packageName, user)
+            model.onPackageIconsUpdated(hashSetOf(packageName), user)
+        }
     }
 
     override fun close() {
@@ -156,6 +167,9 @@ class IconOverrideRepository @Inject constructor(
     }
 
     companion object {
+        private const val INITIAL_LOAD_RETRY_DELAY_MS = 1_000L
+        private const val OVERRIDE_STATE_VERSION = "override-v2"
+
         @JvmField
         val INSTANCE = DaggerSingletonObject(LauncherAppComponent::getIconOverrideRepository)
     }
