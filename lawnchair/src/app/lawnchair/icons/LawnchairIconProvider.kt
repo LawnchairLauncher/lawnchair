@@ -137,9 +137,10 @@ class LawnchairIconProvider @Inject constructor(
         val packageName = appInfo.packageName
         val user = UserHandle.getUserHandleForUid(appInfo.uid)
         val componentName = resolveComponentName(info, appInfo, user)
+        val componentKey = componentName?.let { ComponentKey(it, user) }
 
-        val overrideEntry = componentName?.let {
-            overrideRepo.overridesMap[ComponentKey(it, user)]?.toIconEntry()
+        val overrideEntry = componentKey?.let {
+            overrideRepo.overridesMap[it]?.toIconEntry()
         }
         var iconEntry: IconEntry? = overrideEntry
         if (iconEntry == null && componentName != null) {
@@ -158,11 +159,20 @@ class LawnchairIconProvider @Inject constructor(
         // Per-app icon overrides must be shown exactly as selected. Do not let themed or forced
         // monochrome restyling replace the user-picked icon with a variant of the default icon.
         if (overrideEntry != null) {
-            // Mark the override drawable (and its monochrome layer) so the theme controller
-            // leaves it unthemed.
-            OverrideIconMarker.mark(baseIcon)
-            ExtendedBitmapDrawable.getMonochromeLayer(baseIcon)?.let { OverrideIconMarker.mark(it) }
-            return baseIcon
+            val overrideIcon = iconPackIcon
+            if (overrideIcon != null) {
+                componentKey?.let { OverrideIconMarker.setOverrideDrawableUnavailable(it, false) }
+                // Mark the override drawable (and its monochrome layer) so the theme controller
+                // leaves it unthemed.
+                OverrideIconMarker.mark(overrideIcon)
+                ExtendedBitmapDrawable.getMonochromeLayer(overrideIcon)?.let {
+                    OverrideIconMarker.mark(it)
+                }
+                return overrideIcon
+            }
+            // The selected override drawable cannot be loaded (for example, the icon pack was
+            // removed). Fall back to the system icon and let it go through normal styling.
+            componentKey?.let { OverrideIconMarker.setOverrideDrawableUnavailable(it, true) }
         }
 
         if (prefs.forceIconMonochrome.get() && baseIcon !is ClockDrawableWrapper) {

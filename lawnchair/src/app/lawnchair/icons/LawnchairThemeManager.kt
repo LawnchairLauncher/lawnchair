@@ -25,10 +25,12 @@ import com.android.launcher3.icons.SourceHint
 import com.android.launcher3.icons.ThemedBitmap
 import com.android.launcher3.icons.mono.MonoIconThemeController
 import com.android.launcher3.icons.mono.ThemedIconDrawable
+import com.android.launcher3.util.ComponentKey
 import com.android.launcher3.util.DaggerSingletonTracker
 import com.android.launcher3.util.DisplayController
 import com.android.launcher3.util.LooperExecutor
 import java.util.WeakHashMap
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.MainScope
@@ -207,6 +209,9 @@ constructor(
 
     private fun isOverrideKey(sourceHint: SourceHint?): Boolean {
         val key = sourceHint?.key ?: return false
+        // If the selected override drawable is unavailable, the provider shows a styled system
+        // fallback instead. Do not suppress styling for that fallback.
+        if (OverrideIconMarker.isOverrideDrawableUnavailable(key)) return false
         return overrideRepo.overridesMap.containsKey(key)
     }
 }
@@ -214,6 +219,7 @@ constructor(
 /** Tracks drawables that show a user-selected per-app icon override. */
 object OverrideIconMarker {
     private val markedIcons = WeakHashMap<Drawable, Unit>()
+    private val unavailableOverrides = ConcurrentHashMap.newKeySet<ComponentKey>()
 
     fun mark(drawable: Drawable) {
         synchronized(markedIcons) {
@@ -227,6 +233,16 @@ object OverrideIconMarker {
             markedIcons.containsKey(drawable)
         }
     }
+
+    fun setOverrideDrawableUnavailable(key: ComponentKey, unavailable: Boolean) {
+        if (unavailable) {
+            unavailableOverrides.add(key)
+        } else {
+            unavailableOverrides.remove(key)
+        }
+    }
+
+    fun isOverrideDrawableUnavailable(key: ComponentKey): Boolean = unavailableOverrides.contains(key)
 }
 
 /**

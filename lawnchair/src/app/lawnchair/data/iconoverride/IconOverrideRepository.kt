@@ -1,9 +1,11 @@
 package app.lawnchair.data.iconoverride
 
 import android.content.Context
+import android.content.pm.LauncherApps
 import android.os.UserHandle
 import app.lawnchair.data.AppDatabase
 import app.lawnchair.icons.picker.IconPickerItem
+import app.lawnchair.util.requireSystemService
 import com.android.launcher3.LauncherAppState
 import com.android.launcher3.dagger.ApplicationContext
 import com.android.launcher3.dagger.LauncherAppComponent
@@ -65,10 +67,12 @@ class IconOverrideRepository @Inject constructor(
                     true
                 }
                 .collect { overrides ->
-                    _overridesMap = overrides.associateBy(
+                    val emitted = overrides.associateBy(
                         keySelector = { it.target },
                         valueTransform = { it.iconPickerItem },
                     )
+                    val previous = _overridesMap
+                    _overridesMap = emitted
 
                     val isInitialLoad = !initialLoadCompleted
                     if (isInitialLoad) {
@@ -76,20 +80,19 @@ class IconOverrideRepository @Inject constructor(
                         initialLoadDeferred.complete(Unit)
                     }
 
-                    if (isInitialLoad && readBeforeInitialLoad && overrides.isNotEmpty()) {
-                        // The launcher may have resolved and cached icons before Room delivered
-                        // the persisted overrides. Regenerate those icons so the overrides apply.
-                        val packagesByUser = overrides
-                            .map { it.target }
-                            .groupBy({ it.user }, { it.componentName.packageName })
-                        Executors.MODEL_EXECUTOR.execute {
-                            val model = LauncherAppState.INSTANCE.get(context).model
-                            packagesByUser.forEach { (user, packages) ->
-                                packages.distinct().forEach { packageName ->
-                                    model.onAppIconChanged(packageName, user)
-                                }
-                            }
+                    if (isInitialLoad) {
+                        if (readBeforeInitialLoad && overrides.isNotEmpty()) {
+                            // The launcher may have resolved and cached icons before Room
+                            // delivered the persisted overrides. Regenerate those icons so the
+                            // overrides apply.
+                            refreshTargets(overrides.map { it.target })
                         }
+                    } else {
+                        // A delayed snapshot can differ from the map updated by a write. Refresh
+                        // the affected packages so the displayed icon matches the latest state.
+                        val changed = (emitted.keys + previous.keys)
+                            .filter { emitted[it] != previous[it] }
+                        refreshTargets(changed)
                     }
                 }
         }
@@ -106,7 +109,7 @@ class IconOverrideRepository @Inject constructor(
             _overridesMap = _overridesMap + (target to item)
             // Schedule cache regeneration here, not in the picker, so it also runs when the
             // picker scope is cancelled right after the commit.
-            refreshPackage(target)
+            refreshTargets(listOf(target))
         }
     }
 
@@ -117,7 +120,7 @@ class IconOverrideRepository @Inject constructor(
             awaitInitialLoadOrTimeout()
             dao.delete(target)
             _overridesMap = _overridesMap - target
-            refreshPackage(target)
+            refreshTargets(listOf(target))
         }
     }
 
@@ -158,14 +161,24 @@ class IconOverrideRepository @Inject constructor(
         withTimeoutOrNull(INITIAL_LOAD_TIMEOUT_MS) { initialLoadDeferred.await() }
     }
 
-    private fun refreshPackage(target: ComponentKey) {
-        val packageName = target.componentName.packageName
-        val user = target.user
+    private fun refreshTargets(targets: Collection<ComponentKey>) {
+        if (targets.isEmpty()) return
+        val packagesByUser = targets
+            .groupBy({ it.user }, { it.componentName.packageName })
         Executors.MODEL_EXECUTOR.execute {
+            val launcherApps: LauncherApps = context.requireSystemService()
             val model = LauncherAppState.INSTANCE.get(context).model
-            // Regenerate the cached icon first; onPackageIconsUpdated assumes the cache is fresh.
-            model.onAppIconChanged(packageName, user)
-            model.onPackageIconsUpdated(hashSetOf(packageName), user)
+            packagesByUser.forEach { (user, packages) ->
+                packages.distinct().forEach { packageName ->
+                    // PackageUpdatedTask deletes workspace items for packages that are not
+                    // enabled for the user. Skip temporarily unavailable packages; their icons
+                    // are refreshed by package events once they become available again.
+                    if (!launcherApps.isPackageEnabled(packageName, user)) return@forEach
+                    // Regenerate the cached icon first; onPackageIconsUpdated assumes freshness.
+                    model.onAppIconChanged(packageName, user)
+                    model.onPackageIconsUpdated(hashSetOf(packageName), user)
+                }
+            }
         }
     }
 
