@@ -120,7 +120,9 @@ public abstract class BaseLauncherAppWidgetHostView extends NavigableAppWidgetHo
 
     @UiThread
     private void enforceRoundedCorners() {
-        if (mEnforcedCornerRadius <= 0) {
+        // LC-Note: Respect the "Rounded corners" setting.
+        if (mEnforcedCornerRadius <= 0
+                || !RoundedCornerEnforcement.isRoundedCornerEnabled(getContext())) {
             resetRoundedCorners();
             return;
         }

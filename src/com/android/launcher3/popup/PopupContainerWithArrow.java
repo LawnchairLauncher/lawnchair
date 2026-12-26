@@ -749,6 +749,9 @@ public class PopupContainerWithArrow<T extends Context & ActivityContext>
                     mContainer, itemInfo,
                     new ShortcutDragPreviewProvider(sv.getIconView(), iconShift),
                     new DragOptions());
+            // Lawnchair: No drag starts while the home screen is locked. The long click is still
+            // handled, so that letting go doesn't open the shortcut.
+            if (dv == null) return true;
             dv.animateShift(-iconShift.x, -iconShift.y);
 
             // TODO: support dragging from within folder without having to close it
