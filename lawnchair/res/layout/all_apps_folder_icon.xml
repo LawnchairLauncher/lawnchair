@@ -16,5 +16,7 @@
         android:layout_gravity="top"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:paddingLeft="0dp"
+        android:paddingRight="0dp"
         app:iconDisplay="all_apps"/>
 </com.android.launcher3.folder.FolderIcon>
