@@ -430,6 +430,10 @@ public class FloatingHeaderView extends LinearLayout implements
         return !mHeaderCollapsed;
     }
 
+    int getCurrentRVScrollOffset() {
+        return mCurrentRV != null ? mCurrentRV.computeVerticalScrollOffset() : 0;
+    }
+
     /** Returns true if personal/work tabs are currently in use. */
     public boolean usingTabs() {
         return !mTabsHidden;
