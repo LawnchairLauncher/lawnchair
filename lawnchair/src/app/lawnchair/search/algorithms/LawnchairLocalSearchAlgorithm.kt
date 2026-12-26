@@ -1,9 +1,11 @@
 package app.lawnchair.search.algorithms
 
 import android.content.Context
+import app.lawnchair.allapps.views.SearchResultView
 import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
+import app.lawnchair.search.adapter.HISTORY
 import app.lawnchair.search.adapter.SearchLinksTarget
 import app.lawnchair.search.adapter.SearchTargetCompat
 import app.lawnchair.search.adapter.SearchTargetFactory
@@ -41,6 +43,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
@@ -54,8 +57,18 @@ class LawnchairLocalSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm
     private var currentJob: Job? = null
     private var modelRetryJob: Job? = null
     private val cacheLock = Any()
-    private val lastProviderResults = HashMap<String, List<SearchResult>>()
+    private val lastProviderResults = HashMap<String, CachedProviderResults>()
     private val searchGeneration = AtomicLong(0L)
+
+    private data class CachedProviderResults(
+        val query: String,
+        val results: List<SearchResult>,
+    )
+
+    private data class ProviderEmission(
+        val results: List<SearchResult>,
+        val isCarriedOver: Boolean,
+    )
 
     private val appSearchProvider = AppSearchProvider
     private val shortcutSearchProvider = ShortcutSearchProvider
@@ -69,7 +82,13 @@ class LawnchairLocalSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm
     )
 
     override fun doSearch(query: String, callback: SearchCallback<BaseAllAppsAdapter.AdapterItem>) {
-        val generation = synchronized(cacheLock) { searchGeneration.incrementAndGet() }
+        val generation = synchronized(cacheLock) {
+            val nextGeneration = searchGeneration.incrementAndGet()
+            lastProviderResults.entries.removeAll { (_, cached) ->
+                !isProgressiveQuery(cached.query, query)
+            }
+            nextGeneration
+        }
         modelRetryJob?.cancel()
         modelRetryJob = appState.model.runWhenModelLoaded(coroutineScope) { apps ->
             if (searchGeneration.get() != generation) return@runWhenModelLoaded
@@ -78,28 +97,39 @@ class LawnchairLocalSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm
 
             currentJob?.cancel()
             currentJob = coroutineScope.launch {
-                // Seed each async provider with its last emitted results (empty on the first
-                // query of a session) so combine() delivers updated app/shortcut matches
-                // immediately without wiping web suggestions or other async sections on every
-                // keystroke and causing bottom action rows to jump up and flash back down.
+                // Seed each async provider with its last emitted results only when the new query
+                // is a progressive continuation of the cached query, so combine() delivers updated
+                // app/shortcut matches immediately without wiping web suggestions or other async
+                // sections on every keystroke and causing bottom action rows to jump up and flash
+                // back down. Carried-over seeds are marked stale/non-actionable until the provider
+                // emits fresh results for the current query.
                 // See issue #7325 (symptom 1: results gated behind the slowest provider).
                 val nonAppProvidersFlow = combine(
                     searchProviders.map { provider ->
                         val initial = synchronized(cacheLock) {
-                            lastProviderResults[provider.id].orEmpty()
+                            val cached = lastProviderResults[provider.id]
+                            if (cached != null && isProgressiveQuery(cached.query, query)) {
+                                cached.results
+                            } else {
+                                lastProviderResults.remove(provider.id)
+                                emptyList()
+                            }
                         }
                         provider.search(context, query)
                             .onEach { results ->
                                 synchronized(cacheLock) {
                                     if (searchGeneration.get() == generation) {
-                                        lastProviderResults[provider.id] = results
+                                        lastProviderResults[provider.id] = CachedProviderResults(query, results)
                                     }
                                 }
                             }
-                            .onStart { emit(initial) }
+                            .map { results -> ProviderEmission(results = results, isCarriedOver = false) }
+                            .onStart {
+                                emit(ProviderEmission(results = initial, isCarriedOver = initial.isNotEmpty()))
+                            }
                     },
-                ) { resultsArray ->
-                    resultsArray.toList().flatten()
+                ) { emissions ->
+                    emissions.toList()
                 }.distinctUntilChanged()
 
                 val calcResult = CalculatorSearchProvider.search(context, query)
@@ -107,11 +137,20 @@ class LawnchairLocalSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm
                     ?: emptyList()
                 val actionResults = generateActionResults(query)
 
-                nonAppProvidersFlow.collect { nonAppResults ->
+                nonAppProvidersFlow.collect { providerEmissions ->
                     if (searchGeneration.get() != generation) return@collect
-                    val allResults = appResults + shortcutResults + calcResult + nonAppResults + actionResults
+                    val freshNonAppResults = providerEmissions
+                        .filterNot { it.isCarriedOver }
+                        .flatMap { it.results }
+                    val carriedOverNonAppResults = providerEmissions
+                        .filter { it.isCarriedOver }
+                        .flatMap { it.results }
+                    val freshResults = appResults + shortcutResults + calcResult + freshNonAppResults + actionResults
 
-                    val searchTargets = translateToSearchTargets(allResults)
+                    val searchTargets = translateToSearchTargets(
+                        results = freshResults,
+                        carriedOverResults = carriedOverNonAppResults,
+                    )
                     setFirstItemQuickLaunch(searchTargets)
                     val adapterItems = transformSearchResults(searchTargets)
                     withContext(Dispatchers.Main) {
@@ -226,12 +265,35 @@ class LawnchairLocalSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm
 
     private fun translateToSearchTargets(
         results: List<SearchResult>,
+        carriedOverResults: List<SearchResult> = emptyList(),
     ): List<SearchTargetCompat> {
         val factory = SearchTargetFactory(context)
+        val allResults = if (carriedOverResults.isEmpty()) results else results + carriedOverResults
+        val carriedOverTargetTypes = carriedOverResults.mapNotNullTo(HashSet()) { result ->
+            when (result) {
+                is SearchResult.Contact -> SearchTargetCompat.RESULT_TYPE_CONTACT_TILE
+                is SearchResult.File -> SearchTargetCompat.RESULT_TYPE_FILE_TILE
+                is SearchResult.Setting -> SearchTargetCompat.RESULT_TYPE_SETTING_TILE
+                is SearchResult.WebSuggestion -> SearchTargetCompat.RESULT_TYPE_SUGGESTIONS
+                else -> null
+            }
+        }
 
         // The new function is just a flatMap. It's declarative and beautiful.
         return sectionBuilders.flatMap { builder ->
-            builder.build(context, factory, results)
+            builder.build(context, factory, allResults).onEach { target ->
+                if (target.resultType in carriedOverTargetTypes && target.packageName != HISTORY) {
+                    target.extras.putBoolean(SearchResultView.EXTRA_STALE_RESULT, true)
+                }
+            }
         }
+    }
+
+    private fun isProgressiveQuery(previousQuery: String, currentQuery: String): Boolean {
+        val previous = previousQuery.trim()
+        val current = currentQuery.trim()
+        if (previous.isEmpty() || current.isEmpty()) return false
+        return current.startsWith(previous, ignoreCase = true) ||
+            previous.startsWith(current, ignoreCase = true)
     }
 }

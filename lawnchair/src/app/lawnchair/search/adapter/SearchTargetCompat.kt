@@ -185,6 +185,7 @@ data class SearchTargetCompat(
         shortcutInfo?.userHandle,
         shortcutInfo?.isEnabled,
         shortcutInfo?.activity,
+        shortcutInfo?.lastChangedTimestamp,
         sliceUri,
         appWidgetProviderInfo?.provider,
         appWidgetProviderInfo?.profile,
@@ -413,7 +414,8 @@ private fun shortcutInfoEqual(a: ShortcutInfo?, b: ShortcutInfo?): Boolean {
         a.shortLabel == b.shortLabel &&
         a.longLabel == b.longLabel &&
         a.isEnabled == b.isEnabled &&
-        a.activity == b.activity
+        a.activity == b.activity &&
+        a.lastChangedTimestamp == b.lastChangedTimestamp
 }
 
 private fun widgetInfoEqual(a: AppWidgetProviderInfo?, b: AppWidgetProviderInfo?): Boolean {

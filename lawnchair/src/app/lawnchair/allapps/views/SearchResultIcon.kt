@@ -89,10 +89,13 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
-    override val isQuickLaunch get() = hasFlag(flags, SearchResultView.FLAG_QUICK_LAUNCH)
+    private val isStale get() = hasFlag(flags, SearchResultView.FLAG_STALE_RESULT)
+
+    override val isQuickLaunch get() = !isStale && hasFlag(flags, SearchResultView.FLAG_QUICK_LAUNCH)
     override val titleText: CharSequence? get() = text
 
     override fun launch(): Boolean {
+        if (isStale) return false
         ItemClickHandler.INSTANCE.onClick(this)
         return true
     }
@@ -127,13 +130,25 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
         if (iconComponentKey != null) {
             bindIconComponentKey(iconComponentKey)
         }
+        if (isStale) {
+            allowLongClick = false
+            setOnClickListener(null)
+            isClickable = false
+        } else {
+            setOnClickListener(this)
+        }
     }
 
     fun bind(target: SearchTargetCompat, callback: (info: ItemInfoWithIcon) -> Unit) {
         this.callback = callback
         bind(target, emptyList())
         // This line fixes icon clicks not working. ItemClickHandler currently can't open search actions, so we force it to fall back to the full row action for simplicity.
-        setOnClickListener(if (target.searchAction != null) View.OnClickListener { (parent as View).callOnClick() } else this)
+        if (isStale) {
+            setOnClickListener(null)
+            isClickable = false
+        } else {
+            setOnClickListener(if (target.searchAction != null) View.OnClickListener { (parent as View).callOnClick() } else this)
+        }
         if (!hasFlag(flags, SearchResultView.FLAG_HIDE_ICON)) {
             isVisible = true
             val lp = layoutParams as ViewGroup.MarginLayoutParams
@@ -236,6 +251,7 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
     }
 
     override fun onClick(v: View) {
+        if (isStale) return
         ItemClickHandler.INSTANCE.onClick(v)
     }
 

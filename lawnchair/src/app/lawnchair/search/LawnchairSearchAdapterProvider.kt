@@ -65,7 +65,8 @@ class LawnchairSearchAdapterProvider(
             adapterItem.searchTarget,
             emptyList(),
         )
-        if (itemView.isQuickLaunch) {
+        val isStale = adapterItem.searchTarget.extras.getBoolean(SearchResultView.EXTRA_STALE_RESULT, false)
+        if (!isStale && itemView.isQuickLaunch) {
             boundQuickLaunchTarget = adapterItem.searchTarget
             if (latestQuickLaunchTarget == null) {
                 latestQuickLaunchTarget = adapterItem.searchTarget
@@ -106,8 +107,12 @@ class LawnchairSearchAdapterProvider(
 
     override fun launchHighlightedItem(): Boolean {
         val item = quickLaunchItem ?: return false
+        val bound = boundQuickLaunchTarget
+        if (bound?.extras?.getBoolean(SearchResultView.EXTRA_STALE_RESULT, false) == true) {
+            return false
+        }
         val latest = latestQuickLaunchTarget
-        if (latest != null && boundQuickLaunchTarget != latest) {
+        if (latest != null && bound != latest) {
             return false
         }
         return item.launch()
@@ -127,7 +132,8 @@ class LawnchairSearchAdapterProvider(
             ?.asSequence()
             ?.filterIsInstance<SearchAdapterItem>()
             ?.firstOrNull {
-                it.searchTarget.extras.getBoolean(SearchResultView.EXTRA_QUICK_LAUNCH, false)
+                it.searchTarget.extras.getBoolean(SearchResultView.EXTRA_QUICK_LAUNCH, false) &&
+                    !it.searchTarget.extras.getBoolean(SearchResultView.EXTRA_STALE_RESULT, false)
             }
             ?.searchTarget
         if (nextQuickLaunchTarget == null || nextQuickLaunchTarget.id != boundQuickLaunchTarget?.id) {

@@ -9,6 +9,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.graphics.drawable.Icon
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Process
 import android.provider.ContactsContract
@@ -537,23 +538,33 @@ object ContactsTarget {
     }
 }
 
+private const val FNV_OFFSET_BASIS = -3750763034362895579L
+private const val FNV_PRIME = 1099511628211L
+
 private fun bitmapFingerprint(bitmap: Bitmap): Long {
     val width = bitmap.width
     val height = bitmap.height
-    var hash = 1125899906842597L
-    hash = 31L * hash + width
-    hash = 31L * hash + height
-    if (width <= 0 || height <= 0) return hash
-    val stepX = maxOf(1, width / 8)
-    val stepY = maxOf(1, height / 8)
-    var y = 0
-    while (y < height) {
-        var x = 0
-        while (x < width) {
-            hash = 31L * hash + bitmap.getPixel(x, y)
-            x += stepX
+    var hash = FNV_OFFSET_BASIS
+    hash = (hash xor width.toLong()) * FNV_PRIME
+    hash = (hash xor height.toLong()) * FNV_PRIME
+    if (width <= 0 || height <= 0 || bitmap.isRecycled) return hash
+    val source = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && bitmap.config == Bitmap.Config.HARDWARE) {
+        bitmap.copy(Bitmap.Config.ARGB_8888, false) ?: return hash
+    } else {
+        bitmap
+    }
+    try {
+        val row = IntArray(width)
+        for (y in 0 until height) {
+            source.getPixels(row, 0, width, 0, y, width, 1)
+            for (x in 0 until width) {
+                hash = (hash xor (row[x].toLong() and 0xFFFFFFFFL)) * FNV_PRIME
+            }
         }
-        y += stepY
+    } finally {
+        if (source !== bitmap) {
+            source.recycle()
+        }
     }
     return hash
 }

@@ -32,6 +32,9 @@ sealed interface SearchResultView {
         if (extras.getBoolean(EXTRA_QUICK_LAUNCH, false)) {
             flags = flags or FLAG_QUICK_LAUNCH
         }
+        if (extras.getBoolean(EXTRA_STALE_RESULT, false)) {
+            flags = flags or FLAG_STALE_RESULT
+        }
         return flags
     }
 
@@ -40,6 +43,9 @@ sealed interface SearchResultView {
     }
 
     fun shouldHandleClick(targetCompat: SearchTargetCompat): Boolean {
+        if (targetCompat.extras.getBoolean(EXTRA_STALE_RESULT, false)) {
+            return false
+        }
         val packageName = targetCompat.packageName
         return (packageName in listOf(START_PAGE, MARKET_STORE, WEB_SUGGESTION, CONTACT, FILES)) &&
             targetCompat.layoutType != LayoutType.SMALL_ICON_HORIZONTAL_TEXT &&
@@ -58,10 +64,12 @@ sealed interface SearchResultView {
         const val FLAG_HIDE_SUBTITLE = 1 shl 0
         const val FLAG_HIDE_ICON = 1 shl 1
         const val FLAG_QUICK_LAUNCH = 1 shl 2
+        const val FLAG_STALE_RESULT = 1 shl 3
 
         const val EXTRA_HIDE_SUBTITLE = "hide_subtitle"
         const val EXTRA_HIDE_ICON = "hide_icon"
         const val EXTRA_QUICK_LAUNCH = "quick_launch"
+        const val EXTRA_STALE_RESULT = "stale_result"
         const val EXTRA_ICON_COMPONENT_KEY = "icon_component_key"
     }
 }
