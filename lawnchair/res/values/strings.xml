@@ -1139,8 +1139,10 @@
     <string name="glass_surface_popups">Popup menus and snackbars</string>
     <string name="glass_surface_widgets">Widget picker</string>
     <string name="glass_surface_wallpaper">Home screen wallpaper</string>
-    <string name="glass_surface_wallpaper_description">Keeps the wallpaper blurred behind icons and widgets. Needs Android 12 or newer</string>
+    <string name="glass_surface_wallpaper_description">Keeps the wallpaper blurred behind icons and widgets</string>
     <string name="glass_smoother_home_label">Smoother home screen blur</string>
+    <string name="glass_wallpaper_access_label">Allow wallpaper access</string>
+    <string name="glass_wallpaper_access_required_description">This device can\'t blur behind the launcher, so Lawnchair blurs a copy of your wallpaper itself. Glass needs this access to blur. Live wallpapers can\'t be blurred</string>
     <string name="glass_smoother_home_description">Allow wallpaper access so Lawnchair blurs your wallpaper once itself, instead of the system blurring it on every frame. Live wallpapers keep the system blur</string>
-    <string name="glass_blur_system_note">The home screen surfaces blur the wallpaper through the system compositor. Battery saver turns window blur off; the surfaces then use a solid tint.</string>
+    <string name="glass_blur_system_note">The home screen surfaces blur the wallpaper through the system compositor. Where it can\'t blur, Lawnchair blurs a copy of your wallpaper itself. Battery saver turns blur off; the surfaces then use a solid tint.</string>
 </resources>

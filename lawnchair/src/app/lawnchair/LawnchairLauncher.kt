@@ -32,6 +32,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import app.lawnchair.LawnchairApp.Companion.showQuickstepWarningIfNecessary
+import app.lawnchair.blur.canBlurLauncherSurfaces
 import app.lawnchair.compat.LawnchairQuickstepCompat
 import app.lawnchair.data.AppDatabase
 import app.lawnchair.data.wallpaper.service.WallpaperService
@@ -46,9 +47,11 @@ import app.lawnchair.preferences2.firstCached
 import app.lawnchair.root.RootHelperManager
 import app.lawnchair.root.RootNotAvailableException
 import app.lawnchair.theme.ThemeProvider
+import app.lawnchair.theme.blur.ContentBackdrop
 import app.lawnchair.theme.blur.HomeBackdrop
 import app.lawnchair.ui.popup.LauncherOptionsPopup
 import app.lawnchair.ui.popup.LawnchairShortcut
+import app.lawnchair.util.FileAccessManager
 import app.lawnchair.util.getThemedIconPacksInstalled
 import app.lawnchair.util.unsafeLazy
 import app.lawnchair.views.HomeBackdropView
@@ -145,6 +148,9 @@ class LawnchairLauncher : QuickstepLauncher() {
         override fun onStateTransitionComplete(finalState: LauncherState) {}
     }
     private var homeBackdrop: HomeBackdrop? = null
+
+    /** Whether launcher glass could blur when this launcher was created; see onResume. */
+    private val glassBlurAtCreate = canBlurLauncherSurfaces()
 
     /** Recents can show an app behind the launcher, which the opaque backdrop would hide. */
     private val homeBackdropStateListener = object : StateManager.StateListener<LauncherState> {
@@ -510,6 +516,12 @@ class LawnchairLauncher : QuickstepLauncher() {
         refreshPredictionContainersFromModel()
         // Wallpaper access may have been granted in settings since.
         homeBackdrop?.onResume()
+        // Below API 31 glass needs wallpaper access to blur at all, so the surfaces resolved
+        // without it are plain; resolve them again now that it's there.
+        if (!Utilities.ATLEAST_S && !glassBlurAtCreate && prefs.glassBlurEnabled.get()) {
+            FileAccessManager.getInstance(this).refresh()
+            if (canBlurLauncherSurfaces()) recreateIfNotScheduled()
+        }
 
         dragLayer.viewTreeObserver.addOnDrawListener(
             object : ViewTreeObserver.OnDrawListener {
@@ -542,6 +554,7 @@ class LawnchairLauncher : QuickstepLauncher() {
         SmartspacerClient.close()
         HomeBackdrop.stop(homeBackdrop)
         homeBackdrop = null
+        ContentBackdrop.releaseAll()
     }
 
     override fun getDefaultOverlay(): LauncherOverlayManager = defaultOverlay
