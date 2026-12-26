@@ -158,6 +158,10 @@ class LawnchairIconProvider @Inject constructor(
         // Per-app icon overrides must be shown exactly as selected. Do not let themed or forced
         // monochrome restyling replace the user-picked icon with a variant of the default icon.
         if (overrideEntry != null) {
+            // Mark the override drawable (and its monochrome layer) so the theme controller
+            // leaves it unthemed.
+            OverrideIconMarker.mark(baseIcon)
+            ExtendedBitmapDrawable.getMonochromeLayer(baseIcon)?.let { OverrideIconMarker.mark(it) }
             return baseIcon
         }
 

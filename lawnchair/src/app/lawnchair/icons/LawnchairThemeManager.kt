@@ -1,7 +1,11 @@
 package app.lawnchair.icons
 
 import android.content.Context
+import android.graphics.Path
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.Drawable
 import android.util.Log
+import app.lawnchair.data.iconoverride.IconOverrideRepository
 import app.lawnchair.icons.shape.IconShape
 import app.lawnchair.icons.shape.PathShapeDelegate
 import app.lawnchair.preferences.PreferenceChangeListener
@@ -14,11 +18,17 @@ import com.android.launcher3.concurrent.annotations.Ui
 import com.android.launcher3.dagger.ApplicationContext
 import com.android.launcher3.dagger.LauncherAppSingleton
 import com.android.launcher3.graphics.ThemeManager
+import com.android.launcher3.icons.BaseIconFactory
+import com.android.launcher3.icons.BitmapInfo
+import com.android.launcher3.icons.IconThemeController
+import com.android.launcher3.icons.SourceHint
+import com.android.launcher3.icons.ThemedBitmap
 import com.android.launcher3.icons.mono.MonoIconThemeController
 import com.android.launcher3.icons.mono.ThemedIconDrawable
 import com.android.launcher3.util.DaggerSingletonTracker
 import com.android.launcher3.util.DisplayController
 import com.android.launcher3.util.LooperExecutor
+import java.util.WeakHashMap
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.MainScope
@@ -60,6 +70,18 @@ constructor(
     private val prefListener = PreferenceChangeListener {
         uiExecutor.execute { verifyIconState() }
     }
+
+    private val overrideRepo = IconOverrideRepository.INSTANCE.get(context)
+
+    private val monoThemeController = OverrideAwareIconThemeController(
+        delegate = MonoIconThemeController(),
+        isOverrideKey = ::isOverrideKey,
+    )
+
+    private val forcedMonoThemeController = OverrideAwareIconThemeController(
+        delegate = MonoIconThemeController(shouldForceThemeIcon = true),
+        isOverrideKey = ::isOverrideKey,
+    )
 
     override var iconState = parseIconStateV2(null)
 
@@ -146,9 +168,9 @@ constructor(
         val folderShapeKey = currentFolderShape.getHashString() + currentPrefs1State
         val themeController = iconControllerFactory.createThemeController()?.let {
             if (prefs1.forceIconMonochrome.get()) {
-                FORCED_MONO_THEME_CONTROLLER
+                forcedMonoThemeController
             } else {
-                MONO_THEME_CONTROLLER
+                monoThemeController
             }
         }
         val themedColorsKey =
@@ -182,9 +204,82 @@ constructor(
             folderShape = folderShape,
         )
     }
+
+    private fun isOverrideKey(sourceHint: SourceHint?): Boolean {
+        val key = sourceHint?.key ?: return false
+        return overrideRepo.overridesMap.containsKey(key)
+    }
 }
 
-// Reuse controllers to allow the equality check in verifyIconState.
-private val MONO_THEME_CONTROLLER = MonoIconThemeController()
-private val FORCED_MONO_THEME_CONTROLLER = MonoIconThemeController(shouldForceThemeIcon = true)
+/** Tracks drawables that show a user-selected per-app icon override. */
+object OverrideIconMarker {
+    private val markedIcons = WeakHashMap<Drawable, Unit>()
+
+    fun mark(drawable: Drawable) {
+        synchronized(markedIcons) {
+            markedIcons[drawable] = Unit
+        }
+    }
+
+    fun isMarked(drawable: Drawable?): Boolean {
+        if (drawable == null) return false
+        return synchronized(markedIcons) {
+            markedIcons.containsKey(drawable)
+        }
+    }
+}
+
+/**
+ * Returns null from the mono theme controller for per-app icon overrides so the bitmap factory
+ * does not replace the user-selected icon with a themed or forced monochrome variant.
+ */
+private class OverrideAwareIconThemeController(
+    private val delegate: IconThemeController,
+    private val isOverrideKey: (SourceHint?) -> Boolean,
+) : IconThemeController {
+
+    override val themeID: String
+        get() = delegate.themeID
+
+    override fun createThemedBitmap(
+        icon: AdaptiveIconDrawable,
+        info: BitmapInfo,
+        factory: BaseIconFactory,
+        sourceHint: SourceHint?,
+    ): ThemedBitmap? {
+        if (isOverrideIcon(icon) || isOverrideKey(sourceHint)) return null
+        return delegate.createThemedBitmap(icon, info, factory, sourceHint)
+    }
+
+    override fun createThemedBitmap(
+        monochrome: Drawable,
+        shapePath: Path,
+        info: BitmapInfo,
+        factory: BaseIconFactory,
+        sourceHint: SourceHint?,
+    ): ThemedBitmap? {
+        if (isOverrideIcon(monochrome) || isOverrideKey(sourceHint)) return null
+        return delegate.createThemedBitmap(monochrome, shapePath, info, factory, sourceHint)
+    }
+
+    override fun decode(
+        data: ByteArray,
+        info: BitmapInfo,
+        factory: BaseIconFactory,
+        sourceHint: SourceHint,
+    ): ThemedBitmap = delegate.decode(data, info, factory, sourceHint)
+
+    override fun createThemedAdaptiveIcon(
+        context: Context,
+        originalIcon: AdaptiveIconDrawable,
+        info: BitmapInfo?,
+    ): AdaptiveIconDrawable? {
+        if (isOverrideIcon(originalIcon)) return originalIcon
+        return delegate.createThemedAdaptiveIcon(context, originalIcon, info)
+    }
+
+    private fun isOverrideIcon(drawable: Drawable?): Boolean = OverrideIconMarker.isMarked(drawable) ||
+        OverrideIconMarker.isMarked(ExtendedBitmapDrawable.getMonochromeLayer(drawable))
+}
+
 private const val TAG = "LawnchairThemeManager"
