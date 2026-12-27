@@ -74,6 +74,7 @@ import javax.inject.Inject;
 
 import app.lawnchair.LawnchairApp;
 import app.lawnchair.LawnchairAppKt;
+import app.lawnchair.backup.LauncherDbMigration;
 
 /**
  * Utility class which maintains an instance of Launcher database and provides utility methods
@@ -135,17 +136,12 @@ public class ModelDbController {
         boolean isSandbox = mContext instanceof SandboxContext;
         String dbName = isSandbox ? null : InvariantDeviceProfile.INSTANCE.get(mContext).dbFile;
 
-        try {
-            if (!forMigration && dbName != null) {
-                LawnchairApp app = LawnchairAppKt.getLawnchairApp(mContext);
-                app.migrateDbName(dbName);
-                // LC-Note: Restore into the file opened below. A restore changes grid prefs, which
-                // can move the IDP to another grid's dbFile before this runs. Rename after
-                // migrateDbName, which would otherwise move a restored launcher.db to dbName.
-                app.renameRestoredDb(dbFile);
+        if (!forMigration && dbName != null) {
+            try {
+                LauncherDbMigration.prepareDatabase(mContext, dbName, dbFile);
+            } catch (Exception e) {
+                Log.w(TAG, "Failed to prepare launcher database", e);
             }
-        } catch (Throwable t) {
-            // LC-Ignored
         }
 
         // Set the flag for empty DB
@@ -625,7 +621,10 @@ public class ModelDbController {
         createDbIfNotExists();
 
         if (!(mContext instanceof PreviewContext)) {
-            LawnchairAppKt.getLawnchairApp(mContext).cleanUpDatabases(mOpenHelper.getDatabaseName());
+            LawnchairApp app = LawnchairAppKt.getLawnchairApp(mContext);
+            if (app != null) {
+                app.cleanUpDatabases(mOpenHelper.getDatabaseName());
+            }
         }
 
         if (mPrefs.get(getEmptyDbCreatedKey())) {

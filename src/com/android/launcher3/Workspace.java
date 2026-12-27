@@ -148,6 +148,7 @@ import java.util.function.Predicate;
 import app.lawnchair.hotseat.HotseatPagedView;
 import app.lawnchair.gestures.PanToMoveController;
 import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
+import app.lawnchair.LawnchairApp;
 import app.lawnchair.LawnchairAppKt;
 import app.lawnchair.preferences.PreferenceManager;
 import app.lawnchair.preferences2.PreferenceManager2;
@@ -629,10 +630,13 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     }
 
     public void updateStatusbarClock() {
-        if (mCurrentPage == 0 && PreferenceCacheExtensionsKt.firstCached(mPreferenceManager2.getStatusBarClock())) {
-            LawnchairAppKt.getLawnchairApp(mLauncher).hideClockInStatusBar();
+        LawnchairApp app = LawnchairAppKt.getLawnchairApp(mLauncher);
+        if (app == null) return;
+        if (mCurrentPage == 0 && PreferenceCacheExtensionsKt.firstCached(
+                mPreferenceManager2.getStatusBarClock(), mPreferenceManager2)) {
+            app.hideClockInStatusBar();
         } else {
-            LawnchairAppKt.getLawnchairApp(mLauncher).restoreClockInStatusBar();
+            app.restoreClockInStatusBar();
         }
     }
 
