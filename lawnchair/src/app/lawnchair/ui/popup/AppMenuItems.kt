@@ -24,8 +24,7 @@ object AppMenuItems {
 
     fun isOn(c: Context, screen: String, id: String) = prefs(c).getBoolean("$screen:$id", true)
 
-    fun setOn(c: Context, screen: String, id: String, on: Boolean) =
-        prefs(c).edit().putBoolean("$screen:$id", on).apply()
+    fun setOn(c: Context, screen: String, id: String, on: Boolean) = prefs(c).edit().putBoolean("$screen:$id", on).apply()
 
     private fun idOf(factory: SystemShortcut.Factory<*>): String? = when (factory) {
         SystemShortcut.APP_INFO -> "info"
@@ -40,8 +39,12 @@ object AppMenuItems {
 
     private fun screenOf(item: ItemInfo) = when {
         item.container == Favorites.CONTAINER_DESKTOP -> HOME
+
         item.container == Favorites.CONTAINER_HOTSEAT -> HOME
-        item.container > 0 -> HOME // Inside a folder.
+
+        item.container > 0 -> HOME
+
+        // Inside a folder.
         else -> DRAWER
     }
 

@@ -79,11 +79,10 @@ fun DockSuggestionsSwitch() {
     }
 }
 
-private fun appName(c: Context, app: ComponentName, user: UserHandle): String? =
-    c.getSystemService(LauncherApps::class.java)
-        .getActivityList(app.packageName, user)
-        .firstOrNull { it.componentName == app }
-        ?.label?.toString()
+private fun appName(c: Context, app: ComponentName, user: UserHandle): String? = c.getSystemService(LauncherApps::class.java)
+    .getActivityList(app.packageName, user)
+    .firstOrNull { it.componentName == app }
+    ?.label?.toString()
 
 private data class AppRow(
     val component: ComponentName,

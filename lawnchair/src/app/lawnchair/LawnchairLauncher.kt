@@ -317,16 +317,15 @@ class LawnchairLauncher : QuickstepLauncher() {
         }
     }
 
-    override fun getSupportedShortcuts(container: Int): Stream<SystemShortcut.Factory<*>> =
-        app.lawnchair.ui.popup.AppMenuItems.filter(
+    override fun getSupportedShortcuts(container: Int): Stream<SystemShortcut.Factory<*>> = app.lawnchair.ui.popup.AppMenuItems.filter(
+        Stream.concat(
+            super.getSupportedShortcuts(container),
             Stream.concat(
-                super.getSupportedShortcuts(container),
-                Stream.concat(
-                    Stream.of(LawnchairShortcut.UNINSTALL, LawnchairShortcut.CUSTOMIZE, LawnchairShortcut.OPEN_IN_STORE),
-                    Stream.of(LawnchairShortcut.PAUSE_APPS, app.lawnchair.ui.popup.ShortcutEdits.EDIT),
-                ),
+                Stream.of(LawnchairShortcut.UNINSTALL, LawnchairShortcut.CUSTOMIZE, LawnchairShortcut.OPEN_IN_STORE),
+                Stream.of(LawnchairShortcut.PAUSE_APPS, app.lawnchair.ui.popup.ShortcutEdits.EDIT),
             ),
-        )
+        ),
+    )
 
     fun updateTheme() {
         if (themeProvider.colorScheme != colorScheme) {
