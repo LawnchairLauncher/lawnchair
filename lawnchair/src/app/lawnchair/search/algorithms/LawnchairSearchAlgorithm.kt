@@ -212,7 +212,8 @@ sealed class LawnchairSearchAlgorithm(
     }
 
     open fun doZeroStateSearch(callback: SearchCallback<BaseAllAppsAdapter.AdapterItem>) {
-        // Default implementation is to clear results.
+        // Default implementation cancels any in-flight search and clears results.
+        cancel(true)
         callback.clearSearchResult()
     }
 

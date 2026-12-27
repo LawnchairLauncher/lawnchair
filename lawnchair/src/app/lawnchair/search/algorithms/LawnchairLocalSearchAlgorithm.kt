@@ -4,7 +4,6 @@ import android.content.Context
 import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
-import app.lawnchair.search.adapter.SearchLinksTarget
 import app.lawnchair.search.adapter.SearchTargetCompat
 import app.lawnchair.search.adapter.SearchTargetFactory
 import app.lawnchair.search.algorithms.engine.ActionsSectionBuilder
@@ -37,7 +36,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
@@ -48,8 +50,7 @@ class LawnchairLocalSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm
     private val appState = LauncherAppState.getInstance(context)
 
     private val coroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-    private var currentJob: Job? = null
-    private var modelRetryJob: Job? = null
+    private var activeSearchJob: Job? = null
 
     private val appSearchProvider = AppSearchProvider
     private val shortcutSearchProvider = ShortcutSearchProvider
@@ -63,47 +64,54 @@ class LawnchairLocalSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm
     )
 
     override fun doSearch(query: String, callback: SearchCallback<BaseAllAppsAdapter.AdapterItem>) {
-        modelRetryJob?.cancel()
-        modelRetryJob = appState.model.runWhenModelLoaded(coroutineScope) { apps ->
-            val appResults = appSearchProvider.search(context, query, apps)
+        activeSearchJob?.cancel()
+        activeSearchJob = coroutineScope.launch {
+            // Snapshot the model's app list on MODEL_EXECUTOR, then perform matching, shortcut
+            // IPC, and target translation on Dispatchers.IO so the single-threaded model executor
+            // stays responsive.
+            val appsSnapshot = appState.model.awaitLoadedApps { it.data.toList() } ?: return@launch
+            ensureActive()
+
+            val appResults = appSearchProvider.search(context, query, appsSnapshot)
             val shortcutResults = shortcutSearchProvider.search(context, appResults)
+            val calcResults = CalculatorSearchProvider.search(context, query)
+                .firstOrNull()
+                .orEmpty()
+            val actionResults = generateActionResults(query)
+            val factory = SearchTargetFactory(context)
 
-            currentJob?.cancel()
-            currentJob = coroutineScope.launch {
-                // Each provider flow starts by emitting an empty list so that combine() can
-                // produce a first value without waiting for the slowest provider (e.g. web
-                // suggestions blocked on a network roundtrip, or contacts/files with no
-                // timeout). App and shortcut matches are computed synchronously above, so this
-                // lets them appear immediately and then be augmented as providers complete.
-                // See issue #7325 (symptom 1: results gated behind the slowest provider).
-                val nonAppProvidersFlow = combine(
-                    searchProviders.map { provider ->
-                        provider.search(context, query).onStart { emit(emptyList()) }
-                    },
-                ) { resultsArray ->
-                    resultsArray.toList().flatten()
-                }
+            // Each provider flow starts by emitting an empty list so that combine() can
+            // produce a first value without waiting for the slowest provider (e.g. web
+            // suggestions blocked on a network roundtrip, or contacts/files with no
+            // timeout). distinctUntilChanged() drops duplicate emissions from disabled or
+            // non-matching providers so target translation and RecyclerView updates only run
+            // when results actually change.
+            val nonAppProvidersFlow = combine(
+                searchProviders.map { provider ->
+                    provider.search(context, query).onStart { emit(emptyList()) }
+                },
+            ) { resultsArray ->
+                resultsArray.toList().flatten()
+            }.distinctUntilChanged()
 
-                nonAppProvidersFlow.collect { nonAppResults ->
-                    val calcResult = CalculatorSearchProvider.search(context, query)
-                        .firstOrNull()
+            nonAppProvidersFlow.collect { nonAppResults ->
+                ensureActive()
+                val allResults = appResults + shortcutResults + calcResults + nonAppResults + actionResults
 
-                    val allResults = appResults + shortcutResults + (calcResult ?: emptyList()) + nonAppResults + generateActionResults(query)
-
-                    val searchTargets = translateToSearchTargets(allResults)
-                    setFirstItemQuickLaunch(searchTargets)
-                    val adapterItems = transformSearchResults(searchTargets)
-                    withContext(Dispatchers.Main) {
-                        callback.onSearchResult(query, ArrayList(adapterItems))
-                    }
+                val searchTargets = translateToSearchTargets(factory, allResults)
+                setFirstItemQuickLaunch(searchTargets)
+                val adapterItems = transformSearchResults(searchTargets)
+                withContext(Dispatchers.Main) {
+                    ensureActive()
+                    callback.onSearchResult(query, ArrayList(adapterItems))
                 }
             }
         }
     }
 
     override fun doZeroStateSearch(callback: SearchCallback<BaseAllAppsAdapter.AdapterItem>) {
-        modelRetryJob?.cancel()
-        currentJob?.cancel()
+        activeSearchJob?.cancel()
+        activeSearchJob = null
 
         val prefs = PreferenceManager.getInstance(context)
         val historyEnabled = prefs.searchResulRecentSuggestion.get()
@@ -111,7 +119,7 @@ class LawnchairLocalSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm
         if (!historyEnabled) {
             callback.clearSearchResult()
         } else {
-            currentJob = coroutineScope.launch {
+            activeSearchJob = coroutineScope.launch {
                 val prefs2 = PreferenceManager2.getInstance(context)
                 val maxHistory = prefs2.maxRecentResultCount.firstCached()
 
@@ -129,9 +137,10 @@ class LawnchairLocalSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm
                     )
                 }
 
-                val searchTargets = translateToSearchTargets(resultsToTranslate)
+                val searchTargets = translateToSearchTargets(SearchTargetFactory(context), resultsToTranslate)
                 val adapterItems = transformSearchResults(searchTargets)
                 withContext(Dispatchers.Main) {
+                    ensureActive()
                     callback.onSearchResult("", ArrayList(adapterItems))
                 }
             }
@@ -139,8 +148,13 @@ class LawnchairLocalSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm
     }
 
     override fun cancel(interruptActiveRequests: Boolean) {
-        modelRetryJob?.cancel()
-        currentJob?.cancel()
+        activeSearchJob?.cancel()
+        activeSearchJob = null
+    }
+
+    override fun destroy() {
+        super.destroy()
+        coroutineScope.cancel()
     }
 
     private fun generateActionResults(query: String): List<SearchResult.Action> {
@@ -169,10 +183,7 @@ class LawnchairLocalSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm
             )
         }
 
-        if (SearchLinksTarget.resolveMarketSearchActivity(context) != null) {
-            actions.add(SearchResult.Action.MarketSearch(query = query))
-        }
-
+        actions.add(SearchResult.Action.MarketSearch(query = query))
         actions.add(SearchResult.Action.SearchSettings)
 
         return actions
@@ -192,10 +203,9 @@ class LawnchairLocalSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm
     )
 
     private fun translateToSearchTargets(
+        factory: SearchTargetFactory,
         results: List<SearchResult>,
     ): List<SearchTargetCompat> {
-        val factory = SearchTargetFactory(context)
-
         // The new function is just a flatMap. It's declarative and beautiful.
         return sectionBuilders.flatMap { builder ->
             builder.build(context, factory, results)

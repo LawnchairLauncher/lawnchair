@@ -37,8 +37,15 @@ internal enum class MatchType(val priority: Int) {
  */
 internal object AppMatcher {
     private const val FUZZY_SCORE_CUTOFF = 65
+    private val WHITESPACE_REGEX = Regex("\\s+")
 
-    fun match(appName: String, query: String): MatchResult {
+    fun tokenize(input: String): List<String> = input.split(WHITESPACE_REGEX).filter { it.isNotBlank() }
+
+    fun match(
+        appName: String,
+        query: String,
+        queryTokens: List<String> = tokenize(query),
+    ): MatchResult {
         val app = appName.lowercase(Locale.getDefault())
 
         // Rule 0: Exact Match
@@ -52,8 +59,8 @@ internal object AppMatcher {
         }
 
         // Tokenize once and reuse
-        val tokens = app.split(Regex("\\s+")).filter { it.isNotBlank() }
-        val qTokens = query.split(Regex("\\s+")).filter { it.isNotBlank() }
+        val tokens = tokenize(app)
+        val qTokens = queryTokens
 
         // Rule 2: Initials (for single-token queries)
         if (query.none { it.isWhitespace() }) {

@@ -10,6 +10,7 @@ import app.lawnchair.search.algorithms.data.SettingInfo
 import app.lawnchair.search.algorithms.engine.SearchProvider
 import app.lawnchair.search.algorithms.engine.SearchResult
 import java.lang.reflect.Modifier
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -43,6 +44,33 @@ object SettingsSearchProvider : SearchProvider {
     }
 }
 
+private val searchableSettings: List<SettingInfo> by lazy {
+    Settings::class.java.fields
+        .asSequence()
+        .filter {
+            it.type == String::class.java &&
+                Modifier.isStatic(it.modifiers) &&
+                it.name.startsWith("ACTION_")
+        }
+        .mapNotNull { field ->
+            val action = field.get(null) as? String ?: return@mapNotNull null
+            field.name to action
+        }
+        .filter { (name, action) ->
+            !action.contains("REQUEST", ignoreCase = true) &&
+                !name.contains("REQUEST", ignoreCase = true) &&
+                !action.contains("PERMISSION", ignoreCase = true) &&
+                !name.contains("DETAIL", ignoreCase = true) &&
+                !name.contains("REMOTE", ignoreCase = true)
+        }
+        .map { (name, action) ->
+            val id = name + action
+            val requiresUri = action.contains("URI")
+            SettingInfo(id, name, action, requiresUri)
+        }
+        .toList()
+}
+
 private suspend fun findSettingsByNameAndAction(query: String, max: Int): List<SettingInfo> = try {
     if (query.isBlank() || max <= 0) {
         emptyList()
@@ -52,30 +80,15 @@ private suspend fun findSettingsByNameAndAction(query: String, max: Int): List<S
                 Log.e("SettingSearch", "Something went wrong ", e)
             },
         ) {
-            Settings::class.java.fields
+            searchableSettings
                 .asSequence()
-                .filter {
-                    it.type == String::class.java &&
-                        Modifier.isStatic(it.modifiers) &&
-                        it.name.startsWith("ACTION_")
-                }
-                .map { it.name to it.get(null) as String }
-                .filter { (name, action) ->
-                    name.contains(query, ignoreCase = true) &&
-                        !action.contains("REQUEST", ignoreCase = true) &&
-                        !name.contains("REQUEST", ignoreCase = true) &&
-                        !action.contains("PERMISSION", ignoreCase = true) &&
-                        !name.contains("DETAIL", ignoreCase = true) &&
-                        !name.contains("REMOTE", ignoreCase = true)
-                }
-                .map { (name, action) ->
-                    val id = name + action
-                    val requiresUri = action.contains("URI")
-                    SettingInfo(id, name, action, requiresUri)
-                }
-                .toList().take(max)
+                .filter { it.name.contains(query, ignoreCase = true) }
+                .take(max)
+                .toList()
         }
     }
+} catch (e: CancellationException) {
+    throw e
 } catch (e: Exception) {
     Log.e("SettingSearch", "Something went wrong ", e)
     emptyList()

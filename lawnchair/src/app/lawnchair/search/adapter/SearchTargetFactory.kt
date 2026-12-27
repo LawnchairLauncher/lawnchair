@@ -44,14 +44,16 @@ import com.android.launcher3.util.PackageManagerHelper
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
-import java.security.MessageDigest
 import java.util.Locale
 import java.util.UUID
-import okio.ByteString
+import okio.ByteString.Companion.encodeUtf8
 
 class SearchTargetFactory(
     private val context: Context,
 ) {
+    private val marketSearchComponent: ComponentKey? by lazy {
+        SearchLinksTarget.resolveMarketSearchActivity(context)
+    }
     fun createAppSearchTarget(appInfo: AppInfo, asRow: Boolean = false): SearchTargetCompat {
         val componentName = appInfo.componentName
         val user = appInfo.user
@@ -213,7 +215,7 @@ class SearchTargetFactory(
     }
 
     internal fun createMarketSearchTarget(query: String): SearchTargetCompat? {
-        val marketSearchComponent = SearchLinksTarget.resolveMarketSearchActivity(context) ?: return null
+        val marketSearchComponent = marketSearchComponent ?: return null
         val id = "marketSearch:$query"
         val action = SearchActionCompat.Builder(
             id,
@@ -367,12 +369,8 @@ class SearchTargetFactory(
     }
 
     companion object {
-        private const val HASH_ALGORITHM = "SHA-256"
-
         // TODO find a way to properly provide tag/provide ids to search target
-        private val messageDigest by lazy { MessageDigest.getInstance(HASH_ALGORITHM) }
-
-        private fun generateHashKey(input: String): String = ByteString.of(*messageDigest.digest(input.toByteArray())).hex()
+        private fun generateHashKey(input: String): String = input.encodeUtf8().sha256().hex()
 
         fun createSearchTarget(
             id: String,
