@@ -183,7 +183,8 @@ class LawnchairIconProvider @Inject constructor(
             if (layer == null && baseIcon is ClockDrawableWrapper && baseIcon.monochrome != null) {
                 val metadata = iconPackEntry?.takeIf { iconPackIcon != null }?.let(iconPackProvider::getClockMetadata)
                 return baseIcon.withoutAppClockTheme(metadata) {
-                    context.packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA).metaData
+                    context.requireSystemService<LauncherApps>()
+                        .getApplicationInfo(packageName, PackageManager.GET_META_DATA, user)?.metaData
                 }
             }
             return baseIcon.withThemedPackOnly(layer)
@@ -489,15 +490,18 @@ internal class CalendarThemeData(
 internal fun ClockDrawableWrapper.withoutAppClockTheme(
     metadata: ClockMetadata?,
     loadExtras: () -> Bundle?,
-): ClockDrawableWrapper {
+): Drawable {
     val regular = CustomAdaptiveIconDrawable(background, foreground)
     if (metadata != null) return ClockDrawableWrapper.forMeta(Build.VERSION.SDK_INT, metadata) { regular }
     val extras = try {
         loadExtras()
     } catch (_: PackageManager.NameNotFoundException) {
-        return this
+        null
+    } catch (_: SecurityException) {
+        // Profile access can change while the icon is being loaded.
+        null
     }
-    return ClockDrawableWrapper.forExtras(extras) { regular } ?: this
+    return ClockDrawableWrapper.forExtras(extras) { regular } ?: regular
 }
 
 internal fun Drawable.withThemedPackOnly(layer: Drawable?): Drawable {

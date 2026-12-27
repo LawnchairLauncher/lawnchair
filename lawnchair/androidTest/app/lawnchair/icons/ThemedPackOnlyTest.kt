@@ -1,12 +1,17 @@
 package app.lawnchair.icons
 
+import android.content.ComponentName
 import android.content.pm.ApplicationInfo
+import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.LayerDrawable
 import android.os.Bundle
+import android.os.Process
+import android.os.UserHandle
 import android.util.DisplayMetrics
 import androidx.core.graphics.drawable.toBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -26,6 +31,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -55,17 +61,9 @@ class ThemedPackOnlyTest {
         val app = ApplicationInfo(context.applicationInfo).apply { icon = R.drawable.ic_launcher_home }
         fun renderedIcon() = render(provider.getIcon(app, DisplayMetrics.DENSITY_XHIGH))
 
-        val previousPack = prefs.themedIconPackPackage.get()
-        val previousTheming = prefs.themedIcons.get()
-        val previousAppIcons = prefs.useAppThemedIcons.get()
-        val previousEnforce = prefs.forceIconMonochrome.get()
         val priority = prefs.prioritizeThemedIconSource.get()
-        try {
+        withThemedPack(prefs, context.packageName) {
             assertTrue(prefs.useAppThemedIcons.defaultValue)
-            prefs.themedIcons.set(true)
-            prefs.forceIconMonochrome.set(false)
-            // Lawnchair has a grayscale map without a mapping for its own launcher icon.
-            prefs.themedIconPackPackage.set(context.packageName)
             prefs.useAppThemedIcons.set(true)
             val state = provider.getStateForApp(app)
             assertNotNull(renderedIcon().themedBitmap)
@@ -85,6 +83,19 @@ class ThemedPackOnlyTest {
             prefs.useAppThemedIcons.set(true)
             assertNotNull(renderedIcon().themedBitmap)
             assertEquals(priority, prefs.prioritizeThemedIconSource.get())
+        }
+    }
+
+    private fun withThemedPack(prefs: PreferenceManager, pack: String, block: () -> Unit) {
+        val previousPack = prefs.themedIconPackPackage.get()
+        val previousTheming = prefs.themedIcons.get()
+        val previousAppIcons = prefs.useAppThemedIcons.get()
+        val previousEnforce = prefs.forceIconMonochrome.get()
+        try {
+            prefs.themedIcons.set(true)
+            prefs.forceIconMonochrome.set(false)
+            prefs.themedIconPackPackage.set(pack)
+            block()
         } finally {
             prefs.useAppThemedIcons.set(previousAppIcons)
             prefs.forceIconMonochrome.set(previousEnforce)
@@ -163,7 +174,46 @@ class ThemedPackOnlyTest {
         assertNotNull(clock.monochrome)
         for (metadata in listOf(null, ClockMetadata(0, -1, -1, 0, 0, 0))) {
             val result = clock.withoutAppClockTheme(metadata) { extras }
-            assertNull(result.monochrome)
+            assertNull(ExtendedBitmapDrawable.getMonochromeLayer(result))
+            val drawable = render(result).newIcon(context, BitmapInfo.FLAG_THEMED)
+            assertTrue(drawable is Runnable)
+            assertTrue(!drawable.isThemed())
+        }
+    }
+
+    @Test
+    fun losingProfileAccessDoesNotRestoreTheAppTheme() {
+        val clock = ClockDrawableWrapper.forMeta(0, ClockMetadata(0, -1, -1, 0, 0, 0)) {
+            CustomAdaptiveIconDrawable(background, LayerDrawable(arrayOf(foreground)), LayerDrawable(arrayOf(appLayer)))
+        }
+        assertNotNull(clock.monochrome)
+        for (failure in listOf(PackageManager.NameNotFoundException(), SecurityException())) {
+            val result = clock.withoutAppClockTheme(null) { throw failure }
+            assertNull(ExtendedBitmapDrawable.getMonochromeLayer(result))
+            assertNull(render(result).themedBitmap)
+        }
+    }
+
+    // Run with -e workClockOnly true on a device with Clock installed only in a managed profile.
+    @Test
+    @SdkSuppress(minSdkVersion = 33)
+    fun workProfileOnlyClockKeepsLiveHandsWithoutTheAppTheme() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("workClockOnly") == "true")
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val apps = requireNotNull(context.getSystemService(LauncherApps::class.java))
+        val clock = context.getString(R.string.clock_component_name)
+        val pkg = requireNotNull(ComponentName.unflattenFromString(clock)).packageName
+        val user = apps.profiles.single { it != Process.myUserHandle() && apps.getActivityList(pkg, it).isNotEmpty() }
+        assertTrue(apps.getActivityList(pkg, Process.myUserHandle()).isEmpty())
+        val app = requireNotNull(apps.getApplicationInfo(pkg, 0, user))
+        assertEquals(user, UserHandle.getUserHandleForUid(app.uid))
+        val provider = LauncherAppState.getInstance(context).iconProvider
+        val prefs = PreferenceManager.getInstance(context)
+        withThemedPack(prefs, context.packageName) {
+            prefs.useAppThemedIcons.set(false)
+            val result = provider.getIcon(app, DisplayMetrics.DENSITY_XHIGH)
+            assertTrue(result is ClockDrawableWrapper)
+            assertNull(ExtendedBitmapDrawable.getMonochromeLayer(result))
             val drawable = render(result).newIcon(context, BitmapInfo.FLAG_THEMED)
             assertTrue(drawable is Runnable)
             assertTrue(!drawable.isThemed())
