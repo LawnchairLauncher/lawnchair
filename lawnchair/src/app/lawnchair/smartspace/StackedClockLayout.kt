@@ -12,13 +12,13 @@ import android.view.ViewTreeObserver
 import android.widget.LinearLayout
 import android.widget.TextClock
 import android.widget.TextView
+import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.constraintlayout.widget.ConstraintLayout
 import app.lawnchair.smartspace.model.SmartspaceTimeFormat
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
@@ -135,7 +135,8 @@ private class StackedController(private val card: LinearLayout) :
     private fun align() {
         val pane = (if (date != null) column else original) ?: return
         var view = card.parent as? View ?: return
-        var left = 0
+        // The pages sit inside the pager's padding.
+        var left = view.paddingLeft
         val screen = card.resources.displayMetrics.widthPixels
         // Uses layout positions only, so swiping pages doesn't move the target.
         while (true) {

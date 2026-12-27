@@ -12,7 +12,6 @@ import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
 import android.os.SystemClock
-import android.view.MotionEvent
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -34,18 +33,19 @@ private fun listener(c: Context) = sharedListener
 fun addMediaSeekBar(card: LinearLayout) {
     val title = card.findViewById<TextView>(R.id.title_text) ?: return
     val pane = title.parent as? ConstraintLayout ?: return
-    val height = (20 * card.resources.displayMetrics.density).toInt()
+    val height = (14 * card.resources.displayMetrics.density).toInt()
     val params = ConstraintLayout.LayoutParams(0, height).apply {
         startToStart = ConstraintLayout.LayoutParams.PARENT_ID
         endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
         bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
-        // Keeps the bar above the page dots.
-        bottomMargin = (16 * card.resources.displayMetrics.density).toInt()
+        // Sits on the bottom edge, leaving room for the page dots on either side.
+        marginStart = (44 * card.resources.displayMetrics.density).toInt()
+        marginEnd = marginStart
     }
     pane.addView(MediaSeekBar(card.context, title), params)
 }
 
-/** A Material You style seek bar with a wave that moves while music plays. */
+/** A glowing progress wave that moves while music plays. It can't be touched. */
 @SuppressLint("ViewConstructor")
 private class MediaSeekBar(context: Context, private val title: TextView) : View(context) {
 
@@ -63,7 +63,6 @@ private class MediaSeekBar(context: Context, private val title: TextView) : View
     private val path = Path()
     private var controller: MediaController? = null
     private var token: MediaSession.Token? = null
-    private var dragged: Float? = null
 
     private val tick = object : Runnable {
         override fun run() {
@@ -86,7 +85,8 @@ private class MediaSeekBar(context: Context, private val title: TextView) : View
         super.onDetachedFromWindow()
     }
 
-    private fun duration() = controller?.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+    private fun duration() =
+        controller?.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
 
     private fun refresh() {
         val tracking = runCatching { listener(context).tracking }.getOrNull()
@@ -107,7 +107,6 @@ private class MediaSeekBar(context: Context, private val title: TextView) : View
     }
 
     private fun progress(): Float {
-        dragged?.let { return it }
         val state = controller?.playbackState ?: return 0f
         var position = state.position
         if (state.state == PlaybackState.STATE_PLAYING) {
@@ -118,8 +117,8 @@ private class MediaSeekBar(context: Context, private val title: TextView) : View
     }
 
     override fun onDraw(canvas: Canvas) {
-        val start = 8 * density
-        val end = width - 8 * density
+        val start = 6 * density
+        val end = width - 6 * density
         val middle = height / 2f
         val thumb = start + (end - start) * progress()
 
@@ -134,33 +133,16 @@ private class MediaSeekBar(context: Context, private val title: TextView) : View
         path.moveTo(start, middle)
         var x = start
         while (x < thumb) {
-            val wave = sin(x / (5 * density) - phase) * 2.5f * density
+            val wave = sin(x / (5 * density) - phase) * 2 * density
             path.lineTo(x, middle + if (playing) wave else 0f)
             x += 2 * density
         }
-        canvas.drawPath(path, paint)
-        canvas.drawLine(thumb, middle - 6 * density, thumb, middle + 6 * density, paint)
-    }
-
-    @SuppressLint("ClickableViewAccessibility")
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (visibility != VISIBLE) return false
-        val start = 8 * density
-        val fraction = ((event.x - start) / (width - 2 * start)).coerceIn(0f, 1f)
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
-                parent.requestDisallowInterceptTouchEvent(true)
-                dragged = fraction
-            }
-
-            MotionEvent.ACTION_UP -> {
-                controller?.transportControls?.seekTo((duration() * fraction).toLong())
-                dragged = null
-            }
-
-            MotionEvent.ACTION_CANCEL -> dragged = null
+        // Wide faint strokes under a thin bright one make the glow.
+        for ((thickness, strength) in listOf(9f to 30, 6f to 70, 2.5f to 255)) {
+            paint.strokeWidth = thickness * density
+            paint.alpha = strength
+            canvas.drawPath(path, paint)
+            canvas.drawPoint(thumb, middle, paint)
         }
-        invalidate()
-        return true
     }
 }
