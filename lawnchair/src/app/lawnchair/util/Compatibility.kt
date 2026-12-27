@@ -133,6 +133,15 @@ private fun checkGenericVFirstQuarterlyRelease(): Boolean = when {
     else -> false
 }
 
+fun requiresSeparateNavigationBar(): Boolean = when {
+    isAndroidVInitial || isAndroidVFirstQuarterlyRelease -> true
+
+    // HyperOS keeps the navigation bar in SystemUI on this Android 15 build.
+    Build.VERSION.SDK_INT == Build.VERSION_CODES.VANILLA_ICE_CREAM && Build.ID == "AQ3A.240912.001" -> checkXiaomiStock()
+
+    else -> false
+}
+
 private fun checkGestureNavContract(): Boolean = when {
     !Utilities.ATLEAST_Q -> false
     checkOnePlusStock() -> false
