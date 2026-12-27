@@ -169,6 +169,13 @@ class LawnchairIconProvider @Inject constructor(
             } ?: baseIcon
         }
 
+        if (
+            themedIconsEnabled && !prefs.useAppThemedIcons.get() &&
+            themedIconSourcePref.get().isNotEmpty() && !prefs.forceIconMonochrome.get()
+        ) {
+            return baseIcon.withThemedPackOnly(getThemeDataForPackage(packageName)?.loadPaddedDrawable())
+        }
+
         // check if clock exists first to not waste resources
         val monochromeDrawable = (baseIcon as? ClockDrawableWrapper)?.monochrome
             ?: resolveMonochromeDrawable(
@@ -242,6 +249,7 @@ class LawnchairIconProvider @Inject constructor(
             "dti=${prefs.drawerThemedIcons.get()}," +
             "fm=${prefs.forceIconMonochrome.get()}," +
             "ptis=$prioritizeThemedIconSource," +
+            "appThemed=${prefs.useAppThemedIcons.get()}," +
             "ov=$overrideState"
     }
 
@@ -446,3 +454,25 @@ class LawnchairIconProvider @Inject constructor(
 private val AdaptiveIconDrawable.monochromeCompat: Drawable?
     get() = (this as? CustomAdaptiveIconDrawable)?.monochrome
         ?: if (Utilities.ATLEAST_T) monochrome else null
+
+internal fun Drawable.withThemedPackOnly(layer: Drawable?): Drawable {
+    val fromPack = (this as? IconPackDrawable)?.isFromIconPack == true
+    if (layer != null) return ExtendedBitmapDrawable.withMonochrome(this, layer, fromPack)
+
+    // BaseIconFactory also reads embedded monochrome layers directly.
+    return when {
+        this is AdaptiveIconDrawable && monochromeCompat != null -> {
+            if (fromPack) {
+                IconPackAdaptiveIconDrawable(background, foreground)
+            } else {
+                CustomAdaptiveIconDrawable(background, foreground)
+            }
+        }
+
+        this is ExtendedBitmapDrawable -> apply { monochrome = null }
+
+        this is MonochromeDrawableWrapper -> drawable?.let { MonochromeDrawableWrapper(it, null, fromPack) } ?: this
+
+        else -> this
+    }
+}
