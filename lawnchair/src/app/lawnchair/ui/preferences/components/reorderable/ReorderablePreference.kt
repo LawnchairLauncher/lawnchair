@@ -130,17 +130,6 @@ fun <T> ReorderablePreferenceGroup(
                             }
                         }
                     }
-                    ExpandAndShrink(visible = localItems != defaultList && showReset) {
-                        PreferenceGroup {
-                            ClickablePreference(label = stringResource(id = R.string.action_reset)) {
-                                val resetList = defaultList
-                                onOrderChange(resetList)
-                                if (onSettle != null) {
-                                    onSettle(resetList)
-                                }
-                            }
-                        }
-                    }
                 } else {
                     localItems.forEachIndexed { index, t ->
                         key(t.hashCode()) {
@@ -155,6 +144,17 @@ fun <T> ReorderablePreferenceGroup(
                                 )
                             }
                         }
+                    }
+                }
+            }
+        }
+        ExpandAndShrink(visible = allowReorder && localItems != defaultList && showReset) {
+            PreferenceGroup {
+                ClickablePreference(label = stringResource(id = R.string.action_reset)) {
+                    val resetList = defaultList
+                    onOrderChange(resetList)
+                    if (onSettle != null) {
+                        onSettle(resetList)
                     }
                 }
             }

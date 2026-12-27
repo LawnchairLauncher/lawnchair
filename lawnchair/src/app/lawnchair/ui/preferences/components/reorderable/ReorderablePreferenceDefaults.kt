@@ -122,6 +122,10 @@ fun ReorderableSwitchPreference(
         enabled = enabled,
         colors = ListItemDefaults.colors(
             containerColor = Color.Transparent,
+            draggedContainerColor = Color.Transparent,
+            disabledContainerColor = Color.Transparent,
+            // dragHandle can be enabled even if the rest of the item is disabled
+            disabledLeadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
     )
 }
@@ -160,6 +164,7 @@ fun ReorderableDragHandle(
     ReorderableDragHandle(
         modifier = with(scope) {
             modifier.longPressDraggableHandle(
+                enabled = isDraggable,
                 interactionSource = interactionSource,
                 onDragStarted = {
                     onDragStart()
@@ -188,6 +193,7 @@ fun ReorderableDragHandle(
     ReorderableDragHandle(
         modifier = with(scope) {
             modifier.longPressDraggableHandle(
+                enabled = isDraggable,
                 interactionSource = interactionSource,
                 onDragStarted = {
                     onDragStart()
