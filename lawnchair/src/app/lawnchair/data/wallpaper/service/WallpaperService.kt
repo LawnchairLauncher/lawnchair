@@ -50,7 +50,7 @@ class WallpaperService @Inject constructor(
 
         val checksum = calculateChecksum(imageData)
 
-        val existingWallpapers = dao.getTopWallpapers()
+        val existingWallpapers = loadTopWallpapers()
 
         if (existingWallpapers.any { it.checksum == checksum }) {
             Log.d("WallpaperService", "Wallpaper already exists with checksum: $checksum")
@@ -90,7 +90,7 @@ class WallpaperService @Inject constructor(
     }
 
     suspend fun updateWallpaperRank(selectedWallpaper: Wallpaper) {
-        val topWallpapers = dao.getTopWallpapers()
+        val topWallpapers = loadTopWallpapers()
         val currentTime = System.currentTimeMillis()
 
         dao.updateWallpaper(selectedWallpaper.id, rank = 0, timestamp = currentTime)
@@ -102,9 +102,17 @@ class WallpaperService @Inject constructor(
         }
     }
 
-    fun getTopWallpapers(): List<Wallpaper> = runBlocking {
-        val wallpapers = dao.getTopWallpapers()
-        wallpapers.ifEmpty { emptyList() }
+    fun getTopWallpapers(): List<Wallpaper> = runBlocking { loadTopWallpapers() }
+
+    /**
+     * Returns the most recent wallpapers. Entries whose image can't be read are removed: a backup
+     * contains the list but not the images, so after a restore the paths may lead nowhere or into
+     * the data of another app.
+     */
+    suspend fun loadTopWallpapers(): List<Wallpaper> {
+        val (readable, unreadable) = dao.getTopWallpapers().partition { File(it.imagePath).canRead() }
+        unreadable.forEach { dao.deleteWallpaper(it.id) }
+        return readable
     }
 
     private fun deleteWallpaperFile(imagePath: String) {

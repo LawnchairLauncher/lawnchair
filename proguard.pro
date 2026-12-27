@@ -17,6 +17,11 @@
   public static final ** CREATOR;
 }
 
+-keepclassmembers enum * {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+
 # Lawnchair specific rules.
 -keep,allowshrinking,allowoptimization class app.lawnchair.LawnchairProto$* { *; }
 -keep,allowshrinking,allowoptimization class app.lawnchair.LawnchairApp { *; }

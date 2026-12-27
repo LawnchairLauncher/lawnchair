@@ -49,6 +49,7 @@ import app.lawnchair.theme.ThemeProvider
 import app.lawnchair.ui.popup.LauncherOptionsPopup
 import app.lawnchair.ui.popup.LawnchairShortcut
 import app.lawnchair.util.getThemedIconPacksInstalled
+import app.lawnchair.util.restartLauncher
 import app.lawnchair.util.unsafeLazy
 import app.lawnchair.views.LawnchairFloatingSurfaceView
 import com.android.launcher3.AbstractFloatingView
@@ -83,7 +84,6 @@ import com.android.launcher3.views.ActivityContext
 import com.android.launcher3.views.OptionsPopupView
 import com.android.launcher3.views.OptionsPopupView.OptionItem
 import com.android.launcher3.widget.LauncherWidgetHolder
-import com.android.launcher3.widget.RoundedCornerEnforcement
 import com.android.systemui.plugins.shared.LauncherOverlayManager
 import com.android.systemui.shared.system.QuickStepContract
 import com.kieronquinn.app.smartspacer.sdk.client.SmartspacerClient
@@ -132,7 +132,7 @@ class LawnchairLauncher : QuickstepLauncher() {
                 is OverviewState,
                 is AllAppsState,
                 -> {
-                    LawnchairApp.instance.restoreClockInStatusBar()
+                    lawnchairApp?.restoreClockInStatusBar()
                 }
 
                 else -> {
@@ -201,7 +201,7 @@ class LawnchairLauncher : QuickstepLauncher() {
                 } else {
                     removeStateListener(statusBarClockListener)
                     // Make sure status bar clock is restored when the preference is toggled off
-                    LawnchairApp.instance.restoreClockInStatusBar()
+                    lawnchairApp?.restoreClockInStatusBar()
                 }
             }
         }.launchIn(scope = lifecycleScope)
@@ -220,9 +220,6 @@ class LawnchairLauncher : QuickstepLauncher() {
         }
         prefs.windowCornerRadius.subscribeValues(this) {
             QuickStepContract.sCustomCornerRadius = it.toFloat()
-        }
-        preferenceManager2.roundedWidgets.onEach(launchIn = lifecycleScope) {
-            RoundedCornerEnforcement.sRoundedCornerEnabled = it
         }
         val isWorkspaceDarkText = Themes.getAttrBoolean(this, R.attr.isWorkspaceDarkText)
         preferenceManager2.darkStatusBar.onEach(launchIn = lifecycleScope) { darkStatusBar ->
@@ -466,6 +463,8 @@ class LawnchairLauncher : QuickstepLauncher() {
         }
         options.launchDisplayId = if (v.display != null) v.display.displayId else Display.DEFAULT_DISPLAY
         val callback = RunnableList()
+        // Nothing reports the end of this animation, so the callbacks run when the launcher is back.
+        addEventCallback(EVENT_RESUMED, callback::executeAllAndDestroy)
         return ActivityOptionsWrapper(options, callback)
     }
 
@@ -515,7 +514,7 @@ class LawnchairLauncher : QuickstepLauncher() {
 
     private fun restartIfPending() {
         when {
-            sRestartFlags and FLAG_RESTART != 0 -> lawnchairApp.restart(false)
+            sRestartFlags and FLAG_RESTART != 0 -> restartLauncher(this)
 
             sRestartFlags and FLAG_RECREATE != 0 -> {
                 sRestartFlags = 0

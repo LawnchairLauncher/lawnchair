@@ -44,7 +44,6 @@ import androidx.core.content.FileProvider
 import androidx.profileinstaller.ProfileInstaller
 import app.lawnchair.backup.LawnchairBackup
 import app.lawnchair.flowerpot.Flowerpot
-import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.ui.ModalBottomSheetContent
 import app.lawnchair.ui.preferences.destinations.openAppInfo
 import app.lawnchair.util.DecorReattachGuard
@@ -129,7 +128,7 @@ class LawnchairApp : LauncherApplication() {
     }
 
     fun hideClockInStatusBar() {
-        if (!isRecentsEnabled) return
+        if (!recentsEnabled) return
         try {
             val currentBlacklist = Settings.Secure.getString(contentResolver, "icon_blacklist") ?: ""
             val newBlacklist = if (currentBlacklist.contains("clock")) {
@@ -144,7 +143,7 @@ class LawnchairApp : LauncherApplication() {
     }
 
     fun restoreClockInStatusBar() {
-        if (!isRecentsEnabled) return
+        if (!recentsEnabled) return
         try {
             val currentBlacklist = Settings.Secure.getString(contentResolver, "icon_blacklist") ?: ""
             val newBlacklist = currentBlacklist.split(",").filter { it != "clock" }.joinToString(",")
@@ -161,43 +160,16 @@ class LawnchairApp : LauncherApplication() {
         }
     }
 
-    fun renameRestoredDb(dbName: String) {
-        val restoredDbFile = getDatabasePath(LawnchairBackup.RESTORED_DB_FILE_NAME)
-        if (!restoredDbFile.exists()) return
-        val dbFile = getDatabasePath(dbName)
-        restoredDbFile.renameTo(dbFile)
-    }
-
-    fun migrateDbName(dbName: String) {
-        val dbFile = getDatabasePath(dbName)
-        if (dbFile.exists()) return
-        val prefs = PreferenceManager.INSTANCE.get(this)
-        val dbJournalFile = getJournalFile(dbFile)
-        val oldDbSlot = prefs.sp.getString("pref_currentDbSlot", "a")
-        val oldDbName = if (oldDbSlot == "a") "launcher.db" else "launcher.db_b"
-        val oldDbFile = getDatabasePath(oldDbName)
-        val oldDbJournalFile = getJournalFile(oldDbFile)
-        if (oldDbFile.exists()) {
-            oldDbFile.copyTo(dbFile)
-            oldDbJournalFile.copyTo(dbJournalFile)
-            oldDbFile.delete()
-            oldDbJournalFile.delete()
-        }
-    }
-
-    fun cleanUpDatabases() {
-        val idp = InvariantDeviceProfile.INSTANCE.get(this)
-        val dbName = idp.dbFile
-        val dbFile = getDatabasePath(dbName)
+    fun cleanUpDatabases(openDbName: String?) {
+        if (openDbName.isNullOrEmpty() || openDbName != InvariantDeviceProfile.INSTANCE.get(this).dbFile) return
+        val dbFile = getDatabasePath(openDbName)
         dbFile?.parentFile?.listFiles()?.forEach { file ->
             val name = file.name
-            if (name.startsWith("launcher") && !name.startsWith(dbName)) {
+            if (name.startsWith("launcher") && !name.startsWith(openDbName)) {
                 file.delete()
             }
         }
     }
-
-    private fun getJournalFile(file: File): File = File(file.parentFile, "${file.name}-journal")
 
     private fun getSystemUiBoolean(resName: String, fallback: Boolean): Boolean {
         val systemUiPackage = "com.android.systemui"
@@ -300,7 +272,8 @@ class LawnchairApp : LauncherApplication() {
         @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
         fun Launcher.showQuickstepWarningIfNecessary() {
             val launcher = this
-            if (!lawnchairApp.isRecentsComponent || isRecentsEnabled) return
+            val app = lawnchairApp ?: return
+            if (!app.isRecentsComponent || app.recentsEnabled) return
             ComposeBottomSheet.show(this) {
                 ModalBottomSheetContent(
                     title = { Text(text = stringResource(id = R.string.quickstep_incompatible)) },
@@ -340,4 +313,4 @@ class LawnchairApp : LauncherApplication() {
     }
 }
 
-val Context.lawnchairApp get() = applicationContext as LawnchairApp
+val Context.lawnchairApp: LawnchairApp? get() = applicationContext as? LawnchairApp

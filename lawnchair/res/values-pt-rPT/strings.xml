@@ -105,8 +105,8 @@
     <string name="grid">Grelha</string>
     <string name="layout">Esquema</string>
     <!-- Generic styling options -->
-    <string name="show_wallpaper">Mostrar papel de parede</string>
-    <string name="wallpaper">Papel de parede</string>
+    <string name="show_wallpaper">Mostrar imagem de fundo</string>
+    <string name="wallpaper">Imagem de fundo</string>
     <string name="style">Estilo</string>
     <string name="background_opacity">Opacidade do fundo</string>
     <!-- Toast text and tips -->
@@ -115,7 +115,7 @@
     <string name="item_removed">\"Item\" removido</string>
     <!-- Miscellaneous -->
     <string name="what_to_show">O que mostrar</string>
-    <string name="wallpapers">Papéis de parede</string>
+    <string name="wallpapers">Imagens de fundo</string>
     <string name="caddy_beta">Organizador (Beta)</string>
     <string name="caddy">Organizador</string>
     <string name="app_drawer_folder">Pastas do Menu de aplicações</string>
@@ -124,9 +124,9 @@
     <string name="app_drawer_folder_settings">Pasta do menu de aplicações</string>
     <string name="add_folder">Criar Pasta</string>
     <string name="edit_folder">Editar pasta</string>
-    <string name="enable_cover_mode">Enable cover mode</string>
-    <string name="disable_cover_mode">Disable cover mode</string>
-    <string name="launch_cover_app">Open cover app</string>
+    <string name="enable_cover_mode">Modo capa</string>
+    <string name="enable_cover_mode_description">Toque para abrir a primeira aplicação, deslize para cima para abrir a pasta</string>
+    <string name="launch_cover_app">Abrir aplicação de capa</string>
     <string name="add_label">Adicionar</string>
     <string name="edit_label">Editar</string>
     <string name="apply_label">Aplicar</string>
@@ -333,16 +333,16 @@
     <!-- Icon pack settings -->
     <string name="icon_pack">Pacote de ícones</string>
     <string name="get_more_icon_packs">Obter mais ícones</string>
-    <string name="themed_icons_system">Icons from supported apps</string>
-    <string name="themed_icons_source_title">Themed icon pack</string>
-    <string name="what_to_apply_first">What to apply first</string>
+    <string name="themed_icons_system">Ícones de aplicações suportadas</string>
+    <string name="themed_icons_source_title">Pacote de ícones temáticos</string>
+    <string name="what_to_apply_first">O que aplicar primeiro</string>
     <string name="system_icons">Ícones do sistema</string>
     <string name="force_monochrome_label">Forçar monocromático</string>
     <string name="force_monochrome_description">Recolorir aplicações não suportadas com a cor de destaque atual.</string>
     <string name="enforce_themed_icons_title">Forçar ícones temáticos</string>
-    <string name="enforce_themed_icons_description">Restyle unsupported apps to match themed icons</string>
+    <string name="enforce_themed_icons_description">Reformule aplicações não suportadas para corresponder aos ícones temáticos</string>
     <string name="themed_icon_title">Ícones temáticos</string>
-    <string name="themed_icons_description">Themes supported app icons to match your color scheme</string>
+    <string name="themed_icons_description">Reformule icones de aplicações para corresponder aos ícones temáticos</string>
     <string name="themed_icons_off_label">Desligado</string>
     <string name="themed_icons_home_label">Ecrã principal</string>
     <string name="themed_icons_home_and_drawer_label">Área de trabalho e menu de aplicações</string>
@@ -380,7 +380,7 @@
     <string name="theme_light">Luz</string>
     <string name="theme_dark">Escuro</string>
     <string name="theme_system_default">Sistema</string>
-    <string name="theme_follow_wallpaper">Combinar com o papel de parede</string>
+    <string name="theme_follow_wallpaper">Coincidir com a imagem de fundo</string>
     <!-- Color style -->
     <string name="color_style_label">Estilo de cor</string>
     <string name="color_style_spritz">Spritz</string>
@@ -503,7 +503,7 @@
     <string name="create_backup">Criar cópia de segurança</string>
     <string name="what_to_backup">O que guardar</string>
     <string name="backup_content_layout_and_settings">Layout e definições</string>
-    <string name="backup_content_wallpaper">Papel de parede</string>
+    <string name="backup_content_wallpaper">Imagem de fundo</string>
     <string name="backup_create_success">Cópia de Segurança criada</string>
     <string name="backup_create_error">Falha ao criar cópia de segurança</string>
     <string name="restore_backup">Restaurar cópia de segurança</string>
@@ -587,14 +587,14 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">Rotação do ecrã principal</string>
     <string name="home_screen_rotation_description">Permitir a rotação do ecrã inicial quando rodar o dispositivo</string>
-    <string name="pan_to_move_icon_label">Tilt to switch pages</string>
-    <string name="pan_to_move_icon_description">When moving items, tilt left for the previous page or right for the next page</string>
+    <string name="pan_to_move_icon_label">Inclinar para alternar ente páginas</string>
+    <string name="pan_to_move_icon_description">Quando mover itens, inclinar para a esquerda para a página anterior ou direita para a próxima página</string>
     <string name="pan_to_move_sensitivity_label">Sensibilidade da inclinação</string>
     <string name="auto_updater_label">Verificar atualizações automaticamente</string>
     <string name="auto_updater_description">Verificar atualizações automaticamente ao abrir o ecrã Sobre</string>
     <string name="live_information_label">Informação em direto</string>
     <string name="live_information_description">Exibe o anúncio e define as feature flags padrão</string>
-    <string name="wallpaper_blur">Desfocar o papel de parede (experimental)</string>
+    <string name="wallpaper_blur">Desfocar a imagem de fundo (experimental)</string>
     <string name="wallpaper_background_blur">Intensidade do desfoque</string>
     <string name="wallpaper_background_blur_factor">Limite do fator</string>
     <string name="home_lawn_deck_label">Biblioteca</string>
@@ -605,9 +605,9 @@
     <string name="minus_one_unavailable">Sem aplicações de feed instaladas</string>
     <string name="minus_one">Feed</string>
     <string name="feed_provider">Fornecedor do feed</string>
-    <string name="wallpaper_scrolling_label">Deslocamento do papel de parede</string>
-    <string name="wallpaper_depth_effect_label">Efeito de profundidade do papel de parede</string>
-    <string name="wallpaper_depth_effect_description">Aproximar e afastar o papel de parede ao transitar entre as áreas de trabalho</string>
+    <string name="wallpaper_scrolling_label">Deslocamento da imagem de fundo</string>
+    <string name="wallpaper_depth_effect_label">Efeito de profundidade da imagem de fundo</string>
+    <string name="wallpaper_depth_effect_description">Ampliar e desfocar a imagem de fundo ao mover-se entre as áreas do launcher, como a gaveta de aplicações e as aplicações recentes</string>
     <string name="show_sys_ui_scrim">Sombra superior</string>
     <string name="infinite_scrolling_label">Rolar infinito</string>
     <string name="infinite_scrolling_description">Deslizar sem parar entre a primeira e a última página</string>
@@ -629,11 +629,11 @@
     <string name="edit_mode_page_strip_page">Página %1$d</string>
     <string name="edit_mode_page_strip_set_home">Definir como pagina principal</string>
     <string name="edit_mode_page_strip_home_selected">Página principal</string>
-    <string name="edit_mode_page_strip_tip">Arraste as páginas para ordenar. Carregue no Home ícon para definir como principal</string>
+    <string name="edit_mode_page_strip_tip">Arraste as páginas para ordenar. Carregue no Home ícon para definir como principal.</string>
     <string name="popup_menu">Menu suspenso</string>
     <string name="popup_menu_items">Itens do menu suspenso</string>
     <string name="edit_menu_items">Editar itens do menu suspenso</string>
-    <string name="wallpaper_quick_picker">Seleção rápida de papel de parede</string>
+    <string name="wallpaper_quick_picker">Seleção rápida de imagem de fundo</string>
     <string name="status_bar_label">Barra de estado</string>
     <string name="show_status_bar">Mostrar barra de estado</string>
     <string name="dark_status_bar_label">Barra de estado escura</string>
@@ -735,7 +735,7 @@
     <string name="folder_animation_speed_default">Predefinido</string>
     <string name="folder_animation_speed_fast">Rápido</string>
     <!-- Quickstep settings -->
-    <string name="quickswitch_ignored_warning">Estas definições serão ignoradas, pois o Lawnchair não está definido como o launcher padrão</string>
+    <string name="quickswitch_ignored_warning">Estas definições serão ignoradas, uma vez que o Lawnchair não está definido como o launcher padrão</string>
     <string name="quickstep_incompatible">Integração incompatível com o sistema</string>
     <string name="quickstep_incompatible_description">O seu dispositivo está configurado para ter gestos do sistema, conhecidos como Quickstep, fornecidos por %1$s, mas esta versão de %1$s não é compatível com a versão do seu Android. Para continuar a usar o seu dispositivo, desinstale as atualizações de %1$s ou desative %1$s como fornecedor de gestos do sistema.</string>
     <string name="custom_translucent_background_alpha_label">Opacidade do fundo</string>
@@ -842,11 +842,11 @@
     <string name="permissions_external_storage_description">Para pesquisar os seus arquivos, <xliff:g id="name" example="My App">%1$s</xliff:g> precisa de conceder permissões de acesso ao armazenamento externo do seu dispositivo</string>
     <string name="permissions_manage_storage">Necessário acesso ao armazenamento interno</string>
     <string name="permissions_manage_storage_description">Para mostrar os seus ficheiros nos resultados da pesquisa, <xliff:g id="name" example="My App">%1$s</xliff:g> requer permissão de acesso a todos os ficheiros no seu dispositivo. Esta permissão é usada exclusivamente para listar ficheiros e não será usada para ler ou alterar o conteúdo dos mesmos.</string>
-    <string name="permission_desc_wallpaper_base">Para mostrar os fundos de papel de parede e incluí-los nas cópias de segurança, <xliff:g id="name" example="My App">%1$s</xliff:g> requer as seguintes permissões %2$s. Isso deve-se a limitações do sistema para aceder aos ficheiros no seu dispositivo.</string>
+    <string name="permission_desc_wallpaper_base">Para mostrar as imagens de fundo e incluí-las nas cópias de segurança, <xliff:g id="name" example="My App">%1$s</xliff:g> requer as seguintes permissões %2$s. Isso deve-se a limitações do sistema para aceder aos ficheiros no seu dispositivo.</string>
     <string name="permission_desc_ending_read_all_files">para ler todos os ficheiros no seu dispositivo</string>
     <string name="permission_desc_ending_manage_all_files">gerir todos os ficheiros no dispositivo</string>
-    <string name="permission_desc_wallpaper_multiple">Necessárias várias permissões</string>
-    <string name="permission_desc_wallpaper_multiple_desc">Para mostrar as pré-visualizações dos papéis de parede e incluí-los nas cópias de segurança, <xliff:g id="name" example="My App">%1$s</xliff:g> requer as seguintes permissões. Isso deve-se a limitações do sistema para aceder aos ficheiros de papel de parede.</string>
+    <string name="permission_desc_wallpaper_multiple">Necessita de várias permissões</string>
+    <string name="permission_desc_wallpaper_multiple_desc">Para mostrar as pré-visualizações das imagens de fundo e incluí-las nas cópias de segurança, <xliff:g id="name" example="My App">%1$s</xliff:g> requer as seguintes permissões. Isso deve-se a limitações do sistema para aceder aos ficheiros de imagem.</string>
     <string name="permission_label_manage_all_files">Gerir todos os ficheiros no dispositivo</string>
     <string name="permission_label_read_photos_videos">Aceder a fotos e vídeos</string>
     <string name="manage_storage_access_denied_title">Não é possível aceder ao armazenamento interno</string>
@@ -859,5 +859,45 @@
     <string name="home_screen_all_views_removed_msg">Área de trabalho limpa</string>
     <string name="lawnchair_actions">Ações</string>
     <string name="lawnchair_action_failed">Erro ao executar a ação</string>
+    <string name="more_options">Mais opções</string>
+    <string name="back">Voltar</string>
     <string name="please_wait">Por favor, aguarde…</string>
+    <string name="glass_blur_label">Vidro &amp; transparência</string>
+    <string name="glass_blur_description">Efeito vidro, desfoque e textura</string>
+    <string name="glass_blur_enable">Usar efeito vidro &amp; desfoque</string>
+    <string name="glass_blur_unsupported">Efeito vidro &amp; desfoque precisa do Android 10 ou versão mais recente. O desfoque padrão será utilizado.</string>
+    <string name="glass_blur_style_label">Efeito de vidro</string>
+    <string name="glass_blur_style_standard">Desfoque padrão</string>
+    <string name="glass_blur_style_liquid">Efeito de vidro líquido</string>
+    <string name="glass_blur_style_liquid_note">Efeito de vidro congelado com arestas brilhantes, semelhantes a lentes</string>
+    <string name="glass_blur_radius">Intensidade do desfoque</string>
+    <string name="glass_blur_max_opacity">Opacidade máxima</string>
+    <string name="glass_blur_max_opacity_description">Cada superfície mantém sua própria cor e opacidade. As superfícies opacas são limitadas, para que o desfoque seja exibido.</string>
+    <string name="glass_texture_enable">Textura avançada</string>
+    <string name="glass_texture_enable_description">Adiciona um pequeno grão sobre o efeito de vidro</string>
+    <string name="glass_texture_intensity">Intensidade da textura</string>
+    <string name="glass_panels_label">Menus e painéis</string>
+    <string name="glass_surface_sheets">Páginas de configuração e diálogos</string>
+    <string name="glass_surface_folders">Pastas e ícones de pastas</string>
+    <string name="glass_surface_dock">Fundo da Doca</string>
+    <string name="glass_surface_dock_description">Aplica-se quando na Doca → Mostrar imagem de fundo está ativa</string>
+    <string name="glass_surface_search">Barras de pesquisa</string>
+    <string name="glass_surface_drawer">Menu de aplicações, recentes e fundos de pastas</string>
+    <string name="glass_surface_drawer_description">Se desligar, remove o desfoque atrás deles. O zoom da imagem de fundo permanece.</string>
+    <string name="glass_surface_popups">Menus pop-up e snackbars</string>
+    <string name="glass_surface_widgets">Seletor de Widget</string>
+    <string name="glass_surface_wallpaper">Fundo da página inicial</string>
+    <string name="glass_surface_wallpaper_description">Mantém a imagem de fundo desfocada atrás dos ícones e widgets</string>
+    <string name="glass_smoother_home_label">Desfoque suave na página principal</string>
+    <string name="glass_wallpaper_access_label">Permitir acesso às Imagens</string>
+    <string name="glass_live_wallpaper_unsupported">Este dispositivo não pode desfocar atrás do launcher, e uma imagem de fundo animada não pode ser copiada para desfocá-la. Escolha uma imagem de fundo estática para usar o efeito de vidro.</string>
+    <string name="glass_live_wallpaper_capture_label">Capturar imagem de fundo animada</string>
+    <string name="glass_live_wallpaper_capture_description">Utilize o Shizuku para copiar a imagem de fundo animada enquanto a página inicial estiver aberta, para que o vidro possa desfocar o fundo. Usa mais bateria; uma taxa de atualização de ecrã menor usa menos.</string>
+    <string name="glass_live_wallpaper_fps_label">Taxa de atualização da imagem de fundo animada</string>
+    <string name="glass_live_wallpaper_fps_display">Coincidir com o ecrã</string>
+    <string name="glass_live_wallpaper_fps_value">%1$d fps</string>
+    <string name="glass_live_wallpaper_capture_no_shizuku">Necessita do Shizuku. Instale e inicie o Shizuku, e regresse aqui.</string>
+    <string name="glass_wallpaper_access_required_description">Este dispositivo não pode desfocar atrás do launcher, então o Lawnchair desfoca uma cópia da sua imagem de fundo. O efeito de vidro precisa de acesso ao desfoque. Uma imagem de fundo animada não pode ser desfocada</string>
+    <string name="glass_smoother_home_description">Permitir acesso às imagens de fundo para que o Lawnchair aplique o efeito de desfoque, em vez de o desfocar em cada frame. As imagens de fundo animadas mantêm o efeito de desfoque do sistema</string>
+    <string name="glass_blur_system_note">A página inicial sobrepõe a imagem de fundo através do compositor do sistema. Onde ele não consegue desfocar, o Lawnchair desfoca uma cópia da sua imagem de fundo. A Economia de Bateria desliga o efeito de desfoque; as superfícies irão usar uma tonalidade sólida.</string>
 </resources>
