@@ -258,7 +258,8 @@ fun ColumnScope.DockPreferencesPreview(modifier: Modifier = Modifier) {
                         wallpaper = wallpaper,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    key(adapters.map { it.state.value }.toTypedArray()) {
+                    key(adapters.map { it.state.value }.toTypedArray(), dockPreviewVersion) {
+                    
                         DummyLauncherLayout(
                             idp = createPreviewIdp { copy(numHotseatColumns = prefs.hotseatColumns.get()) },
                             modifier = Modifier.fillMaxSize(),
