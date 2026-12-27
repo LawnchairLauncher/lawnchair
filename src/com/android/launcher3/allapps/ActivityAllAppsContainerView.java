@@ -584,6 +584,12 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         int headerScrollOffset = mHeader != null
                 && PreferenceCacheExtensionsKt.firstCached(pref2.getRememberPosition())
                 ? mHeader.getCurrentRVScrollOffset() : 0;
+        if (mSearchUiManager.getEditText() != null && !isSearching()
+                && headerScrollOffset > 0 && headerScrollOffset <= mHeaderThreshold) {
+            float prog = Utilities.boundToRange(
+                    (float) headerScrollOffset / mHeaderThreshold, 0f, 1f);
+            mSearchUiManager.setBackgroundVisibility(true, 1 - prog);
+        }
         updateHeaderScroll(headerScrollOffset);
         if (exitSearch) {
             // Reset the search bar and search RV after transitioning home.

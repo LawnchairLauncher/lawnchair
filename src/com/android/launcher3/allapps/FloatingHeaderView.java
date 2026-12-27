@@ -462,6 +462,9 @@ public class FloatingHeaderView extends LinearLayout implements
     public void onAnimationUpdate(ValueAnimator animation) {
         mTranslationY = (Integer) animation.getAnimatedValue();
         applyVerticalMove();
+        if (getParent() instanceof ActivityAllAppsContainerView<?> parent) {
+            parent.invalidateHeader();
+        }
     }
 
     @Override
