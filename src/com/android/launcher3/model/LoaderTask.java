@@ -454,9 +454,10 @@ public class LoaderTask implements Runnable {
 
             final HashMap<PackageUserKey, SessionInfo> installingPkgs =
                     mSessionHelper.getActiveSessions();
-            if (Utilities.ATLEAST_V && Flags.enableSupportForArchiving()) {
-                mInstallingPkgsCached = installingPkgs;
-            }
+            // LC-Note: Cache unconditionally: sendFirstScreenActiveInstallsBroadcast() reads this on
+            // every API level, so gating on ATLEAST_V left it null (and crashed the Kotlin
+            // helper) on older versions. See #7824.
+            mInstallingPkgsCached = installingPkgs;
             installingPkgs.forEach(mIconCache::updateSessionCache);
             if (Utilities.ATLEAST_U) { 
                 FileLog.d(TAG, "loadWorkspace: Packages with active install sessions: "
