@@ -153,6 +153,7 @@ public final class QuickstepWidgetHolder extends LauncherWidgetHolder {
         if (!WIDGETS_ENABLED) {
             return;
         }
+        mListenRequest.set(null);
 
         getWidgetHolderExecutor().execute(() -> {
             mWidgetHost.setAppWidgetHidden();
