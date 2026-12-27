@@ -50,6 +50,19 @@ class IcuDateTextView @JvmOverloads constructor(
     private var formatterFunction: FormatterFunction? = null
     private val ticker = this::onTimeTick
 
+    /** The options as chosen in settings. */
+    var options: DateTimeOptions? = null
+        private set
+
+    /** Leaves the time out when the centred layout draws its own clock. */
+    var hideTime = false
+        set(value) {
+            if (field != value) {
+                field = value
+                applyOptions()
+            }
+        }
+
     init {
         repeatOnAttached {
             val calendarFlow = prefs.smartspaceCalendar.get()
@@ -57,8 +70,8 @@ class IcuDateTextView @JvmOverloads constructor(
             combine(calendarFlow, optionsFlow) { calendar, options -> calendar to options }
                 .subscribeBlocking(this) {
                     calendar = it.first
-                    dateTimeOptions = it.second
-                    onTimeChanged(true)
+                    options = it.second
+                    applyOptions()
                 }
 
             val intentFilter = IntentFilter()
@@ -68,6 +81,12 @@ class IcuDateTextView @JvmOverloads constructor(
                 .onEach { onTimeChanged(it.action != Intent.ACTION_TIME_TICK) }
                 .launchIn(this)
         }
+    }
+
+    private fun applyOptions() {
+        val chosen = options ?: return
+        dateTimeOptions = if (hideTime) chosen.copy(showTime = false) else chosen
+        onTimeChanged(true)
     }
 
     private fun onTimeChanged(updateFormatter: Boolean) {
@@ -109,17 +128,22 @@ class IcuDateTextView @JvmOverloads constructor(
         return formatter
     }
 
+    private fun timePattern(): String {
+        val format = dateTimeOptions.timeFormat
+        val use24Hour = format is SmartspaceTimeFormat.TwentyFourHourFormat ||
+            (format !is SmartspaceTimeFormat.TwelveHourFormat && is24HourFormat(context))
+        // "HH" keeps the leading zero, as in 01:23.
+        return if (use24Hour) {
+            "HHmm"
+        } else {
+            context.getString(R.string.smartspace_icu_date_pattern_gregorian_time_12h)
+        }
+    }
+
     private fun createLunarFormatter(): FormatterFunction {
         var format: String
         if (dateTimeOptions.showTime) {
-            format = context.getString(
-                when {
-                    dateTimeOptions.timeFormat is SmartspaceTimeFormat.TwelveHourFormat -> R.string.smartspace_icu_date_pattern_gregorian_time_12h
-                    dateTimeOptions.timeFormat is SmartspaceTimeFormat.TwentyFourHourFormat -> R.string.smartspace_icu_date_pattern_gregorian_time
-                    is24HourFormat(context) -> R.string.smartspace_icu_date_pattern_gregorian_time
-                    else -> R.string.smartspace_icu_date_pattern_gregorian_time_12h
-                },
-            )
+            format = timePattern()
             if (dateTimeOptions.showDate) format += context.getString(R.string.smartspace_icu_date_pattern_gregorian_date)
         } else {
             format = context.getString(R.string.smartspace_icu_date_pattern_gregorian_wday_month_day_no_year)
@@ -147,6 +171,8 @@ class IcuDateTextView @JvmOverloads constructor(
                 },
             )
             if (dateTimeOptions.showDate) format = context.getString(R.string.smartspace_icu_date_pattern_persian_date) + format
+            format = timePattern()
+            if (dateTimeOptions.showDate) format = context.getString(R.string.smartspace_icu_date_pattern_gregorian_date) + format
         } else {
             format = context.getString(R.string.smartspace_icu_date_pattern_persian_wday_month_day_no_year)
         }
@@ -167,14 +193,7 @@ class IcuDateTextView @JvmOverloads constructor(
     private fun createGregorianFormatter(): FormatterFunction {
         var format: String
         if (dateTimeOptions.showTime) {
-            format = context.getString(
-                when {
-                    dateTimeOptions.timeFormat is SmartspaceTimeFormat.TwelveHourFormat -> R.string.smartspace_icu_date_pattern_gregorian_time_12h
-                    dateTimeOptions.timeFormat is SmartspaceTimeFormat.TwentyFourHourFormat -> R.string.smartspace_icu_date_pattern_gregorian_time
-                    is24HourFormat(context) -> R.string.smartspace_icu_date_pattern_gregorian_time
-                    else -> R.string.smartspace_icu_date_pattern_gregorian_time_12h
-                },
-            )
+            format = timePattern()
             if (dateTimeOptions.showDate) format += context.getString(R.string.smartspace_icu_date_pattern_gregorian_date)
         } else {
             format = context.getString(R.string.smartspace_icu_date_pattern_gregorian_wday_month_day_no_year)

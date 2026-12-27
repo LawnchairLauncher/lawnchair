@@ -210,7 +210,7 @@ public class PopupContainerWithArrow<T extends Context & ActivityContext>
 
         PopupContainerWithArrow<Launcher> container;
         PopupDataProvider popupDataProvider = launcher.getPopupDataProvider();
-        int deepShortcutCount = popupDataProvider.getShortcutCountForItem(item);
+                int deepShortcutCount = app.lawnchair.ui.popup.ShortcutEdits.rowCount(launcher, item, popupDataProvider.getShortcutCountForItem(item));
         List<SystemShortcut> systemShortcuts = launcher.getSupportedShortcuts(item.container)
                 .map(s -> s.getShortcut(launcher, item, icon))
                 .filter(Objects::nonNull)
@@ -354,9 +354,7 @@ public class PopupContainerWithArrow<T extends Context & ActivityContext>
         // If total shortcuts over threshold, collapse system shortcuts to single row
         addSystemShortcutsIconsOnly(collapsibleSystemShortcuts);
         // May need to recalculate row width
-        mContainerWidth = Math.max(mContainerWidth,
-                collapsibleSystemShortcuts.size() * getResources()
-                        .getDimensionPixelSize(R.dimen.system_shortcut_header_icon_touch_size));
+                app.lawnchair.ui.popup.ShortcutEdits.fitStrip(mSystemShortcutContainer, mContainerWidth);
         List<SystemShortcut> nonCollapsibleSystemShortcuts = systemShortcuts.stream()
                 .filter(shortcut -> !shortcut.mIsCollapsible).toList();
         if (!nonCollapsibleSystemShortcuts.isEmpty()) {
@@ -376,14 +374,12 @@ public class PopupContainerWithArrow<T extends Context & ActivityContext>
      */
     private void collapseNonWidgetSystemShortcutsIfOverThreshold(
             List<SystemShortcut> systemShortcuts) {
-        List<SystemShortcut> nonWidgetSystemShortcuts =
+                List<SystemShortcut> nonWidgetSystemShortcuts =
                 getNonWidgetSystemShortcuts(systemShortcuts);
         // If total shortcuts over threshold, collapse system shortcuts to single row
         addSystemShortcutsIconsOnly(nonWidgetSystemShortcuts);
         // May need to recalculate row width
-        mContainerWidth = Math.max(mContainerWidth,
-                nonWidgetSystemShortcuts.size() * getResources()
-                        .getDimensionPixelSize(R.dimen.system_shortcut_header_icon_touch_size));
+        app.lawnchair.ui.popup.ShortcutEdits.fitStrip(mSystemShortcutContainer, mContainerWidth);
         // Add widget shortcut to separate container
         Optional<SystemShortcut.Widgets> widgetShortcutOpt = getWidgetShortcut(systemShortcuts);
         if (widgetShortcutOpt.isPresent()) {
