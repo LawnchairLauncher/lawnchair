@@ -473,6 +473,11 @@ class PreferenceManager2 @Inject constructor(
         onSet = { reloadHelper.recreate() },
     )
 
+    val hidePrivateSpaceInSearch = preference(
+        key = booleanPreferencesKey(name = "hide_private_space_in_search"),
+        defaultValue = context.resources.getBoolean(R.bool.config_default_hide_private_space_in_search),
+    )
+
     val searchAlgorithm = preference(
         key = stringPreferencesKey(name = "search_algorithm"),
         defaultValue = LawnchairSearchAlgorithm.LOCAL_SEARCH,
