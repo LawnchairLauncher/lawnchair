@@ -39,7 +39,7 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
     View.OnLongClickListener {
 
     private val launcher = context.launcher
-    private var boundId = ""
+    private var bindGeneration = 0
     private var flags = 0
     private var allowLongClick = false
     private var callback: ((info: ItemInfoWithIcon) -> Unit)? = null
@@ -89,16 +89,19 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
-    override val isQuickLaunch get() = hasFlag(flags, SearchResultView.FLAG_QUICK_LAUNCH)
+    private val isStale get() = hasFlag(flags, SearchResultView.FLAG_STALE_RESULT)
+
+    override val isQuickLaunch get() = !isStale && hasFlag(flags, SearchResultView.FLAG_QUICK_LAUNCH)
     override val titleText: CharSequence? get() = text
 
     override fun launch(): Boolean {
+        if (isStale) return false
         ItemClickHandler.INSTANCE.onClick(this)
         return true
     }
 
     override fun bind(target: SearchTargetCompat, shortcuts: List<SearchTargetCompat>) {
-        boundId = target.id
+        val generation = ++bindGeneration
         flags = getFlags(target.extras)
         reset()
         setForceHideDot(true)
@@ -109,12 +112,12 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
         when {
             target.searchAction != null -> {
                 allowLongClick = false
-                bindFromAction(target, iconComponentKey == null)
+                bindFromAction(target, iconComponentKey == null, generation)
             }
 
             target.shortcutInfo != null -> {
                 allowLongClick = true
-                bindFromShortcutInfo(target.id, target.shortcutInfo)
+                bindFromShortcutInfo(target.shortcutInfo, generation)
             }
 
             else -> {
@@ -127,13 +130,25 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
         if (iconComponentKey != null) {
             bindIconComponentKey(iconComponentKey)
         }
+        if (isStale) {
+            allowLongClick = false
+            setOnClickListener(null)
+            isClickable = false
+        } else {
+            setOnClickListener(this)
+        }
     }
 
     fun bind(target: SearchTargetCompat, callback: (info: ItemInfoWithIcon) -> Unit) {
         this.callback = callback
         bind(target, emptyList())
         // This line fixes icon clicks not working. ItemClickHandler currently can't open search actions, so we force it to fall back to the full row action for simplicity.
-        setOnClickListener(if (target.searchAction != null) View.OnClickListener { (parent as View).callOnClick() } else this)
+        if (isStale) {
+            setOnClickListener(null)
+            isClickable = false
+        } else {
+            setOnClickListener(if (target.searchAction != null) View.OnClickListener { (parent as View).callOnClick() } else this)
+        }
         if (!hasFlag(flags, SearchResultView.FLAG_HIDE_ICON)) {
             isVisible = true
             val lp = layoutParams as ViewGroup.MarginLayoutParams
@@ -149,7 +164,7 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
         }
     }
 
-    private fun bindFromAction(target: SearchTargetCompat, bindIcon: Boolean) {
+    private fun bindFromAction(target: SearchTargetCompat, bindIcon: Boolean, generation: Int) {
         val action = target.searchAction ?: return
         val info = SearchActionItemInfo(
             action.icon,
@@ -183,11 +198,10 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
         }
         notifyApplied(info)
         if (bindIcon) {
-            val targetId = boundId
             Executors.MODEL_EXECUTOR.handler.postAtFrontOfQueue {
                 populateSearchActionItemInfo(target, info)
                 runOnMainThread {
-                    if (boundId == targetId) {
+                    if (bindGeneration == generation) {
                         applyFromItemInfoWithIcon(info)
                     }
                 }
@@ -214,7 +228,7 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
         notifyApplied(appInfo)
     }
 
-    private fun bindFromShortcutInfo(targetId: String, shortcutInfo: ShortcutInfo) {
+    private fun bindFromShortcutInfo(shortcutInfo: ShortcutInfo, generation: Int) {
         val si = WorkspaceItemInfo(shortcutInfo, launcher)
         si.container = LauncherSettings.Favorites.CONTAINER_ALL_APPS
         applyFromWorkspaceItem(si)
@@ -223,7 +237,7 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
         Executors.MODEL_EXECUTOR.handler.postAtFrontOfQueue {
             cache.getShortcutIcon(si, shortcutInfo)
             runOnMainThread {
-                if (boundId == targetId) {
+                if (bindGeneration == generation) {
                     applyFromWorkspaceItem(si)
                 }
             }
@@ -236,6 +250,7 @@ class SearchResultIcon(context: Context, attrs: AttributeSet?) :
     }
 
     override fun onClick(v: View) {
+        if (isStale) return
         ItemClickHandler.INSTANCE.onClick(v)
     }
 

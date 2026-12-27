@@ -25,7 +25,8 @@ data class SearchAdapterItem(
     override fun isContentSame(other: BaseAllAppsAdapter.AdapterItem): Boolean {
         if (other !is SearchAdapterItem) return false
         return other.searchTarget == searchTarget &&
-            other.viewType == viewType
+            other.viewType == viewType &&
+            other.background == background
     }
 
     fun setRippleEffect(child: View) {

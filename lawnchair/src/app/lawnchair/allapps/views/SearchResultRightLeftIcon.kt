@@ -79,12 +79,15 @@ class SearchResultRightLeftIcon(context: Context, attrs: AttributeSet?) :
         this.layoutParams = params
     }
 
+    private val isStale get() = hasFlag(flags, SearchResultView.FLAG_STALE_RESULT)
+
     override val isQuickLaunch: Boolean
-        get() = hasFlag(flags, SearchResultView.FLAG_QUICK_LAUNCH)
+        get() = !isStale && hasFlag(flags, SearchResultView.FLAG_QUICK_LAUNCH)
 
     override val titleText: CharSequence? get() = title.text
 
     override fun launch(): Boolean {
+        if (isStale) return false
         val logTag = "Contact or files"
         Log.d(logTag, "in launch")
         Log.d(logTag, performClick().toString())
@@ -106,15 +109,22 @@ class SearchResultRightLeftIcon(context: Context, attrs: AttributeSet?) :
                 title.text = it.title
                 tag = it
             }
-            val number = target.searchAction?.subtitle.toString()
-            message.setOnClickListener {
-                defSmsAppInfo?.let { appInfo ->
-                    launchApp(appInfo.packageName, number)
+            if (isStale) {
+                message.setOnClickListener(null)
+                message.isClickable = false
+                call.setOnClickListener(null)
+                call.isClickable = false
+            } else {
+                val number = target.searchAction?.subtitle.toString()
+                message.setOnClickListener {
+                    defSmsAppInfo?.let { appInfo ->
+                        launchApp(appInfo.packageName, number)
+                    }
                 }
-            }
-            call.setOnClickListener {
-                defPhoneAppInfo?.let { appInfo ->
-                    launchApp(appInfo.packageName, number)
+                call.setOnClickListener {
+                    defPhoneAppInfo?.let { appInfo ->
+                        launchApp(appInfo.packageName, number)
+                    }
                 }
             }
         }
@@ -133,6 +143,9 @@ class SearchResultRightLeftIcon(context: Context, attrs: AttributeSet?) :
             setOnClickListener {
                 target.searchAction?.intent?.let { intent -> handleSearchTargetClick(context, intent) }
             }
+        } else {
+            setOnClickListener(null)
+            isClickable = false
         }
     }
 

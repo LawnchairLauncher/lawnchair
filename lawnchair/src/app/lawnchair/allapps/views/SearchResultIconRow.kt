@@ -68,10 +68,13 @@ class SearchResultIconRow(context: Context, attrs: AttributeSet?) :
         }
     }
 
-    override val isQuickLaunch get() = icon.isQuickLaunch || hasFlag(flags, SearchResultView.FLAG_QUICK_LAUNCH)
+    private val isStale get() = hasFlag(flags, SearchResultView.FLAG_STALE_RESULT)
+
+    override val isQuickLaunch get() = !isStale && (icon.isQuickLaunch || hasFlag(flags, SearchResultView.FLAG_QUICK_LAUNCH))
     override val titleText get() = if (icon.titleText != "") icon.titleText else title.text
 
     override fun launch(): Boolean {
+        if (isStale) return false
         performClick()
         return true
     }
@@ -112,24 +115,39 @@ class SearchResultIconRow(context: Context, attrs: AttributeSet?) :
             }
         }
         setSubtitleText(target.searchAction?.subtitle, showDelimiter)
-        if (shouldHandleClick(target) && !isSmall) {
-            setOnClickListener {
-                target.searchAction?.intent?.let { intent -> handleSearchTargetClick(context, intent) }
-            }
-        }
         if (isSuggestion || isSetting) {
             layoutParams.height = resources.getDimensionPixelSize(R.dimen.search_result_small_row_height)
-            setOnClickListener {
-                target.searchAction?.intent?.let { intent -> handleSearchTargetClick(context, intent) }
-            }
         }
-        if (isCalculator) {
-            setOnClickListener {
-                copyToClipboard(
-                    context = context,
-                    text = target.extras.getString("result").toString(),
-                    toastMessage = context.getString(R.string.calculator_search_result_copied_toast),
-                )
+        when {
+            isStale -> {
+                setOnClickListener(null)
+                isClickable = false
+            }
+
+            shouldHandleClick(target) && !isSmall -> {
+                setOnClickListener {
+                    target.searchAction?.intent?.let { intent -> handleSearchTargetClick(context, intent) }
+                }
+            }
+
+            isSuggestion || isSetting -> {
+                setOnClickListener {
+                    target.searchAction?.intent?.let { intent -> handleSearchTargetClick(context, intent) }
+                }
+            }
+
+            isCalculator -> {
+                setOnClickListener {
+                    copyToClipboard(
+                        context = context,
+                        text = target.extras.getString("result").toString(),
+                        toastMessage = context.getString(R.string.calculator_search_result_copied_toast),
+                    )
+                }
+            }
+
+            else -> {
+                setOnClickListener(icon)
             }
         }
     }

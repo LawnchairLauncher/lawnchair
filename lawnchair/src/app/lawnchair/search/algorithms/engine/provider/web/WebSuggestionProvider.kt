@@ -8,6 +8,7 @@ import app.lawnchair.preferences2.firstCached
 import app.lawnchair.search.algorithms.engine.SearchProvider
 import app.lawnchair.search.algorithms.engine.SearchResult
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -41,6 +42,11 @@ object WebSuggestionProvider : SearchProvider {
             .catch {
                 if (it is TimeoutCancellationException) {
                     Log.w(TAG, "Web suggestion request timed out")
+                    emit(emptyList())
+                } else if (it is CancellationException) {
+                    throw it
+                } else {
+                    Log.w(TAG, "Web suggestion request failed", it)
                     emit(emptyList())
                 }
             }

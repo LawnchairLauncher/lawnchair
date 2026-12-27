@@ -20,10 +20,14 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 
+import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.launcher3.allapps.AllAppsGridAdapter;
+import com.android.launcher3.allapps.BaseAllAppsAdapter;
 import com.android.launcher3.views.ActivityContext;
+
+import java.util.List;
 
 /**
  * A UI expansion wrapper providing for search results
@@ -58,6 +62,14 @@ public abstract class SearchAdapterProvider<T extends ActivityContext> {
      * Clear the highlighted view.
      */
     public abstract void clearHighlightedItem();
+
+    /**
+     * Called when search results are updated so providers can preserve or clear the highlighted
+     * view without forcing a flicker when the highlighted item itself is unchanged.
+     */
+    public void onSearchResultsUpdated(@Nullable List<BaseAllAppsAdapter.AdapterItem> results) {
+        clearHighlightedItem();
+    }
 
     /**
      * Returns whether or not viewType can be handled by searchProvider

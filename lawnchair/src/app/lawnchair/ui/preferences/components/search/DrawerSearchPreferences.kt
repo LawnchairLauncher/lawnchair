@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.lawnchair.allapps.AppDrawerSearchBarPosition
 import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.not
@@ -50,6 +51,11 @@ fun DrawerSearchPreference(
             if (hiddenApps.isNotEmpty()) {
                 HiddenAppsInSearchPreference()
             }
+            ListPreference(
+                adapter = prefs2.appDrawerSearchBarPosition.getAdapter(),
+                entries = remember { AppDrawerSearchBarPosition.listEntries() },
+                label = stringResource(id = R.string.app_drawer_search_bar_position_label),
+            )
             SwitchPreference(
                 adapter = prefs2.autoShowKeyboardInDrawer.getAdapter(),
                 label = stringResource(id = R.string.pref_search_auto_show_keyboard),
