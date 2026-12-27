@@ -12,13 +12,13 @@ import android.view.ViewTreeObserver
 import android.widget.LinearLayout
 import android.widget.TextClock
 import android.widget.TextView
+import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.constraintlayout.widget.ConstraintLayout
 import app.lawnchair.smartspace.model.SmartspaceTimeFormat
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
@@ -89,6 +89,7 @@ private class StackedController(private val card: LinearLayout) :
     }
 
     override fun onPreDraw(): Boolean {
+        align()
         val dateView = date ?: return true
         styleWeather(dateView)
         if (!applied) return true
@@ -128,6 +129,36 @@ private class StackedController(private val card: LinearLayout) :
             show(it, !vertical && options.showDate && !weatherText?.text.isNullOrEmpty())
         }
         return true
+    }
+
+    /** Moves the content to the middle of the screen, a little higher than before. */
+    private fun align() {
+        val pane = (if (date != null) column else original) ?: return
+        var view = card.parent as? View ?: return
+        var left = 0
+        val screen = card.resources.displayMetrics.widthPixels
+        // Uses layout positions only, so swiping pages doesn't move the target.
+        while (true) {
+            val parent = view.parent as? View ?: return
+            left += view.left
+            view = parent
+            if (parent.width >= screen) break
+        }
+        val x = if (applied) view.width / 2f - (left + pane.left + pane.width / 2f) else 0f
+        val y = if (applied) -6 * card.resources.displayMetrics.density else 0f
+        if (date != null) {
+            pane.translationX = x
+            pane.translationY = y
+            return
+        }
+        val group = pane as? ViewGroup ?: return
+        for (i in 0 until group.childCount) {
+            val child = group.getChildAt(i)
+            child.translationX = x
+            if (child.id == R.id.title_text || child.id == R.id.smartspace_subtitle_group) {
+                child.translationY = y
+            }
+        }
     }
 
     private fun show(view: View, visible: Boolean) {

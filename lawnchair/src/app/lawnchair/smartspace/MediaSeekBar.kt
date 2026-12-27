@@ -39,6 +39,8 @@ fun addMediaSeekBar(card: LinearLayout) {
         startToStart = ConstraintLayout.LayoutParams.PARENT_ID
         endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
         bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
+        // Keeps the bar above the page dots.
+        bottomMargin = (16 * card.resources.displayMetrics.density).toInt()
     }
     pane.addView(MediaSeekBar(card.context, title), params)
 }
@@ -84,7 +86,8 @@ private class MediaSeekBar(context: Context, private val title: TextView) : View
         super.onDetachedFromWindow()
     }
 
-    private fun duration() = controller?.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+    private fun duration() =
+        controller?.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
 
     private fun refresh() {
         val tracking = runCatching { listener(context).tracking }.getOrNull()
@@ -150,12 +153,10 @@ private class MediaSeekBar(context: Context, private val title: TextView) : View
                 parent.requestDisallowInterceptTouchEvent(true)
                 dragged = fraction
             }
-
             MotionEvent.ACTION_UP -> {
                 controller?.transportControls?.seekTo((duration() * fraction).toLong())
                 dragged = null
             }
-
             MotionEvent.ACTION_CANCEL -> dragged = null
         }
         invalidate()
