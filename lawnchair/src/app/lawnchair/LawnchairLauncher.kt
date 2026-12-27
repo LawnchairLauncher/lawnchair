@@ -56,6 +56,7 @@ import app.lawnchair.ui.popup.LauncherOptionsPopup
 import app.lawnchair.ui.popup.LawnchairShortcut
 import app.lawnchair.util.FileAccessManager
 import app.lawnchair.util.getThemedIconPacksInstalled
+import app.lawnchair.util.restartLauncher
 import app.lawnchair.util.unsafeLazy
 import app.lawnchair.views.HomeBackdropView
 import app.lawnchair.views.LawnchairFloatingSurfaceView
@@ -139,7 +140,7 @@ class LawnchairLauncher : QuickstepLauncher() {
                 is OverviewState,
                 is AllAppsState,
                 -> {
-                    LawnchairApp.instance.restoreClockInStatusBar()
+                    lawnchairApp?.restoreClockInStatusBar()
                 }
 
                 else -> {
@@ -245,7 +246,7 @@ class LawnchairLauncher : QuickstepLauncher() {
                 } else {
                     removeStateListener(statusBarClockListener)
                     // Make sure status bar clock is restored when the preference is toggled off
-                    LawnchairApp.instance.restoreClockInStatusBar()
+                    lawnchairApp?.restoreClockInStatusBar()
                 }
             }
         }.launchIn(scope = lifecycleScope)
@@ -587,7 +588,7 @@ class LawnchairLauncher : QuickstepLauncher() {
 
     private fun restartIfPending() {
         when {
-            sRestartFlags and FLAG_RESTART != 0 -> lawnchairApp.restart(false)
+            sRestartFlags and FLAG_RESTART != 0 -> restartLauncher(this)
 
             sRestartFlags and FLAG_RECREATE != 0 -> {
                 sRestartFlags = 0
