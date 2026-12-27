@@ -706,7 +706,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
             // If we are animating to the accepting state, animate the dot out.
             mDotParams.scale = Math.max(0, mDotScale - mBackground.getAcceptScaleProgress());
             // Lawnchair: in cover mode, badge with the cover app's own notification count --
-            // same as a normal app icon would -- instead of the folder's aggregate plain dot.
+            // same as a normal app icon would -- instead of the folder's aggregate count.
             if (mCoverDrawable != null && mCoverItem != null) {
                 // The cover icon looks like a normal app icon, so its dot uses the same color
                 // source a normal app icon's dot does (see BubbleTextView#setNonPendingIcon),
@@ -717,7 +717,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
                         coverDotInfo == null ? 0 : coverDotInfo.getNotificationCount());
             } else {
                 mDotParams.dotColor = mBackground.getDotColor();
-                mDotRenderer.draw(canvas, mDotParams);
+                mDotRenderer.draw(canvas, mDotParams, mDotInfo.getNotificationCount());
             }
         }
     }
