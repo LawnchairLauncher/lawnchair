@@ -12,13 +12,13 @@ import android.view.ViewTreeObserver
 import android.widget.LinearLayout
 import android.widget.TextClock
 import android.widget.TextView
+import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.constraintlayout.widget.ConstraintLayout
 import app.lawnchair.smartspace.model.SmartspaceTimeFormat
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
@@ -125,6 +125,10 @@ private class StackedController(private val card: LinearLayout) :
             card.resources.displayMetrics,
         )
         if (dateView.textSize != size) dateView.setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
+        // Small leftward correction, measured against the Lawnchair 2.0 position.
+        val screen = card.resources.displayMetrics.widthPixels
+        dateView.translationX = if (vertical) -screen * 0.0125f else 0f
+        weather?.translationX = if (vertical) -screen * 0.0056f else 0f
         divider?.let {
             show(it, !vertical && options.showDate && !weatherText?.text.isNullOrEmpty())
         }
@@ -249,6 +253,8 @@ private class StackedController(private val card: LinearLayout) :
         (dateView.parent as ViewGroup).removeView(dateView)
         (weatherView.parent as ViewGroup).removeView(weatherView)
         card.removeView(stacked)
+        dateView.translationX = 0f
+        weatherView.translationX = 0f
         dateView.setTextSize(TypedValue.COMPLEX_UNIT_PX, dateSize)
         parent.addView(dateView, 0, dateParams)
         parent.addView(weatherView, 1, weatherParams)
