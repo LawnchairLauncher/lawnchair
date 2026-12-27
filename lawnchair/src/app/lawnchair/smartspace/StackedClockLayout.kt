@@ -12,13 +12,13 @@ import android.view.ViewTreeObserver
 import android.widget.LinearLayout
 import android.widget.TextClock
 import android.widget.TextView
+import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.constraintlayout.widget.ConstraintLayout
 import app.lawnchair.smartspace.model.SmartspaceTimeFormat
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
@@ -60,8 +60,6 @@ private class StackedController(private val card: LinearLayout) :
     private var dateParams: ViewGroup.LayoutParams? = null
     private var weatherParams: ViewGroup.LayoutParams? = null
     private var dateSize = 0f
-    private var datePadding: IntArray? = null
-    private var weatherPadding: IntArray? = null
     private var applied = false
 
     override fun onViewAttachedToWindow(v: View) {
@@ -119,10 +117,7 @@ private class StackedController(private val card: LinearLayout) :
         val vertical = !options.showTime
         line?.let {
             val wanted = if (vertical) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
-            if (it.orientation != wanted) {
-                it.orientation = wanted
-                it.gravity = Gravity.CENTER
-            }
+            if (it.orientation != wanted) it.orientation = wanted
         }
         val size = TypedValue.applyDimension(
             TypedValue.COMPLEX_UNIT_SP,
@@ -130,11 +125,10 @@ private class StackedController(private val card: LinearLayout) :
             card.resources.displayMetrics,
         )
         if (dateView.textSize != size) dateView.setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
-
-        dateView.gravity = Gravity.CENTER
-        dateView.translationX = 0f
-        weather?.translationX = 0f
-
+        // Small leftward correction, measured against the Lawnchair 2.0 position.
+        val screen = card.resources.displayMetrics.widthPixels
+        dateView.translationX = if (vertical) -screen * 0.0125f else 0f
+        weather?.translationX = if (vertical) -screen * 0.0056f else 0f
         divider?.let {
             show(it, !vertical && options.showDate && !weatherText?.text.isNullOrEmpty())
         }
@@ -192,12 +186,10 @@ private class StackedController(private val card: LinearLayout) :
         if (text.alpha != 1f) text.alpha = 1f
     }
 
-    private fun wrapCentered() = LinearLayout.LayoutParams(
+    private fun wrap() = LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.WRAP_CONTENT,
         ViewGroup.LayoutParams.WRAP_CONTENT,
-    ).apply {
-        gravity = Gravity.CENTER_HORIZONTAL
-    }
+    )
 
     private fun stack() {
         val dateView = date ?: return
@@ -208,61 +200,37 @@ private class StackedController(private val card: LinearLayout) :
         dateParams = dateView.layoutParams
         weatherParams = weatherView.layoutParams
         dateSize = dateView.textSize
-        datePadding = intArrayOf(
-            dateView.paddingLeft,
-            dateView.paddingTop,
-            dateView.paddingRight,
-            dateView.paddingBottom,
-        )
-        weatherPadding = intArrayOf(
-            weatherView.paddingLeft,
-            weatherView.paddingTop,
-            weatherView.paddingRight,
-            weatherView.paddingBottom,
-        )
 
         val time = TextClock(context).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 44f)
             setTextColor(dateView.textColors)
             setShadowLayer(8f, 0f, 2f, 0x55000000)
             includeFontPadding = false
-            gravity = Gravity.CENTER
         }
         val bar = TextView(context).apply {
             text = "  |  "
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
             setTextColor(dateView.textColors)
-            gravity = Gravity.CENTER
         }
 
         parent.removeView(dateView)
         parent.removeView(weatherView)
         parent.visibility = View.GONE
-
         dateView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
-        dateView.gravity = Gravity.CENTER
-        dateView.setPadding(0, dateView.paddingTop, 0, dateView.paddingBottom)
-        weatherView.setPadding(0, weatherView.paddingTop, 0, weatherView.paddingBottom)
 
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            clipChildren = false
-            clipToPadding = false
-            addView(dateView, wrapCentered())
-            addView(bar, wrapCentered())
-            addView(weatherView, wrapCentered())
+            addView(dateView, wrap())
+            addView(bar, wrap())
+            addView(weatherView, wrap())
         }
         val stacked = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            clipChildren = false
-            clipToPadding = false
-            addView(time, wrapCentered())
-            addView(row, wrapCentered())
+            addView(time, wrap())
+            addView(row, wrap())
         }
-        card.clipChildren = false
-        card.clipToPadding = false
         card.addView(
             stacked,
             LinearLayout.LayoutParams(
@@ -288,8 +256,6 @@ private class StackedController(private val card: LinearLayout) :
         dateView.translationX = 0f
         weatherView.translationX = 0f
         dateView.setTextSize(TypedValue.COMPLEX_UNIT_PX, dateSize)
-        datePadding?.let { dateView.setPadding(it[0], it[1], it[2], it[3]) }
-        weatherPadding?.let { weatherView.setPadding(it[0], it[1], it[2], it[3]) }
         parent.addView(dateView, 0, dateParams)
         parent.addView(weatherView, 1, weatherParams)
         parent.visibility = View.VISIBLE
