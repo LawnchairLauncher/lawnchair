@@ -26,6 +26,7 @@ import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import app.lawnchair.ui.preferences.navigation.SearchProviderPreference
 import app.lawnchair.util.FileAccessManager
 import com.android.launcher3.R
+import com.android.launcher3.pm.UserCache
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
@@ -40,6 +41,10 @@ fun DrawerSearchPreference(
 
     val showDrawerSearchBar = !prefs2.hideAppDrawerSearchBar.getAdapter()
     val hiddenApps = prefs2.hiddenApps.getAdapter().state.value
+    val hasPrivateSpace = remember {
+        val userCache = UserCache.INSTANCE.get(context)
+        userCache.userProfiles.any { userCache.getUserInfo(it).isPrivate }
+    }
 
     MainSwitchPreference(
         adapter = showDrawerSearchBar,
@@ -49,6 +54,12 @@ fun DrawerSearchPreference(
         PreferenceGroup(heading = stringResource(R.string.general_label)) {
             if (hiddenApps.isNotEmpty()) {
                 HiddenAppsInSearchPreference()
+            }
+            if (hasPrivateSpace) {
+                SwitchPreference(
+                    adapter = prefs2.hidePrivateSpaceInSearch.getAdapter(),
+                    label = stringResource(id = R.string.hide_private_space_in_search_results),
+                )
             }
             SwitchPreference(
                 adapter = prefs2.autoShowKeyboardInDrawer.getAdapter(),
