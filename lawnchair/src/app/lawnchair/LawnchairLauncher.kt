@@ -279,12 +279,7 @@ class LawnchairLauncher : QuickstepLauncher() {
         }
 
         // Handle update from version 12 Alpha 4 to version 12 Alpha 5.
-        if (
-            prefs.themedIcons.get() &&
-            packageManager.getThemedIconPacksInstalled(this).isEmpty()
-        ) {
-            prefs.themedIcons.set(newValue = false)
-        }
+        
 
         colorScheme = themeProvider.colorScheme
 
