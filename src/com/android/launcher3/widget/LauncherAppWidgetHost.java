@@ -59,6 +59,8 @@ class LauncherAppWidgetHost extends ListenableAppWidgetHost {
         ListenableHostView result =
                 mViewToRecycle != null ? mViewToRecycle : new ListenableHostView(context);
         mViewToRecycle = null;
+        // LC-Note: This is needed for LawnchairWidgetHolder... I don't have apt description for this one
+        getHolders().forEach(holder -> holder.mViews.put(appWidgetId, result));
         return result;
     }
 
