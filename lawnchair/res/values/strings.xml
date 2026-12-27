@@ -1008,6 +1008,7 @@
 
     <string name="show_hidden_apps_in_search_results">Show hidden apps in search results</string>
     <string name="hidden_apps_show_name_typed">If full name is typed</string>
+    <string name="hide_private_space_in_search_results">Hide private space apps in search results</string>
 
     <string name="allapps_web_suggestion_provider_label">Web suggestion provider</string>
     <string name="allapps_use_web_suggestion_icon_label">Show the web suggestion provider icon in the search bar</string>
