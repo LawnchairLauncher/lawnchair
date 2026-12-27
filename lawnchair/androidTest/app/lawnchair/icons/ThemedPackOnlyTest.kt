@@ -5,7 +5,10 @@ import android.graphics.Color
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.LayerDrawable
+import android.os.Bundle
 import android.util.DisplayMetrics
+import androidx.core.graphics.drawable.toBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
@@ -13,6 +16,9 @@ import app.lawnchair.preferences.PreferenceManager
 import com.android.launcher3.LauncherAppState
 import com.android.launcher3.R
 import com.android.launcher3.icons.BaseIconFactory
+import com.android.launcher3.icons.BitmapInfo
+import com.android.launcher3.icons.ClockDrawableWrapper
+import com.android.launcher3.icons.IconProvider
 import com.android.launcher3.icons.mono.MonoIconThemeController
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -128,5 +134,39 @@ class ThemedPackOnlyTest {
         val icon = ColorDrawable(Color.GREEN)
         assertSame(icon, icon.withThemedPackOnly(null))
         assertSame(packLayer, ExtendedBitmapDrawable.getMonochromeLayer(icon.withThemedPackOnly(packLayer)))
+    }
+
+    @Test
+    fun calendarPackUsesTheRequestedDayWithoutReusingTheAppLayer() {
+        val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
+        val calendar = CalendarThemeData(resources, R.array.grayscale_calendar_icons)
+        val icon = CustomAdaptiveIconDrawable(background, foreground, appLayer)
+        for ((index, id) in listOf(0 to R.drawable.themed_icon_calendar_1, 30 to R.drawable.themed_icon_calendar_31)) {
+            val result = icon.withThemedPackOnly(calendar.loadDay(index))
+            val actual = requireNotNull(ExtendedBitmapDrawable.getMonochromeLayer(result))
+            val expected = IconProvider.ThemeData(resources, id).loadPaddedDrawable()
+            assertTrue(expected.toBitmap(96, 96).sameAs(actual.toBitmap(96, 96)))
+        }
+        assertNull(calendar.loadDay(31))
+    }
+
+    @Test
+    fun missingClockArtworkKeepsLiveHandsWithoutTheAppTheme() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val extras = Bundle().apply {
+            putInt("com.android.launcher3.LEVEL_PER_TICK_ICON_ROUND", 1)
+            putInt("com.android.launcher3.HOUR_LAYER_INDEX", 0)
+        }
+        val clock = ClockDrawableWrapper.forExtras(extras) {
+            CustomAdaptiveIconDrawable(background, LayerDrawable(arrayOf(foreground)), LayerDrawable(arrayOf(appLayer)))
+        }
+        assertNotNull(clock.monochrome)
+        for (metadata in listOf(null, ClockMetadata(0, -1, -1, 0, 0, 0))) {
+            val result = clock.withoutAppClockTheme(metadata) { extras }
+            assertNull(result.monochrome)
+            val drawable = render(result).newIcon(context, BitmapInfo.FLAG_THEMED)
+            assertTrue(drawable is Runnable)
+            assertTrue(!drawable.isThemed())
+        }
     }
 }
