@@ -436,7 +436,7 @@ sealed class IconShape {
 
     object Leaf : PathBased(
         key = "leaf",
-        svgPathString = "M-0.06,0.07h67.37C85.36,0.07,100,14.71,100,32.76v67.37H32.63c-18.06,0-32.69-14.64-32.69-32.69L-0.06,0.07z",
+        svgPathString = "M-0.06,0.07h67.37C85.36,0.07,100,14.71,100,32.76v67.37H32.63c-18.06,0,-32.69,-14.64,-32.69,-32.69L-0.06,0.07z",
     )
 
     object Meow : PathBased(
