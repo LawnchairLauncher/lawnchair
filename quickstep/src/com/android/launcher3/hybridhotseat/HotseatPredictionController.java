@@ -255,7 +255,8 @@ public class HotseatPredictionController implements DragController.DragListener,
             if (child != null && !isPredictedIcon(child)) {
                 continue;
             }
-            if (mPredictedItems.size() <= predictionIndex) {
+            if (mPredictedItems.size() <= predictionIndex
+                    || !app.lawnchair.ui.popup.ShortcutEdits.dockSuggestions(mLauncher)) {
                 // Remove predicted apps from the past
                 if (isPredictedIcon(child)) {
                     CellLayout page = getPageForRank(rank);

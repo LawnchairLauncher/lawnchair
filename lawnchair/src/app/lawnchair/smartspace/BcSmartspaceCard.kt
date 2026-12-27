@@ -50,6 +50,7 @@ class BcSmartspaceCard @JvmOverloads constructor(
             nextAlarmImageView = it.findViewById(R.id.alarm_icon)
             nextAlarmTextView = it.findViewById(R.id.alarm_text)
         }
+        applyStackedLayout(this)
     }
 
     fun setSmartspaceTarget(target: SmartspaceTarget, multipleCards: Boolean) {

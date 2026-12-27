@@ -150,7 +150,10 @@ fun PreferenceNavigation(
         composable<HomeScreenPopupEditor>(
             deepLinks = getDeepLink(HomeScreenPopupEditor),
         ) { LauncherPopupPreference() }
-
+        composable<AppShortcuts> { entry ->
+            val route: AppShortcuts = entry.toRoute()
+            app.lawnchair.ui.preferences.destinations.AppShortcutsPreferences(route.app, route.user)
+        }
         composable<Dock>(
             deepLinks = getDeepLink(Dock),
         ) { DockPreferences() }

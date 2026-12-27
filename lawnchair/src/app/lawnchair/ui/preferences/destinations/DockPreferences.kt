@@ -81,6 +81,7 @@ fun DockPreferences(modifier: Modifier = Modifier) {
             }
             SearchBarPreference(SearchRoute.DOCK_SEARCH)
             GridSettings(prefs, prefs2)
+            DockSuggestionsSwitch()
             PreferenceGroup(heading = stringResource(id = R.string.icons)) {
                 SwitchPreference(
                     adapter = prefs2.enableLabelInDock.getAdapter(),
