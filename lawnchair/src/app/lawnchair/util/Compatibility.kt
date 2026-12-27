@@ -1,6 +1,7 @@
 package app.lawnchair.util
 
 import android.annotation.SuppressLint
+import android.hardware.input.InputManager
 import android.os.Build
 import android.util.Log
 import com.android.launcher3.Utilities
@@ -55,6 +56,17 @@ val isAndroidVFirstQuarterlyRelease = checkGenericVFirstQuarterlyRelease()
  *
  * (excluding Developer Preview/Beta/Milestone Stability build) */
 val isAndroidVInitial = checkGenericVInitial()
+
+fun isKeyGestureEventHandlerAvailable(): Boolean = try {
+    Class.forName(
+        "android.hardware.input.InputManager\$KeyGestureEventHandler",
+        false,
+        InputManager::class.java.classLoader,
+    )
+    true
+} catch (_: ClassNotFoundException) {
+    false
+}
 
 private fun checkOnePlusStock(): Boolean = when {
     getSystemProperty("ro.rom.version", "")

@@ -144,6 +144,8 @@ import com.android.wm.shell.shared.IShellTransitions;
 import com.android.wm.shell.splitscreen.ISplitScreen;
 import com.android.wm.shell.startingsurface.IStartingWindow;
 
+import app.lawnchair.util.CompatibilityKt;
+
 import kotlinx.coroutines.CoroutineDispatcher;
 
 import java.io.FileDescriptor;
@@ -750,7 +752,8 @@ public class TouchInteractionService extends Service {
         mRotationTouchHelperRepository = RotationTouchHelper.REPOSITORY_INSTANCE.get(this);
         mRecentsWindowManagerRepository = RecentsWindowManager.REPOSITORY_INSTANCE.get(this);
         mSystemDecorationChangeObserver = SystemDecorationChangeObserver.getINSTANCE().get(this);
-        if (Utilities.ATLEAST_V) { // LC-Note: QuickSwitch compatibility!
+        // LC-Note: Some Android 15 builds lack the handler interface used by the constructor.
+        if (Utilities.ATLEAST_V && CompatibilityKt.isKeyGestureEventHandlerAvailable()) {
             mQuickstepKeyGestureEventsHandler = new QuickstepKeyGestureEventsManager(this);
         }
         mCoroutineDispatcher = ProductionDispatchers.INSTANCE.getMain();
