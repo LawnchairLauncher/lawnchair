@@ -1,6 +1,8 @@
 package app.lawnchair.deck
 
 import android.content.Context
+import android.content.pm.LauncherApps
+import android.os.UserHandle
 import android.util.Log
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.flowerpot.Flowerpot
@@ -9,18 +11,21 @@ import app.lawnchair.launcherNullable
 import app.lawnchair.util.categorizeAppsWithSystemAndGoogle
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.LauncherAppState
-import com.android.launcher3.LauncherSettings
+import com.android.launcher3.LauncherSettings.Favorites.CONTAINER_DESKTOP
+import com.android.launcher3.LauncherSettings.Favorites.DESKTOP_ICON_FLAG
+import com.android.launcher3.model.BgDataModel
 import com.android.launcher3.model.ItemInstallQueue
 import com.android.launcher3.model.ModelDbController
+import com.android.launcher3.model.ModelTaskController
+import com.android.launcher3.model.WorkspaceItemSpaceFinder
 import com.android.launcher3.model.data.AppInfo
 import com.android.launcher3.model.data.FolderInfo
 import com.android.launcher3.model.data.WorkspaceItemInfo
 import com.android.launcher3.provider.RestoreDbTask
 import com.android.launcher3.util.ApplicationInfoWrapper
-import com.android.launcher3.util.ComponentKey
-import com.android.launcher3.util.PackageManagerHelper
+import com.android.launcher3.util.Executors.MAIN_EXECUTOR
+import com.android.launcher3.util.IntArray
 import java.io.File
-import java.util.Locale
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
@@ -29,9 +34,8 @@ import kotlinx.coroutines.withContext
 
 class LawndeckManager(private val context: Context) {
 
-    // TODO
-
-    private val launcher = context.launcherNullable ?: LawnchairLauncher.instance?.launcher
+    // Pending package installs can outlive the launcher used for initial layout setup.
+    private val launcher by lazy { context.launcherNullable ?: LawnchairLauncher.instance?.launcher }
 
     suspend fun enableLawndeck(
         onProgress: ((String) -> Unit)? = null,
@@ -175,17 +179,15 @@ class LawndeckManager(private val context: Context) {
      *
      * @param packageName The package name of the newly installed app
      * @param user The user handle for the app
-     * @param modelWriter The ModelWriter to use for database operations (must be called from model thread)
-     * @param dataModel The BgDataModel to search for existing folders
+     * @param taskController The model task handling the package addition
      */
     fun addNewlyInstalledApp(
         packageName: String,
-        user: android.os.UserHandle,
-        modelWriter: com.android.launcher3.model.ModelWriter,
-        dataModel: com.android.launcher3.model.BgDataModel,
+        user: UserHandle,
+        taskController: ModelTaskController,
     ) {
         // Get app info from LauncherApps directly (app might not be in all apps list yet)
-        val launcherApps = context.getSystemService(android.content.pm.LauncherApps::class.java)
+        val launcherApps = context.getSystemService(LauncherApps::class.java)
             ?: return
         val activities = launcherApps.getActivityList(packageName, user)
         if (activities.isEmpty()) return
@@ -221,20 +223,12 @@ class LawndeckManager(private val context: Context) {
         }
 
         // Check if there's already a folder for this category on workspace
-        val existingFolder = findFolderByCategory(category, dataModel)
+        val existingFolder = findFolderByCategory(category, taskController.dataModel)
 
         if (existingFolder != null) {
-            // Add app to existing folder
             val workspaceItem = appInfo.makeWorkspaceItem(context) ?: return
-            existingFolder.add(workspaceItem)
-            // Update folder in database
-            modelWriter.addOrMoveItemInDatabase(
-                workspaceItem,
-                existingFolder.id,
-                0,
-                existingFolder.getContents().size % 4,
-                existingFolder.getContents().size / 4,
-            )
+            taskController.iconCache.getTitleAndIcon(workspaceItem, activityInfo, DESKTOP_ICON_FLAG)
+            addToFolder(existingFolder, workspaceItem, launcherApps, taskController)
         } else {
             // Single app in category, add directly to workspace
             // The app will be categorized properly when added
@@ -242,7 +236,62 @@ class LawndeckManager(private val context: Context) {
         }
     }
 
-    private fun findFolderByCategory(category: String, dataModel: com.android.launcher3.model.BgDataModel): FolderInfo? {
+    private fun addToFolder(
+        info: FolderInfo,
+        item: WorkspaceItemInfo,
+        launcherApps: LauncherApps,
+        taskController: ModelTaskController,
+    ) {
+        val dataModel = taskController.dataModel
+        MAIN_EXECUTOR.execute {
+            val inModel = synchronized(dataModel) { dataModel.itemsIdMap[info.id] === info }
+            val launcher = LawnchairLauncher.instance
+            val folder = if (inModel) launcher?.findFolderIcon(info.id)?.folder else null
+            val accepted = inModel && folder?.isDestroyed != true &&
+                (launcher?.isWorkspaceLoading != false || folder?.info === info)
+            if (accepted) {
+                item.rank = info.getContents().size
+                info.add(item)
+            }
+
+            taskController.model.enqueueInstallWhenLoaded {
+                val current = synchronized(dataModel) { dataModel.itemsIdMap[info.id] }
+                val enabled = launcherApps.isActivityEnabled(item.targetComponent, item.user)
+                if (accepted && (!enabled || current !== info)) {
+                    MAIN_EXECUTOR.execute { info.getContents().remove(item) }
+                }
+                if (!enabled) return@enqueueInstallWhenLoaded
+
+                when {
+                    accepted && current === info ->
+                        taskController.getModelWriter().addOrMoveItemInDatabase(item, info.id, 0, item.rank % 4, item.rank / 4)
+
+                    current is FolderInfo && current !== info && current.title?.toString() == info.title?.toString() ->
+                        addToFolder(current, item, launcherApps, taskController)
+
+                    else -> addToDesktop(item, taskController)
+                }
+            }
+        }
+    }
+
+    // The generic queue commits pending Undo actions and filters out system apps.
+    private fun addToDesktop(item: WorkspaceItemInfo, taskController: ModelTaskController) {
+        val dataModel = taskController.dataModel
+        val screens = synchronized(dataModel) {
+            val key = item.componentKey
+            if (dataModel.itemsIdMap.any { it.itemType == item.itemType && it.componentKey == key }) return
+            dataModel.itemsIdMap.collectWorkspaceScreens(context)
+        }
+        val idp = InvariantDeviceProfile.INSTANCE.get(context)
+        val finder = WorkspaceItemSpaceFinder(dataModel, idp, taskController.model)
+        val (screen, x, y) = finder.findSpaceForItem(screens, IntArray(), arrayListOf(), item.spanX, item.spanY, context)
+        item.rank = 0
+        taskController.getModelWriter().addItemToDatabase(item, CONTAINER_DESKTOP, screen, x, y)
+        taskController.scheduleCallbackTask { it.bindItemsAdded(listOf(item)) }
+    }
+
+    private fun findFolderByCategory(category: String, dataModel: BgDataModel): FolderInfo? {
         // Search through workspace items to find folder with matching category name
         synchronized(dataModel) {
             dataModel.itemsIdMap.forEach { item ->
