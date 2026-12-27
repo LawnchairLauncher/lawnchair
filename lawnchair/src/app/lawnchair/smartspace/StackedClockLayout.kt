@@ -221,6 +221,8 @@ private class StackedController(private val card: LinearLayout) :
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
+            // The date is nudged sideways, so its edges must not be cut off.
+            clipChildren = false
             addView(dateView, wrap())
             addView(bar, wrap())
             addView(weatherView, wrap())
@@ -228,6 +230,7 @@ private class StackedController(private val card: LinearLayout) :
         val stacked = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
+            clipChildren = false
             addView(time, wrap())
             addView(row, wrap())
         }
