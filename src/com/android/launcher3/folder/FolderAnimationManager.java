@@ -313,7 +313,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
             // (allow-widget-overlap off), via clipToOutline; the cover-mode morph
             // counter-scales the icon past the page, so lift it like the rest of
             // the chain below, or the icon's bottom is cut right before the hand-off.
-            private boolean mSwClipToOutline;
+            private boolean mShortcutsAndWidgetsClipToOutline;
 
             @Override
             public void onAnimationStart(Animator animator) {
@@ -325,7 +325,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
                 mContentClipToPadding = mContent.getClipToPadding();
                 mCellLayoutClipChildren = mCellLayout.getClipChildren();
                 mCellLayoutClipPadding = mCellLayout.getClipToPadding();
-                mSwClipToOutline = mCellLayout.getShortcutsAndWidgets().getClipToOutline();
+                mShortcutsAndWidgetsClipToOutline = mCellLayout.getShortcutsAndWidgets().getClipToOutline();
 
                 mFolder.setClipChildren(false);
                 mFolder.setClipToPadding(false);
@@ -355,7 +355,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
                 mContent.setClipToPadding(mContentClipToPadding);
                 mCellLayout.setClipChildren(mCellLayoutClipChildren);
                 mCellLayout.setClipToPadding(mCellLayoutClipPadding);
-                mCellLayout.getShortcutsAndWidgets().setClipToOutline(mSwClipToOutline);
+                mCellLayout.getShortcutsAndWidgets().setClipToOutline(mShortcutsAndWidgetsClipToOutline);
             }
         });
 

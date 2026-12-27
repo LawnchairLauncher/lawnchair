@@ -33,7 +33,7 @@ class FolderOpenCloseAnimationListener(val folder: Folder, val isOpening: Boolea
     // off), via clipToOutline; the cover-mode morph counter-scales the icon past the page, so
     // lift it like the rest of the chain below, or the icon's bottom is cut right before the
     // hand-off.
-    private var swClipToOutline = false
+    private var shortcutsAndWidgetsClipToOutline = false
     private var folderClipChildren = false
     private var folderClipToPadding = false
     private var contentClipChildren = false
@@ -51,7 +51,7 @@ class FolderOpenCloseAnimationListener(val folder: Folder, val isOpening: Boolea
             cellLayout = content.currentCellLayout
             cellLayoutClipChildren = cellLayout?.clipChildren ?: false
             cellLayoutClipPadding = cellLayout?.clipToPadding ?: false
-            swClipToOutline = cellLayout?.shortcutsAndWidgets?.clipToOutline ?: false
+            shortcutsAndWidgetsClipToOutline = cellLayout?.shortcutsAndWidgets?.clipToOutline ?: false
 
             clipChildren = false
             clipToPadding = false
@@ -84,7 +84,7 @@ class FolderOpenCloseAnimationListener(val folder: Folder, val isOpening: Boolea
             content.clipToPadding = contentClipToPadding
             cellLayout?.clipChildren = cellLayoutClipChildren
             cellLayout?.clipToPadding = cellLayoutClipPadding
-            cellLayout?.shortcutsAndWidgets?.clipToOutline = swClipToOutline
+            cellLayout?.shortcutsAndWidgets?.clipToOutline = shortcutsAndWidgetsClipToOutline
         }
     }
 }
