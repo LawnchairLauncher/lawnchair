@@ -73,8 +73,8 @@ fun AppDrawerPreferences(
         label = stringResource(id = R.string.app_drawer_label),
         backArrowVisible = !LocalIsExpandedScreen.current,
         modifier = modifier,
-    )
-    app.lawnchair.ui.popup.DrawerMenuItemSwitches() {
+    ) {
+        app.lawnchair.ui.popup.DrawerMenuItemSwitches()
         val drawerListAdapter = prefs.drawerList.getAdapter()
         Column {
             DrawerLayoutPreference(drawerListAdapter)
