@@ -124,8 +124,8 @@
     <string name="app_drawer_folder_settings">Uygulama çekmecesi klasörü</string>
     <string name="add_folder">Klasör oluştur</string>
     <string name="edit_folder">Klasörü düzenle</string>
-    <string name="enable_cover_mode">Enable cover mode</string>
-    <string name="disable_cover_mode">Disable cover mode</string>
+    <string name="enable_cover_mode">Cover mode</string>
+    <string name="enable_cover_mode_description">Tap to open first app, swipe up to open folder</string>
     <string name="launch_cover_app">Open cover app</string>
     <string name="add_label">Ekle</string>
     <string name="edit_label">Düzenle</string>
@@ -195,8 +195,8 @@
     <string name="smartspace_calendar_description">Gregoryen olmayan takvim sistemlerinde tarihin gösterilmesine izin ver</string>
     <string name="workspace_increase_max_grid_size_label">Maksimum ızgara boyutu sınırını artır</string>
     <string name="workspace_increase_max_grid_size_description">Ana ekrandaki izin verilen maksimum ızgara boyutunu 10 &#xd7; 10\'dan 20 &#xd7; 20\'ye yükseltin</string>
-    <string name="always_use_default_home_page_label">Always use default home page</string>
-    <string name="always_use_default_home_page_description">Open the default home page on launch, when swiping up on a home screen page, and when returning from other apps</string>
+    <string name="always_use_default_home_page_label">Her zaman varsayılan ana sayfayı kullan</string>
+    <string name="always_use_default_home_page_description">Uygulama başlatıldığında, ana ekran sayfasında yukarı kaydırıldığında ve diğer uygulamalardan geri dönüldüğünde varsayılan ana sayfayı aç</string>
     <string name="always_reload_icons_label">Simgeleri her zaman yeniden yükle</string>
     <string name="always_reload_icons_description">Avoid caching to reload icons immediately when theme or accent color changes</string>
     <string name="always_reload_icons_warning">Bu, simgelerin düzenli olarak yenilenmesine neden olarak performansı olumsuz etkileyecektir. Simge paketi düzenli olarak güncellenmiyorsa bu özelliği kapatın.</string>
@@ -332,7 +332,7 @@
     <string name="icon_shape_clipboard_import_error">Pano geçerli bir simge şekli içermiyor</string>
     <!-- Icon pack settings -->
     <string name="icon_pack">Simge paketi</string>
-    <string name="get_more_icon_packs">Get more icons</string>
+    <string name="get_more_icon_packs">Daha fazla simge edinin</string>
     <string name="themed_icons_system">Icons from supported apps</string>
     <string name="themed_icons_source_title">Themed icon pack</string>
     <string name="what_to_apply_first">What to apply first</string>
@@ -342,14 +342,14 @@
     <string name="enforce_themed_icons_title">Enforce themed icons</string>
     <string name="enforce_themed_icons_description">Restyle unsupported apps to match themed icons</string>
     <string name="themed_icon_title">Temalı simgeler</string>
-    <string name="themed_icons_description">Themes supported app icons to match your color scheme</string>
+    <string name="themed_icons_description">Temalar renk şemanıza uygun uygulama simgelerini destekler</string>
     <string name="themed_icons_off_label">Kapat</string>
     <string name="themed_icons_home_label">Ana ekran</string>
     <string name="themed_icons_home_and_drawer_label">Ana ekran ve uygulama çekmecesi</string>
     <string name="lawnicons_not_installed_description">Desteklenen bir simge paketi bulunamadı</string>
-    <string name="advanced_icon_settings_title">Advanced icon settings</string>
-    <string name="reshape_unthemed_icons_title">Reshape unthemed icons</string>
-    <string name="reshape_unthemed_icons_description">By adding a background</string>
+    <string name="advanced_icon_settings_title">Gelişmiş simge ayarları</string>
+    <string name="reshape_unthemed_icons_title">Temasız simgeleri yeniden şekillendir</string>
+    <string name="reshape_unthemed_icons_description">Arka plan ekleyerek</string>
     <!-- Fonts -->
     <string name="pref_fonts_add_fonts">Yazı tipleri ekle</string>
     <string name="pref_fonts_add_fonts_summary">OTF ve TTF yazı tipleri desteklenir</string>
@@ -587,9 +587,9 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">Ana ekranı döndür</string>
     <string name="home_screen_rotation_description">Cihaz döndürüldüğünde ana ekranın dönmesine izin ver</string>
-    <string name="pan_to_move_icon_label">Tilt to switch pages</string>
-    <string name="pan_to_move_icon_description">When moving items, tilt left for the previous page or right for the next page</string>
-    <string name="pan_to_move_sensitivity_label">Tilt sensitivity</string>
+    <string name="pan_to_move_icon_label">Sayfaları değiştirmek için eğ</string>
+    <string name="pan_to_move_icon_description">Öğeleri taşırken; önceki sayfaya geçmek için sola, sonraki sayfaya geçmek için sağa eğin</string>
+    <string name="pan_to_move_sensitivity_label">Eğme hassasiyeti</string>
     <string name="auto_updater_label">Güncellemeleri otomatik kontrol et</string>
     <string name="auto_updater_description">Hakkında ekranını açarken Deneysel güncellemeleri kontrol et</string>
     <string name="live_information_label">Canlı bilgi</string>
@@ -607,7 +607,7 @@
     <string name="feed_provider">Akış sağlayıcı</string>
     <string name="wallpaper_scrolling_label">Duvar kağıdını kaydır</string>
     <string name="wallpaper_depth_effect_label">Duvar kağıdı derinlik efekti</string>
-    <string name="wallpaper_depth_effect_description">Başlatıcının alanları arasında geçiş yaparken duvar kağıdını yakınlaştırın ve uzaklaştırın</string>
+    <string name="wallpaper_depth_effect_description">Zoom and blur the wallpaper when moving between areas of the launcher, like the app drawer and recents</string>
     <string name="show_sys_ui_scrim">Üst gölge</string>
     <string name="infinite_scrolling_label">Sonsuz kaydırma</string>
     <string name="infinite_scrolling_description">İlk ve son sayfalar arasında geçiş yapmak için kaydırın</string>
@@ -730,10 +730,10 @@
     <string name="folder_preview_bg_color_label">Simge arka plan rengi</string>
     <string name="max_folder_columns">Maksimum klasör sütunu</string>
     <string name="max_folder_rows">Maksimum klasör satırı</string>
-    <string name="folder_animation_speed_label">Folder animation speed</string>
-    <string name="folder_animation_speed_slow">Slow</string>
+    <string name="folder_animation_speed_label">Klasör animasyon hızı</string>
+    <string name="folder_animation_speed_slow">Yavaş</string>
     <string name="folder_animation_speed_default">Varsayılan</string>
-    <string name="folder_animation_speed_fast">Fast</string>
+    <string name="folder_animation_speed_fast">Hızlı</string>
     <!-- Quickstep settings -->
     <string name="quickswitch_ignored_warning">Lawnchair, Son Kullanılanlar ekranı sağlayıcısı olarak ayarlanmadığı için bu ayarlar göz ardı edilecektir</string>
     <string name="quickstep_incompatible">Uyumsuz sistem entegrasyonu</string>
@@ -864,5 +864,45 @@
     <string name="home_screen_all_views_removed_msg">Ana ekran temizlendi</string>
     <string name="lawnchair_actions">İşlemler</string>
     <string name="lawnchair_action_failed">İşlem tetiklenemedi</string>
+    <string name="more_options">Daha fazla</string>
+    <string name="back">Geri</string>
     <string name="please_wait">Lütfen bekleyin…</string>
+    <string name="glass_blur_label">Glass &amp; blur</string>
+    <string name="glass_blur_description">Liquid glass, blur, texture</string>
+    <string name="glass_blur_enable">Use glass &amp; blur</string>
+    <string name="glass_blur_unsupported">Glass &amp; blur needs Android 10 or newer. The default blur is used instead.</string>
+    <string name="glass_blur_style_label">Glass style</string>
+    <string name="glass_blur_style_standard">Standard blur</string>
+    <string name="glass_blur_style_liquid">Liquid glass</string>
+    <string name="glass_blur_style_liquid_note">Frosted glass with bright, lens-like edges</string>
+    <string name="glass_blur_radius">Blur radius</string>
+    <string name="glass_blur_max_opacity">Maximum opacity</string>
+    <string name="glass_blur_max_opacity_description">Each surface keeps its own color and opacity. Opaque ones are capped here so the blur shows through.</string>
+    <string name="glass_texture_enable">Advanced texture</string>
+    <string name="glass_texture_enable_description">Adds a fine grain over the glass</string>
+    <string name="glass_texture_intensity">Texture intensity</string>
+    <string name="glass_panels_label">Menus and panels</string>
+    <string name="glass_surface_sheets">Settings sheets and dialogs</string>
+    <string name="glass_surface_folders">Folders and folder icons</string>
+    <string name="glass_surface_dock">Dock background</string>
+    <string name="glass_surface_dock_description">Applies when Dock → Show background is on</string>
+    <string name="glass_surface_search">Search bars</string>
+    <string name="glass_surface_drawer">App drawer, recents and folders backdrop</string>
+    <string name="glass_surface_drawer_description">Off removes the blur behind them. The wallpaper zoom stays.</string>
+    <string name="glass_surface_popups">Popup menus and snackbars</string>
+    <string name="glass_surface_widgets">Widget picker</string>
+    <string name="glass_surface_wallpaper">Home screen wallpaper</string>
+    <string name="glass_surface_wallpaper_description">Keeps the wallpaper blurred behind icons and widgets</string>
+    <string name="glass_smoother_home_label">Smoother home screen blur</string>
+    <string name="glass_wallpaper_access_label">Allow wallpaper access</string>
+    <string name="glass_live_wallpaper_unsupported">This device can\'t blur behind the launcher, and a live wallpaper can\'t be copied to blur it without Shizuku. Turn on live wallpaper capture or choose a static wallpaper to use glass.</string>
+    <string name="glass_live_wallpaper_capture_label">Capture live wallpaper</string>
+    <string name="glass_live_wallpaper_capture_description">Uses Shizuku to copy the live wallpaper while the home screen is open, so glass can blur it. Uses more battery; a lower frame rate uses less.</string>
+    <string name="glass_live_wallpaper_fps_label">Live wallpaper frame rate</string>
+    <string name="glass_live_wallpaper_fps_display">Match display</string>
+    <string name="glass_live_wallpaper_fps_value">%1$d fps</string>
+    <string name="glass_live_wallpaper_capture_no_shizuku">Needs Shizuku. Install and start Shizuku, then come back.</string>
+    <string name="glass_wallpaper_access_required_description">This device can\'t blur behind the launcher, so Lawnchair blurs a copy of your wallpaper itself. Glass needs this access to blur. Live wallpapers can\'t be blurred</string>
+    <string name="glass_smoother_home_description">Allow wallpaper access so Lawnchair blurs your wallpaper once itself, instead of the system blurring it on every frame. Live wallpapers keep the system blur</string>
+    <string name="glass_blur_system_note">The home screen surfaces blur the wallpaper through the system compositor. Where it can\'t blur, Lawnchair blurs a copy of your wallpaper itself. Battery saver turns blur off; the surfaces then use a solid tint.</string>
 </resources>
