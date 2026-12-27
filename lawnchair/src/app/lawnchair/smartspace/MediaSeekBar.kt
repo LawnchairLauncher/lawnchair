@@ -84,8 +84,7 @@ private class MediaSeekBar(context: Context, private val title: TextView) : View
         super.onDetachedFromWindow()
     }
 
-    private fun duration() =
-        controller?.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+    private fun duration() = controller?.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
 
     private fun refresh() {
         val tracking = runCatching { listener(context).tracking }.getOrNull()
@@ -151,10 +150,12 @@ private class MediaSeekBar(context: Context, private val title: TextView) : View
                 parent.requestDisallowInterceptTouchEvent(true)
                 dragged = fraction
             }
+
             MotionEvent.ACTION_UP -> {
                 controller?.transportControls?.seekTo((duration() * fraction).toLong())
                 dragged = null
             }
+
             MotionEvent.ACTION_CANCEL -> dragged = null
         }
         invalidate()
