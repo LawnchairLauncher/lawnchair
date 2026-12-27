@@ -46,8 +46,8 @@ fun DrawerSearchPreference(
 
     val showDrawerSearchBar = !prefs2.hideAppDrawerSearchBar.getAdapter()
     val hiddenApps = prefs2.hiddenApps.getAdapter().state.value
-    val userCache = remember { UserCache.INSTANCE.get(context) }
-    val hasPrivateSpace by produceState(userCache.hasPrivateSpace()) {
+    val hasPrivateSpace by produceState(initialValue = false) {
+        val userCache = UserCache.INSTANCE.get(context)
         // The cache is filled on this executor, which may not have happened yet
         value = withContext(MODEL_EXECUTOR.asCoroutineDispatcher()) { userCache.hasPrivateSpace() }
     }
