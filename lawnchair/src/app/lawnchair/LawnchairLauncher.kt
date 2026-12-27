@@ -279,7 +279,6 @@ class LawnchairLauncher : QuickstepLauncher() {
         }
 
         // Handle update from version 12 Alpha 4 to version 12 Alpha 5.
-        
 
         colorScheme = themeProvider.colorScheme
 
