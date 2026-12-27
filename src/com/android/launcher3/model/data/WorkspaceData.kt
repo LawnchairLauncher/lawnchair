@@ -206,7 +206,9 @@ sealed class WorkspaceData : Iterable<ItemInfo> {
                 }
             }
             itemScreens.forEach { screenId ->
-                if (!merged.contains(screenId)) {
+                if (screenId == Workspace.FIRST_SCREEN_ID && !merged.contains(screenId)) {
+                    merged.add(0, screenId)
+                } else if (!merged.contains(screenId)) {
                     merged.add(screenId)
                 }
             }
