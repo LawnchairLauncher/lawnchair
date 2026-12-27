@@ -84,6 +84,8 @@ class ThemedPackOnlyTest {
             prefs.forceIconMonochrome.set(previousEnforce)
             prefs.themedIconPackPackage.set(previousPack)
             prefs.themedIcons.set(previousTheming)
+            // Wait for pending SharedPreferences.apply() writes before instrumentation exits.
+            assertTrue(prefs.sp.edit().commit())
         }
     }
 
