@@ -12,13 +12,13 @@ import android.view.ViewTreeObserver
 import android.widget.LinearLayout
 import android.widget.TextClock
 import android.widget.TextView
+import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.constraintlayout.widget.ConstraintLayout
 import app.lawnchair.smartspace.model.SmartspaceTimeFormat
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
@@ -35,6 +35,7 @@ fun applyStackedLayout(card: LinearLayout) {
     val controller = StackedController(card)
     card.addOnAttachStateChangeListener(controller)
     controller.update()
+    if (card.findViewById<View>(R.id.date) == null) addMediaSeekBar(card)
 }
 
 private class StackedController(private val card: LinearLayout) :
@@ -53,6 +54,7 @@ private class StackedController(private val card: LinearLayout) :
 
     private var column: LinearLayout? = null
     private var clock: TextClock? = null
+    private var line: LinearLayout? = null
     private val smallWeather = weatherText?.textSize ?: 0f
     private var divider: TextView? = null
     private var dateParams: ViewGroup.LayoutParams? = null
@@ -95,8 +97,8 @@ private class StackedController(private val card: LinearLayout) :
         clock?.let {
             val pattern = when (options.timeFormat) {
                 is SmartspaceTimeFormat.TwelveHourFormat -> "h:mm a"
-                is SmartspaceTimeFormat.TwentyFourHourFormat -> "H:mm"
-                else -> if (DateFormat.is24HourFormat(card.context)) "H:mm" else "h:mm a"
+                is SmartspaceTimeFormat.TwentyFourHourFormat -> "HH:mm"
+                else -> if (DateFormat.is24HourFormat(card.context)) "HH:mm" else "h:mm a"
             }
             if (it.format12Hour?.toString() != pattern) {
                 it.format12Hour = pattern
@@ -109,7 +111,22 @@ private class StackedController(private val card: LinearLayout) :
             }
         }
         show(dateView, options.showDate)
-        divider?.let { show(it, options.showDate && !weatherText?.text.isNullOrEmpty()) }
+
+        // Without the clock, the date sits in the middle with the weather under it.
+        val vertical = !options.showTime
+        line?.let {
+            val wanted = if (vertical) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+            if (it.orientation != wanted) it.orientation = wanted
+        }
+        val size = TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_SP,
+            if (vertical) 26f else 20f,
+            card.resources.displayMetrics,
+        )
+        if (dateView.textSize != size) dateView.setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
+        divider?.let {
+            show(it, !vertical && options.showDate && !weatherText?.text.isNullOrEmpty())
+        }
         return true
     }
 
@@ -123,7 +140,8 @@ private class StackedController(private val card: LinearLayout) :
         val text = weatherText ?: return
         val metrics = card.resources.displayMetrics
         val medium = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 17f, metrics)
-        val size = if (applied) dateView.textSize else maxOf(medium, smallWeather)
+        val large = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 19f, metrics)
+        val size = if (applied) large else maxOf(medium, smallWeather)
         if (text.textSize != size) text.setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
         if (text.typeface != mediumFont) text.typeface = mediumFont
         if (text.currentTextColor != dateView.currentTextColor) {
@@ -164,7 +182,7 @@ private class StackedController(private val card: LinearLayout) :
         parent.visibility = View.GONE
         dateView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
 
-        val line = LinearLayout(context).apply {
+        val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             addView(dateView, wrap())
@@ -173,20 +191,21 @@ private class StackedController(private val card: LinearLayout) :
         }
         val stacked = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
+            gravity = Gravity.CENTER
             addView(time, wrap())
-            addView(line, wrap())
+            addView(row, wrap())
         }
         card.addView(
             stacked,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
             ),
         )
         clock = time
         divider = bar
         column = stacked
+        line = row
     }
 
     private fun unstack() {
@@ -204,6 +223,7 @@ private class StackedController(private val card: LinearLayout) :
         parent.visibility = View.VISIBLE
         dateView.visibility = View.VISIBLE
         column = null
+        line = null
         clock = null
         divider = null
     }

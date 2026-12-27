@@ -111,14 +111,17 @@ class IcuDateTextView @JvmOverloads constructor(
         return formatter
     }
 
-    private fun timePattern() = context.getString(
-        when {
-            dateTimeOptions.timeFormat is SmartspaceTimeFormat.TwelveHourFormat -> R.string.smartspace_icu_date_pattern_gregorian_time_12h
-            dateTimeOptions.timeFormat is SmartspaceTimeFormat.TwentyFourHourFormat -> R.string.smartspace_icu_date_pattern_gregorian_time
-            is24HourFormat(context) -> R.string.smartspace_icu_date_pattern_gregorian_time
-            else -> R.string.smartspace_icu_date_pattern_gregorian_time_12h
-        },
-    )
+    private fun timePattern(): String {
+        val format = dateTimeOptions.timeFormat
+        val use24Hour = format is SmartspaceTimeFormat.TwentyFourHourFormat ||
+            (format !is SmartspaceTimeFormat.TwelveHourFormat && is24HourFormat(context))
+        // "HH" keeps the leading zero, as in 01:23.
+        return if (use24Hour) {
+            "HHmm"
+        } else {
+            context.getString(R.string.smartspace_icu_date_pattern_gregorian_time_12h)
+        }
+    }
 
     private fun createLunarFormatter(): FormatterFunction {
         var format: String
