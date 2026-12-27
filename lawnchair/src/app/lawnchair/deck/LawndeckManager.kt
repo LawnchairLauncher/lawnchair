@@ -18,6 +18,7 @@ import com.android.launcher3.model.data.WorkspaceItemInfo
 import com.android.launcher3.provider.RestoreDbTask
 import com.android.launcher3.util.ApplicationInfoWrapper
 import com.android.launcher3.util.ComponentKey
+import com.android.launcher3.util.Executors.MAIN_EXECUTOR
 import com.android.launcher3.util.PackageManagerHelper
 import java.io.File
 import java.util.Locale
@@ -224,17 +225,20 @@ class LawndeckManager(private val context: Context) {
         val existingFolder = findFolderByCategory(category, dataModel)
 
         if (existingFolder != null) {
-            // Add app to existing folder
             val workspaceItem = appInfo.makeWorkspaceItem(context) ?: return
-            existingFolder.add(workspaceItem)
-            // Update folder in database
+            val rank = synchronized(dataModel) {
+                dataModel.itemsIdMap.count { it.container == existingFolder.id }
+            }
+            workspaceItem.rank = rank
             modelWriter.addOrMoveItemInDatabase(
                 workspaceItem,
                 existingFolder.id,
                 0,
-                existingFolder.getContents().size % 4,
-                existingFolder.getContents().size / 4,
+                rank % 4,
+                rank / 4,
             )
+            // Adding to a bound folder can notify its views synchronously.
+            MAIN_EXECUTOR.execute { existingFolder.add(workspaceItem) }
         } else {
             // Single app in category, add directly to workspace
             // The app will be categorized properly when added
