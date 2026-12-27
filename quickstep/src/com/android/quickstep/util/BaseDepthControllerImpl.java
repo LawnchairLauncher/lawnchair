@@ -51,6 +51,8 @@ import com.android.launcher3.util.MultiPropertyFactory;
 import com.android.launcher3.util.MultiPropertyFactory.MultiProperty;
 import com.android.systemui.shared.system.BlurUtils;
 
+import app.lawnchair.blur.GlassPowerSave;
+import app.lawnchair.blur.GlassSurface;
 import app.lawnchair.theme.blur.BlurTokens;
 import app.lawnchair.theme.blur.GlassDrawable;
 import app.lawnchair.theme.blur.HomeBackdrop;
@@ -111,6 +113,11 @@ public class BaseDepthControllerImpl implements BaseDepthController {
      * folders, widget picker or recents. The wallpaper zoom stays.
      */
     private final boolean mDepthBlurEnabled;
+    /**
+     * LC: Whether the depth blur falls back to the cached backdrop without compositor blur:
+     * Glass & blur's drawer surface. Upstream has no drawer blur without the compositor.
+     */
+    private final boolean mDepthFallback;
     protected final WallpaperManager mWallpaperManager;
     protected boolean mCrossWindowBlursEnabled;
 
@@ -168,6 +175,7 @@ public class BaseDepthControllerImpl implements BaseDepthController {
         }
         mHomeWallpaperBlurRadius = BlurTokens.homeWallpaperBlurRadius(activity);
         mDepthBlurEnabled = BlurTokens.isDepthBlurEnabled(activity);
+        mDepthFallback = BlurTokens.isGlass(activity, GlassSurface.DRAWER);
         mWallpaperManager = activity.getSystemService(WallpaperManager.class);
 
         MultiPropertyFactory<BaseDepthControllerImpl> depthProperty =
@@ -266,6 +274,18 @@ public class BaseDepthControllerImpl implements BaseDepthController {
     }
 
     /**
+     * LC: API 29 has neither window blur nor wallpaper zoom, so only the cached backdrop follows
+     * the depth there, for Glass & blur's drawer surface.
+     */
+    protected void applyBackdropDepthOnly() {
+        float depth = isDepthEffectEnabled() ? mDepth : 0f;
+        float blurAmount = enableScalingRevealHomeAnimation() ? mapDepthToBlur(depth) : depth;
+        boolean blur = mDepthFallback && mDepthBlurEnabled && !mPauseBlurs
+                && !mLauncher.getScrimView().isFullyOpaque() && !GlassPowerSave.isOn(mLauncher);
+        HomeBackdrop.onDepthBlur(blur ? blurAmount : 0f);
+    }
+
+    /**
      * Applies depth and blur to the launcher.
      *
      * @param transaction      optional Surface to apply to the blur to.
@@ -315,9 +335,15 @@ public class BaseDepthControllerImpl implements BaseDepthController {
         }
 
         int previousBlur = mCurrentBlur;
-        boolean canBlur = BlurUtils.supportsBlursOnWindows() && mCrossWindowBlursEnabled
-                && !hasOpaqueBg && !mPauseBlurs;
-        int depthBlur = canBlur && mDepthBlurEnabled ? (int) (blurAmount * mMaxBlurRadius) : 0;
+        boolean windowBlur = BlurUtils.supportsBlursOnWindows() && mCrossWindowBlursEnabled;
+        boolean canBlur = windowBlur && !hasOpaqueBg && !mPauseBlurs;
+        // LC: Without compositor blur, Glass & blur's drawer surface still blurs: the cached
+        // backdrop draws the wallpaper and RenderEffect (API 31+) the icons. Battery saver
+        // turns it off, like it does the compositor blur.
+        boolean fallbackBlur = !windowBlur && mDepthFallback && !hasOpaqueBg && !mPauseBlurs
+                && !GlassPowerSave.isOn(mLauncher);
+        int depthBlur = (canBlur || fallbackBlur) && mDepthBlurEnabled
+                ? (int) (blurAmount * mMaxBlurRadius) : 0;
         // LC: Keep the home wallpaper blurred. Skip it while an app is behind the launcher, or
         // the app would be blurred too.
         // The launcher's own blurred wallpaper copy replaces it when ready; see HomeBackdrop.
@@ -326,7 +352,7 @@ public class BaseDepthControllerImpl implements BaseDepthController {
         // LC: The backdrop fades in its blurred wallpaper with the depth instead of the
         // compositor blurring behind the drawer on every frame. Icons keep their RenderEffect.
         // Same gates as the compositor blur: battery saver, paused blurs and an opaque scrim.
-        HomeBackdrop.onDepthBlur(canBlur && mDepthBlurEnabled ? blurAmount : 0f);
+        HomeBackdrop.onDepthBlur((canBlur || fallbackBlur) && mDepthBlurEnabled ? blurAmount : 0f);
         int windowDepthBlur = HomeBackdrop.drawsDepthBlur() ? 0 : depthBlur;
         int newBlur = Math.max(windowDepthBlur, homeBlur);
         int delta = Math.abs(newBlur - previousBlur);

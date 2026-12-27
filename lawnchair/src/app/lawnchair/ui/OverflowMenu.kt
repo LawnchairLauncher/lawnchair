@@ -10,9 +10,11 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import app.lawnchair.ui.preferences.components.layout.ClickableIcon
+import com.android.launcher3.R
 
 @Composable
 fun OverflowMenu(
@@ -27,6 +29,7 @@ fun OverflowMenu(
     ) {
         ClickableIcon(
             imageVector = Icons.Rounded.MoreVert,
+            contentDescription = stringResource(R.string.more_options),
             onClick = { showMenu.value = true },
         )
         DropdownMenu(

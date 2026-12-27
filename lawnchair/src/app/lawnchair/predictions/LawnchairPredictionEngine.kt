@@ -19,6 +19,7 @@ import com.android.launcher3.Utilities
 import com.android.launcher3.model.BgDataModel
 import com.android.launcher3.model.WidgetItem
 import com.android.launcher3.pm.UserCache
+import com.android.launcher3.util.ComponentKey
 
 /**
  * Compiles ranked store keys into [AppTarget] lists for all-apps and widget predictions. Holds
@@ -33,7 +34,7 @@ class LawnchairPredictionEngine(
 
     /**
      * Compiles a ranked list of store keys into resolved [AppTarget] entries, filtering out
-     * excluded keys and unresolvable activities.
+     * excluded keys, apps that are hidden from the app drawer and unresolvable activities.
      *
      * @param ranked Store keys sorted by highest priority.
      * @param count Maximum number of targets to return.
@@ -46,6 +47,7 @@ class LawnchairPredictionEngine(
         excludedKeys: Set<String> = emptySet(),
     ): List<AppTarget> {
         val launcherApps = context.getSystemService(LauncherApps::class.java)
+        val hiddenApps = prefs2.hiddenApps.firstCached()
         return buildList(count) {
             ranked.forEach { key ->
                 if (size == count) return@buildList
@@ -54,12 +56,11 @@ class LawnchairPredictionEngine(
                 val componentName = ComponentName(parsedKey.packageName, parsedKey.className)
                 val storeKey = toStoreKey(componentName, parsedKey.user)
                 if (storeKey in excludedKeys) return@forEach
+                if (ComponentKey(componentName, parsedKey.user).toString() in hiddenApps) return@forEach
 
                 try {
-                    launcherApps?.resolveActivity(
-                        android.content.Intent().setComponent(componentName),
-                        parsedKey.user,
-                    ) ?: return@forEach
+                    val activities = launcherApps?.getActivityList(parsedKey.packageName, parsedKey.user)
+                    if (activities?.any { it.componentName == componentName } != true) return@forEach
                 } catch (_: Exception) {
                     return@forEach
                 }
@@ -235,6 +236,8 @@ class LawnchairPredictionEngine(
     private fun parseStoreKey(key: String): ParsedStoreKey? {
         val parts = PredictionAppKey.parse(key) ?: return null
         val user = resolveUserToken(parts.userToken) ?: return null
+        // Suggestions are also visible while the private space is locked.
+        if (userCache.getUserInfo(user).isPrivate) return null
         return ParsedStoreKey(parts.packageName, parts.className, user)
     }
 

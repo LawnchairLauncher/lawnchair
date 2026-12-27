@@ -16,12 +16,10 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import androidx.cardview.widget.CardView
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.LifecycleOwner
 import app.lawnchair.data.wallpaper.Wallpaper
 import app.lawnchair.data.wallpaper.model.WallpaperViewModel
 import app.lawnchair.launcher
 import app.lawnchair.util.decodeSampledBitmapFromFile
-import app.lawnchair.util.observeOnce
 import app.lawnchair.views.component.IconFrame
 import com.android.launcher3.R
 import com.android.launcher3.util.Themes
@@ -30,6 +28,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -40,9 +39,10 @@ class WallpaperCarouselView @JvmOverloads constructor(
 ) : LinearLayout(context, attrs, defStyleAttr) {
 
     private val launcher = context.launcher
-    private val viewModel = WallpaperViewModel(launcher.application)
+    private val viewModel = WallpaperViewModel.INSTANCE.get(context)
     private val deviceProfile = launcher.deviceProfile
     private var currentItemIndex = 0
+    private var selectedWallpaperId: Long? = null
     private val iconFrame = IconFrame(context).apply {
         setIcon(R.drawable.ic_tick)
         setBackgroundWithRadius(Themes.getColorAccent(context), 100F)
@@ -57,15 +57,21 @@ class WallpaperCarouselView @JvmOverloads constructor(
     }
 
     private fun observeWallpapers() {
-        viewModel.wallpapers.observeOnce(context as LifecycleOwner) { wallpapers ->
-            visibility = if (wallpapers.isEmpty()) GONE else VISIBLE
-            loadingView.visibility = if (wallpapers.isEmpty()) GONE else VISIBLE
-            if (wallpapers.isNotEmpty()) displayWallpapers(wallpapers)
+        viewModel.loadTopWallpapers()
+        viewScope.launch {
+            // Stay visible while loading: the popup is positioned for the height it has when it opens.
+            viewModel.wallpapers.filterNotNull().collect { wallpapers ->
+                visibility = if (wallpapers.isEmpty()) GONE else VISIBLE
+                loadingView.visibility = if (wallpapers.isEmpty()) GONE else VISIBLE
+                if (wallpapers.isNotEmpty()) displayWallpapers(wallpapers)
+            }
         }
     }
 
     private fun displayWallpapers(wallpapers: List<Wallpaper>) {
         removeAllViews()
+        // Setting a wallpaper changes the order, the selection stays on the same one
+        currentItemIndex = wallpapers.indexOfFirst { it.id == selectedWallpaperId }.coerceAtLeast(0)
         val totalWidth = calculateTotalWidth()
         val firstItemWidth = totalWidth * 0.4
         val itemWidth = calculateItemWidth(totalWidth, wallpapers.size, firstItemWidth)
@@ -107,6 +113,7 @@ class WallpaperCarouselView @JvmOverloads constructor(
 
             setOnTouchListener { _, _ ->
                 if (index != currentItemIndex) {
+                    selectedWallpaperId = wallpaper.id
                     animateWidthTransition(index, firstItemWidth, itemWidth)
                 } else {
                     setWallpaper(wallpaper)
@@ -174,7 +181,8 @@ class WallpaperCarouselView @JvmOverloads constructor(
             } finally {
                 withContext(Dispatchers.Main) {
                     currentCardView.removeView(spinner)
-                    addIconFrameToCenter(currentCardView)
+                    // The cards can be new ones by now
+                    addIconFrameToCenter()
                 }
             }
         }
@@ -187,7 +195,7 @@ class WallpaperCarouselView @JvmOverloads constructor(
         }
     }
 
-    private fun addIconFrameToCenter(cardView: CardView? = getChildAt(currentItemIndex) as CardView) {
+    private fun addIconFrameToCenter(cardView: CardView? = getChildAt(currentItemIndex) as? CardView) {
         (iconFrame.parent as? ViewGroup)?.removeView(iconFrame)
         cardView?.addView(
             iconFrame,

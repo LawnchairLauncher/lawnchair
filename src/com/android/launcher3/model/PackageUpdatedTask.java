@@ -463,13 +463,12 @@ public class PackageUpdatedTask implements ModelUpdateTask {
             }
             taskController.bindUpdatedWidgets(dataModel);
             
-            // If deck layout is enabled, add newly installed apps to workspace with categorization
+            // LC-Note: Deck installs use the model for both folder and fallback placement.
             PreferenceManager2 pref2 = PreferenceManager2.INSTANCE.get(context);
             if (PreferenceCacheExtensionsKt.firstCached(pref2.getDeckLayout())) {
                 LawndeckManager deckManager = new LawndeckManager(context);
-                ModelWriter modelWriter = taskController.getModelWriter();
                 for (int i = 0; i < packageCount; i++) {
-                    deckManager.addNewlyInstalledApp(packages[i], mUser, modelWriter, dataModel);
+                    deckManager.addNewlyInstalledApp(packages[i], mUser, taskController);
                 }
             }
         }

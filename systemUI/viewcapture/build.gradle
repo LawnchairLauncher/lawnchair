@@ -7,7 +7,7 @@ android {
     namespace = "com.android.app.viewcapture"
     testNamespace = "com.android.app.viewcapture.test"
     defaultConfig {
-        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     sourceSets {
@@ -24,7 +24,7 @@ android {
         }
     }
     lint {
-        abortOnError false
+        abortOnError = false
     }
 
 }

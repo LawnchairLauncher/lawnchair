@@ -16,8 +16,14 @@
 
 package app.lawnchair.blur
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
+import android.os.PowerManager
 import android.view.View
+import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -28,9 +34,15 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import app.lawnchair.LawnchairApp
 import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
+import app.lawnchair.theme.blur.GlassDrawable
+import app.lawnchair.theme.blur.HomeBackdrop
+import app.lawnchair.util.FileAccessManager
+import app.lawnchair.util.FileAccessState
 import dev.blurengine.mrsluffy.compose.blurSurface
 import kotlin.random.Random
 
@@ -82,15 +94,116 @@ fun PreferenceManager.isGlassSurfaceEnabled(surface: GlassSurface): Boolean = wh
 }
 
 /**
- * Launcher surfaces blur through the window compositor (BackgroundBlurDrawable and window
- * background blur), which needs API 31. Below that they keep their normal drawables, so the
- * opacity caps and clear layers that assume a blur behind them don't apply either.
+ * Launcher surfaces blur through the window compositor on API 31+. When it can't (API 29 and 30,
+ * or a device with window blur off), they fall back to the launcher's own blurred wallpaper copy
+ * (HomeBackdrop), plus a library blur of the launcher content behind floating surfaces.
  */
 val isLauncherGlassSupported: Boolean
-    get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
 
-/** Whether [surface] can be glass on this device: settings sheets from API 29, the rest from 31. */
-fun isGlassSupported(surface: GlassSurface): Boolean = if (surface == GlassSurface.SHEETS) isGlassBlurSupported else isLauncherGlassSupported
+/**
+ * Whether launcher glass has a way to blur: the window compositor, or the cached wallpaper copy,
+ * which needs wallpaper access for a static wallpaper and a Shizuku capture for a live one.
+ * Without either (API 29 and 30, or a ROM without window blur or
+ * with it turned off in developer options, and no access) the surfaces keep their normal
+ * drawables, so the opacity caps and clear layers that assume a blur behind them don't apply.
+ */
+fun canBlurLauncherSurfaces(): Boolean = hasCompositorBlur() ||
+    if (isLiveWallpaper()) LiveWallpaperCapture.canCapture(LawnchairApp.instance) else hasWallpaperAccess()
+
+/**
+ * Whether the wallpaper is live. A live wallpaper animates in its own window and can't be read as
+ * an image, so without the compositor only a Shizuku capture can blur it (LiveWallpaperCapture).
+ * Cached for a moment: lookups happen while views inflate.
+ */
+fun isLiveWallpaper(refresh: Boolean = false): Boolean {
+    val now = android.os.SystemClock.uptimeMillis()
+    if (refresh || now - liveWallpaperCheckedAt > LIVE_WALLPAPER_CACHE_MS) {
+        liveWallpaper = try {
+            android.app.WallpaperManager.getInstance(LawnchairApp.instance).wallpaperInfo != null
+        } catch (t: Throwable) {
+            false
+        }
+        liveWallpaperCheckedAt = now
+    }
+    return liveWallpaper
+}
+
+@Volatile private var liveWallpaper = false
+
+@Volatile private var liveWallpaperCheckedAt = Long.MIN_VALUE / 2
+private const val LIVE_WALLPAPER_CACHE_MS = 2_000L
+
+/**
+ * Whether the window compositor can blur behind the launcher. Battery saver turns it off only for
+ * a while, and the surfaces show their plain tint meanwhile, so it counts as available then.
+ */
+fun hasCompositorBlur(): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
+    val app = LawnchairApp.instance
+    val wm = app.getSystemService(WindowManager::class.java) ?: return false
+    return wm.isCrossWindowBlurEnabled || (GlassPowerSave.isOn(app) && HomeBackdrop.deviceHasWindowBlur(app))
+}
+
+private fun hasWallpaperAccess(): Boolean = FileAccessManager.getInstance(LawnchairApp.instance)
+    .wallpaperAccessState.value == FileAccessState.Full
+
+/** Whether [surface] can be glass on this device: settings sheets from API 29, the rest also need a blur. */
+fun isGlassSupported(surface: GlassSurface): Boolean = if (surface == GlassSurface.SHEETS) {
+    isGlassBlurSupported
+} else {
+    isLauncherGlassSupported && canBlurLauncherSurfaces()
+}
+
+/**
+ * Battery saver state, which turns every glass blur off (the surfaces keep a plain tint). The
+ * system compositor follows it on its own; the in-app fallback reads it here. Main thread.
+ */
+object GlassPowerSave {
+    @Volatile
+    private var on = false
+    private var registered = false
+
+    @JvmStatic
+    fun isOn(context: Context): Boolean {
+        if (!registered) register(context.applicationContext)
+        return on
+    }
+
+    private fun register(app: Context) {
+        registered = true
+        val power = app.getSystemService(PowerManager::class.java) ?: return
+        on = power.isPowerSaveMode
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                val now = power.isPowerSaveMode
+                if (now == on) return
+                on = now
+                // API 31+ also hears it from the cross-window blur listener; this covers 29 and 30.
+                GlassDrawable.invalidateGlassHosts()
+                HomeBackdrop.notifyWindowBlurChanged()
+            }
+        }
+        ContextCompat.registerReceiver(
+            app,
+            receiver,
+            IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
+            ContextCompat.RECEIVER_EXPORTED,
+        )
+    }
+}
+
+/**
+ * Whether glass should use the in-app fallback right now: the compositor can't blur behind the
+ * window (API 29 and 30, window blur unsupported or turned off in developer options), and battery
+ * saver is off. With battery saver on, surfaces keep a plain tint instead.
+ */
+fun useGlassFallback(context: Context): Boolean {
+    if (GlassPowerSave.isOn(context)) return false
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+    val wm = context.getSystemService(WindowManager::class.java)
+    return wm?.isCrossWindowBlurEnabled != true
+}
 
 /** Non-Compose lookup, for Launcher3 views. */
 fun PreferenceManager.glassConfigFor(surface: GlassSurface): GlassBlurConfig? {

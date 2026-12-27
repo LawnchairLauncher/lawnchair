@@ -29,6 +29,7 @@ import com.android.launcher3.Flags;
 import com.android.launcher3.Launcher;
 import com.android.launcher3.LauncherState;
 import com.android.launcher3.R;
+import com.android.launcher3.Utilities;
 import com.android.launcher3.views.ActivityContext;
 import com.android.launcher3.views.ScrimColors;
 import com.android.quickstep.util.BaseDepthControllerImpl;
@@ -37,6 +38,7 @@ import com.android.systemui.shared.system.InteractionJankMonitorWrapper;
 import java.util.concurrent.TimeUnit;
 
 import app.lawnchair.theme.blur.BlurTokens;
+import app.lawnchair.theme.blur.HomeBackdrop;
 import app.lawnchair.util.LawnchairUtilsKt;
 
 /**
@@ -185,7 +187,11 @@ public class AllAppsState extends LauncherState {
         // (Glass & blur's drawer surface off) its icons would show through sharp, so hide it.
         return launcher.getDeviceProfile().getDeviceProperties().isTablet()
                 || (Flags.allAppsSheetForHandheld() && Flags.allAppsBlur()
-                        && BlurTokens.isDepthBlurEnabled(launcher));
+                        && BlurTokens.isDepthBlurEnabled(launcher)
+                        // Below API 31 the icons can't be blurred (no RenderEffect), so with the
+                        // cached backdrop as the drawer blur they would show through sharp.
+                        && (Utilities.ATLEAST_S || HomeBackdrop.current() == null
+                                || !HomeBackdrop.current().getCoversDepth()));
     }
 
     @Override
