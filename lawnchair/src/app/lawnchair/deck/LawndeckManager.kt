@@ -176,7 +176,7 @@ class LawndeckManager(private val context: Context) {
      *
      * @param packageName The package name of the newly installed app
      * @param user The user handle for the app
-     * @param modelWriter The ModelWriter to use for database operations (must be called from model thread)
+     * @param modelWriter The ModelWriter that schedules database operations on the model thread
      * @param dataModel The BgDataModel to search for existing folders
      */
     fun addNewlyInstalledApp(
@@ -226,19 +226,31 @@ class LawndeckManager(private val context: Context) {
 
         if (existingFolder != null) {
             val workspaceItem = appInfo.makeWorkspaceItem(context) ?: return
-            val rank = synchronized(dataModel) {
-                dataModel.itemsIdMap.count { it.container == existingFolder.id }
+            MAIN_EXECUTOR.execute {
+                // The folder may have collapsed while this install was waiting for the UI.
+                val launcher = LawnchairLauncher.instance
+                val folder = launcher?.findFolderIcon(existingFolder.id)?.folder
+                if (
+                    folder?.isDestroyed == true ||
+                    (launcher?.isWorkspaceLoading == false && folder?.info !== existingFolder) ||
+                    synchronized(dataModel) { dataModel.itemsIdMap[existingFolder.id] !== existingFolder }
+                ) {
+                    ItemInstallQueue.INSTANCE.get(context).queueItem(packageName, user)
+                    return@execute
+                }
+
+                // Publish the child before queuing its write so collapse and later installs see it.
+                val rank = existingFolder.getContents().size
+                workspaceItem.rank = rank
+                existingFolder.add(workspaceItem)
+                modelWriter.addOrMoveItemInDatabase(
+                    workspaceItem,
+                    existingFolder.id,
+                    0,
+                    rank % 4,
+                    rank / 4,
+                )
             }
-            workspaceItem.rank = rank
-            modelWriter.addOrMoveItemInDatabase(
-                workspaceItem,
-                existingFolder.id,
-                0,
-                rank % 4,
-                rank / 4,
-            )
-            // Adding to a bound folder can notify its views synchronously.
-            MAIN_EXECUTOR.execute { existingFolder.add(workspaceItem) }
         } else {
             // Single app in category, add directly to workspace
             // The app will be categorized properly when added
