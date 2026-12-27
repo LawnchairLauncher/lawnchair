@@ -81,8 +81,8 @@ fun HomeScreenPreferences(
         label = stringResource(id = R.string.home_screen_label),
         backArrowVisible = !LocalIsExpandedScreen.current,
         modifier = modifier,
-    )
-    app.lawnchair.ui.popup.HomeMenuItemSwitches() {
+    ) {
+        app.lawnchair.ui.popup.HomeMenuItemSwitches()
         val lockHomeScreenAdapter = prefs2.lockHomeScreen.getAdapter()
         val showDeckLayout = prefs2.showDeckLayout.getAdapter().state.value
 
