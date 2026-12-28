@@ -2,7 +2,13 @@ package app.lawnchair.ui.popup
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Base64
+import android.view.View
+import android.widget.TextView
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,52 +16,46 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import app.lawnchair.ui.preferences.LocalNavController
-import app.lawnchair.ui.preferences.components.controls.ClickablePreference
-import app.lawnchair.ui.preferences.components.layout.PreferenceGroupHeading
-import app.lawnchair.ui.theme.isSelectedThemeDark
-import com.android.launcher3.R
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.util.Base64
-import android.view.View
-import android.widget.TextView
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
+import app.lawnchair.ui.preferences.LocalNavController
+import app.lawnchair.ui.preferences.components.controls.ClickablePreference
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
+import app.lawnchair.ui.preferences.components.layout.PreferenceGroupHeading
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
 import app.lawnchair.ui.preferences.components.reorderable.ReorderableDragHandle
 import app.lawnchair.ui.preferences.components.reorderable.ReorderablePreferenceGroup
 import app.lawnchair.ui.preferences.components.reorderable.ReorderableSwitchPreference
 import app.lawnchair.ui.preferences.navigation.AppMenu
+import app.lawnchair.ui.theme.isSelectedThemeDark
 import com.android.launcher3.LauncherSettings.Favorites
+import com.android.launcher3.R
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.popup.SystemShortcut
 import java.io.ByteArrayOutputStream
@@ -74,15 +74,18 @@ object AppMenuItems {
 
     private fun screenOf(item: ItemInfo) = when {
         item.container == Favorites.CONTAINER_DESKTOP -> HOME
+
         item.container == Favorites.CONTAINER_HOTSEAT -> HOME
-        item.container > 0 -> HOME // Inside a folder.
+
+        item.container > 0 -> HOME
+
+        // Inside a folder.
         else -> DRAWER
     }
 
     fun isOn(c: Context, screen: String, id: String) = prefs(c).getBoolean("$screen:$id", true)
 
-    fun setOn(c: Context, screen: String, id: String, on: Boolean) =
-        prefs(c).edit().putBoolean("$screen:$id", on).apply()
+    fun setOn(c: Context, screen: String, id: String, on: Boolean) = prefs(c).edit().putBoolean("$screen:$id", on).apply()
 
     /** The buttons every app menu can show, in the launcher's own order. */
     val known = linkedMapOf(
@@ -123,11 +126,9 @@ object AppMenuItems {
         edit.apply()
     }
 
-    fun setOrder(c: Context, screen: String, ids: List<String>) =
-        prefs(c).edit().putString("order:$screen", ids.joinToString(",")).apply()
+    fun setOrder(c: Context, screen: String, ids: List<String>) = prefs(c).edit().putString("order:$screen", ids.joinToString(",")).apply()
 
-    fun name(c: Context, id: String): String =
-        known[id]?.let { c.getString(it.first) } ?: prefs(c).getString("name:$id", null) ?: id
+    fun name(c: Context, id: String): String = known[id]?.let { c.getString(it.first) } ?: prefs(c).getString("name:$id", null) ?: id
 
     fun icon(c: Context, id: String): Bitmap? {
         val data = prefs(c).getString("icon:$id", null) ?: return null
@@ -135,11 +136,9 @@ object AppMenuItems {
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
     }
 
-    private fun order(c: Context, screen: String) =
-        prefs(c).getString("order:$screen", "").orEmpty().split(",")
+    private fun order(c: Context, screen: String) = prefs(c).getString("order:$screen", "").orEmpty().split(",")
 
-    private fun position(order: List<String>, id: String) =
-        order.indexOf(id).let { if (it < 0) Int.MAX_VALUE else it }
+    private fun position(order: List<String>, id: String) = order.indexOf(id).let { if (it < 0) Int.MAX_VALUE else it }
 
     /** Remembers what a button looks like, for the settings page, and returns its id. */
     private fun record(launcher: Context, shortcut: SystemShortcut<*>): String {
@@ -297,9 +296,12 @@ private fun AppMenuPreview(order: List<String>, enabled: Map<String, Boolean>) {
                     val small = CornerSize(10)
                     val shape = when {
                         shown.size == 1 -> CircleShape
+
                         index == 0 -> RoundedCornerShape(large.topStart, large.topEnd, small, small)
+
                         index == shown.lastIndex ->
                             RoundedCornerShape(small, small, large.bottomStart, large.bottomEnd)
+
                         else -> RoundedCornerShape(small)
                     }
                     AnimatedVisibility(index >= 0) {
