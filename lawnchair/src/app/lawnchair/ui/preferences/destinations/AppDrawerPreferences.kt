@@ -74,7 +74,6 @@ fun AppDrawerPreferences(
         backArrowVisible = !LocalIsExpandedScreen.current,
         modifier = modifier,
     ) {
-        app.lawnchair.ui.popup.DrawerMenuItemSwitches()
         val drawerListAdapter = prefs.drawerList.getAdapter()
         Column {
             DrawerLayoutPreference(drawerListAdapter)
@@ -115,6 +114,7 @@ fun AppDrawerPreferences(
                 adapter = prefs2.appDrawerSearchBarBackground.getAdapter(),
             )
         }
+        app.lawnchair.ui.popup.DrawerMenuItemSwitches()
         PreferenceGroup(heading = stringResource(id = R.string.grid)) {
             val drawerColumnsAdapter = prefs2.drawerColumns.getAdapter()
             val drawerColumnsUnfoldedAdapter = prefs2.drawerColumnsUnfolded.getAdapter()
