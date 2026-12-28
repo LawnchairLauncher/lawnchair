@@ -37,8 +37,9 @@ import com.android.systemui.shared.system.InteractionJankMonitorWrapper;
 
 import java.util.concurrent.TimeUnit;
 
+import app.lawnchair.blur.GlassPowerSave;
+import app.lawnchair.blur.GlassSurface;
 import app.lawnchair.theme.blur.BlurTokens;
-import app.lawnchair.theme.blur.HomeBackdrop;
 import app.lawnchair.util.LawnchairUtilsKt;
 
 /**
@@ -184,14 +185,21 @@ public class AllAppsState extends LauncherState {
 
     private static boolean isWorkspaceVisible(Launcher launcher) {
         // LC: On phones the workspace shows behind the drawer only to be blurred. Without the blur
-        // (Glass & blur's drawer surface off) its icons would show through sharp, so hide it.
+        // (not available right now, or Glass & blur's drawer surface off) its icons would show
+        // through sharp, so hide it.
         return launcher.getDeviceProfile().getDeviceProperties().isTablet()
-                || (Flags.allAppsSheetForHandheld() && Flags.allAppsBlur()
-                        && BlurTokens.isDepthBlurEnabled(launcher)
-                        // Below API 31 the icons can't be blurred (no RenderEffect), so with the
-                        // cached backdrop as the drawer blur they would show through sharp.
-                        && (Utilities.ATLEAST_S || HomeBackdrop.current() == null
-                                || !HomeBackdrop.current().getCoversDepth()));
+                || (Flags.allAppsSheetForHandheld() && BlurTokens.isDepthBlurEnabled(launcher)
+                        && (launcher.isAllAppsBackgroundBlurEnabled()
+                                || isBlurredWithoutCompositor(launcher)));
+    }
+
+    /**
+     * LC: Whether Glass & blur blurs the icons itself, see BaseDepthControllerImpl. That needs
+     * RenderEffect (API 31), and battery saver turns it off.
+     */
+    private static boolean isBlurredWithoutCompositor(Launcher launcher) {
+        return Utilities.ATLEAST_S && BlurTokens.isGlass(launcher, GlassSurface.DRAWER)
+                && !GlassPowerSave.isOn(launcher);
     }
 
     @Override
