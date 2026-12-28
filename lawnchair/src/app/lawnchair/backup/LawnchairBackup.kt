@@ -159,6 +159,8 @@ class LawnchairBackup(
         private const val WORKSPACE_COLUMNS_PREF = "pref_workspaceColumns"
         private const val WORKSPACE_ROWS_PREF = "pref_workspaceRows"
         private const val HOTSEAT_COLUMNS_PREF = "pref_hotseatColumns"
+        private const val HOTSEAT_ROWS_PREF = "pref_hotseatRows"
+        private const val DOCK_PAGES_PREF = "pref_dockPages"
 
         const val INCLUDE_LAYOUT_AND_SETTINGS = 1 shl 0
         const val INCLUDE_WALLPAPER = 1 shl 1
@@ -225,7 +227,7 @@ class LawnchairBackup(
                     return
                 }
                 val infoFile = File(stagingDir, INFO_FILE_NAME)
-                val gridPrefs = gridPreferences(infoFile)
+                val gridPrefs = gridPreferences(infoFile, File(stagingDir, PREFS_FILE_NAME))
                 getFiles(context, forRestore = true).forEach { (name, destination) ->
                     val staged = File(stagingDir, name)
                     val updateGrid = name == PREFS_FILE_NAME && gridPrefs.isNotEmpty()
@@ -520,16 +522,38 @@ class LawnchairBackup(
          * default value of the grid spec differs from current version of Lawnchair so the pref
          * value will not be produced inside preferences file as it assumed the default value hasn't
          * changed.
+         *
+         * The hotseat count in info.pb covers all rows and pages of the dock, so it isn't the number
+         * of columns. That pref is kept if [stagedPrefs] has it, and derived from the count otherwise.
          */
-        private fun gridPreferences(infoFile: File): Map<String, Int> {
+        private fun gridPreferences(infoFile: File, stagedPrefs: File): Map<String, Int> {
             val info = infoFile.inputStream().use { BackupInfo.parseFrom(it) }
             val dimensions = info.gridState.gridSize.split(',')
             val columns = dimensions.getOrNull(0)?.toIntOrNull()?.takeIf { it > 0 } ?: return emptyMap()
             val rows = dimensions.getOrNull(1)?.toIntOrNull()?.takeIf { it > 0 } ?: return emptyMap()
+            val dockPrefs = if (stagedPrefs.exists()) readIntPreferences(stagedPrefs) else emptyMap()
             return buildMap {
                 put(WORKSPACE_COLUMNS_PREF, columns)
                 put(WORKSPACE_ROWS_PREF, rows)
-                info.gridState.hotseatCount.takeIf { it > 0 }?.let { put(HOTSEAT_COLUMNS_PREF, it) }
+                val hotseatCount = info.gridState.hotseatCount
+                if (hotseatCount > 0 && HOTSEAT_COLUMNS_PREF !in dockPrefs) {
+                    val dockRows = (dockPrefs[HOTSEAT_ROWS_PREF] ?: 1).coerceAtLeast(1)
+                    val dockPages = (dockPrefs[DOCK_PAGES_PREF] ?: 1).coerceAtLeast(1)
+                    put(HOTSEAT_COLUMNS_PREF, (hotseatCount / (dockRows * dockPages)).coerceAtLeast(1))
+                }
+            }
+        }
+
+        // Reads the on-disk copy without populating Android's live SharedPreferences cache.
+        private fun readIntPreferences(source: File): Map<String, Int> = source.inputStream().use { input ->
+            val reader = Xml.newPullParser()
+            reader.setInput(input, null)
+            buildMap {
+                while (reader.next() != XmlPullParser.END_DOCUMENT) {
+                    if (reader.eventType != XmlPullParser.START_TAG || reader.depth != 2 || reader.name != "int") continue
+                    val key = reader.getAttributeValue(null, "name") ?: continue
+                    reader.getAttributeValue(null, "value")?.toIntOrNull()?.let { put(key, it) }
+                }
             }
         }
 
