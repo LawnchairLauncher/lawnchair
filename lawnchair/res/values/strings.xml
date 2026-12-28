@@ -879,6 +879,7 @@
     <string name="search_provider_github" translatable="false">GitHub</string>
     <string name="search_provider_youtube" translatable="false">YouTube</string>
     <string name="search_provider_pixel_search" translatable="false">Pixel Search</string>
+    <string name="search_provider_quick_search" translatable="false">Quick Search</string>
     <string name="search_provider_yandex" translatable="false">Yandex</string>
     <string name="search_provider_fennec" translatable="false">Fennec</string>
     <string name="search_provider_firefox" translatable="false">Firefox</string>

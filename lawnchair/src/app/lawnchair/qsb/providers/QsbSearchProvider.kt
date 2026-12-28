@@ -128,6 +128,7 @@ sealed class QsbSearchProvider(
             GoogleGo,
             Youtube,
             PixelSearch,
+            QuickSearch,
             Sesame,
             Wikipedia,
             GitHub,
