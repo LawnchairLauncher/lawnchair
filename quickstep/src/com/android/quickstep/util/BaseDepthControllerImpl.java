@@ -246,7 +246,7 @@ public class BaseDepthControllerImpl implements BaseDepthController {
 
     protected void onInvalidSurface() { }
 
-    /** LC: Whether the launcher depth (zoom and blur) follows its state. */
+    /** LC: Whether the wallpaper zooms with the launcher state. The blur has its own switch. */
     protected boolean isDepthEffectEnabled() {
         return true;
     }
@@ -262,10 +262,10 @@ public class BaseDepthControllerImpl implements BaseDepthController {
 
     /**
      * LC: Radius, in pixels, of the blur behind the drawer, folders and widget picker, or 0 when
-     * there is none (depth effect off, or Glass & blur's drawer surface off).
+     * there is none (Glass & blur or its drawer surface off).
      */
     public int getDepthBlurRadiusPx() {
-        return isDepthEffectEnabled() && mDepthBlurEnabled ? mMaxBlurRadius : 0;
+        return mDepthBlurEnabled ? mMaxBlurRadius : 0;
     }
 
     /** LC: Applies the blur again, for when what the compositor must blur has changed. */
@@ -278,8 +278,7 @@ public class BaseDepthControllerImpl implements BaseDepthController {
      * the depth there, for Glass & blur's drawer surface.
      */
     protected void applyBackdropDepthOnly() {
-        float depth = isDepthEffectEnabled() ? mDepth : 0f;
-        float blurAmount = enableScalingRevealHomeAnimation() ? mapDepthToBlur(depth) : depth;
+        float blurAmount = enableScalingRevealHomeAnimation() ? mapDepthToBlur(mDepth) : mDepth;
         boolean blur = mDepthFallback && mDepthBlurEnabled && !mPauseBlurs
                 && !mLauncher.getScrimView().isFullyOpaque() && !GlassPowerSave.isOn(mLauncher);
         HomeBackdrop.onDepthBlur(blur ? blurAmount : 0f);
@@ -300,10 +299,10 @@ public class BaseDepthControllerImpl implements BaseDepthController {
 
     private void applyDepthAndBlurInternal(SurfaceControl.Transaction transaction,
             boolean applyImmediately, boolean skipSimilarBlur) {
-        // LC: With the depth effect off, only the Glass & blur home wallpaper radius applies.
+        // LC: The depth effect only zooms the wallpaper; the blur follows the depth on its own,
+        // switched by Glass & blur's drawer surface.
         boolean depthEnabled = isDepthEffectEnabled();
-        float depth = depthEnabled ? mDepth : 0f;
-        float wallpaperZoom = depth;
+        float wallpaperZoom = depthEnabled ? mDepth : 0f;
         if (Flags.enableExpressiveFolderExpansion()) {
             wallpaperZoom = Math.max(wallpaperZoom, mWallpaperZoomOnly.value);
         }
@@ -329,9 +328,9 @@ public class BaseDepthControllerImpl implements BaseDepthController {
 
         float blurAmount;
         if (enableScalingRevealHomeAnimation()) {
-            blurAmount = mapDepthToBlur(depth);
+            blurAmount = mapDepthToBlur(mDepth);
         } else {
-            blurAmount = depth;
+            blurAmount = mDepth;
         }
 
         int previousBlur = mCurrentBlur;
