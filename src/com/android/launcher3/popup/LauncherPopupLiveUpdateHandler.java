@@ -48,6 +48,10 @@ public class LauncherPopupLiveUpdateHandler extends PopupLiveUpdateHandler<Launc
         BubbleTextView originalIcon = mPopupContainerWithArrow.getOriginalIcon();
         SystemShortcut widgetInfo = SystemShortcut.WIDGETS.getShortcut(mContext,
                 (ItemInfo) originalIcon.getTag(), originalIcon);
+        if (!app.lawnchair.ui.popup.AppMenuItems.isWidgetsOn(mContext,
+                (ItemInfo) originalIcon.getTag())) {
+            return;
+        }
         View widgetsView = getWidgetsView(mPopupContainerWithArrow);
         if (widgetsView == null && mPopupContainerWithArrow.getWidgetContainer() != null) {
             widgetsView = getWidgetsView(mPopupContainerWithArrow.getWidgetContainer());
