@@ -56,7 +56,7 @@ fun LauncherPopupPreferenceItem(
     val navController = LocalNavController.current
     ClickablePreference(
         modifier = modifier,
-        label = "Edit home screen pop-up menu items",
+        label = "Home Menu",
         onClick = {
             navController.navigate(HomeScreenPopupEditor)
         },
