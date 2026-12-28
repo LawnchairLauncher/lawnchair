@@ -1,11 +1,13 @@
 name: Format code
 
+# Manual only: the Actions tab shows a "Run workflow" button.
+# Push trigger removed, so commits no longer start runs automatically
+# (no more repeated runs or file edits to manage).
 on:
   workflow_dispatch:
-  push:
-    branches: [ Shortcut-edit ]
 
-# Only the newest run matters when several files are committed in a row.
+# If you click the button more than once, only the newest run matters
+# and any in-progress run is cancelled.
 concurrency:
   group: format-code
   cancel-in-progress: true
