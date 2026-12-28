@@ -184,6 +184,7 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
             val canDisplayNotificationDot = notificationEnabled && serviceEnabled
             ExpandAndShrink(visible = canDisplayNotificationDot) {
                 ColorPreference(preference = prefs2.notificationDotColor)
+                app.lawnchair.icons.DotColorPreference()
             }
             ExpandAndShrink(visible = canDisplayNotificationDot) {
                 SwitchPreference(

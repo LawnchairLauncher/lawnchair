@@ -81,6 +81,7 @@ fun DockPreferences(modifier: Modifier = Modifier) {
             }
             SearchBarPreference(SearchRoute.DOCK_SEARCH)
             GridSettings(prefs, prefs2)
+            DockSuggestionsSwitch()
             PreferenceGroup(heading = stringResource(id = R.string.icons)) {
                 SwitchPreference(
                     adapter = prefs2.enableLabelInDock.getAdapter(),
@@ -257,7 +258,7 @@ fun ColumnScope.DockPreferencesPreview(modifier: Modifier = Modifier) {
                         wallpaper = wallpaper,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    key(adapters.map { it.state.value }.toTypedArray()) {
+                    key(adapters.map { it.state.value }.toTypedArray(), dockPreviewVersion) {
                         DummyLauncherLayout(
                             idp = createPreviewIdp { copy(numHotseatColumns = prefs.hotseatColumns.get()) },
                             modifier = Modifier.fillMaxSize(),

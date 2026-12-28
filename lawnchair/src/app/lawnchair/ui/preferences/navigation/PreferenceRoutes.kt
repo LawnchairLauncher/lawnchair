@@ -229,3 +229,9 @@ data class RestoreBackup(val base64Uri: String) : PreferenceRoute
 
 @Serializable
 data class RestoreNovaBackup(val base64Uri: String) : PreferenceRoute
+
+@Serializable
+data class AppShortcuts(val app: String = "", val user: Int = 0) : PreferenceRootRoute
+
+@Serializable
+data class AppMenu(val screen: String = "home") : PreferenceRootRoute

@@ -205,6 +205,7 @@ fun HomeScreenPreferences(
         }
         PreferenceGroup(heading = stringResource(id = R.string.popup_menu)) {
             LauncherPopupPreferenceItem()
+            app.lawnchair.ui.popup.HomeAppMenuEntry()
         }
         val showStatusBarAdapter = prefs2.showStatusBar.getAdapter()
         PreferenceGroup(heading = stringResource(id = R.string.status_bar_label)) {

@@ -23,6 +23,8 @@ import android.content.Context;
 import android.content.pm.ShortcutInfo;
 import android.os.Handler;
 import android.os.UserHandle;
+import android.view.View;
+import app.lawnchair.ui.popup.ShortcutEdits;
 
 import androidx.annotation.VisibleForTesting;
 
@@ -123,7 +125,13 @@ public class PopupPopulator {
             List<ShortcutInfo> shortcuts = new ShortcutRequest(context, user)
                     .withContainer(activity)
                     .query(ShortcutRequest.PUBLISHED);
-            shortcuts = PopupPopulator.sortAndFilterShortcuts(shortcuts);
+                        shortcuts = ShortcutEdits.withHomeScreen(context, shortcuts, activity, user);
+                        shortcuts = ShortcutEdits.ordered(context, PopupPopulator.sortAndFilterShortcuts(
+                    ShortcutEdits.visible(context, shortcuts)));
+            for (int i = shortcuts.size(); i < shortcutViews.size(); i++) {
+                final DeepShortcutView extra = shortcutViews.get(i);
+                uiHandler.post(() -> extra.setVisibility(View.GONE));
+            }
             IconCache cache = LauncherAppState.getInstance(context).getIconCache();
             for (int i = 0; i < shortcuts.size() && i < shortcutViews.size(); i++) {
                 final ShortcutInfo shortcut = shortcuts.get(i);

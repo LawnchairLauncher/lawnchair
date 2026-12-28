@@ -376,6 +376,7 @@ public class LauncherPreviewRenderer extends BaseContext
 
     private void populateHotseatPredictions(WorkspaceData itemIdMap) {
         List<ItemInfo> predictions = itemIdMap.getPredictedContents(CONTAINER_HOTSEAT_PREDICTION);
+        if (!app.lawnchair.ui.popup.ShortcutEdits.dockSuggestions(this)) return;
         int predictionIndex = 0;
         int totalHotseatSlots = mDp.numShownHotseatIcons * mDp.numHotseatRows;
         for (int rank = 0; rank < totalHotseatSlots; rank++) {

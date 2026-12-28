@@ -278,6 +278,8 @@ class LawnchairLauncher : QuickstepLauncher() {
             LauncherOptionsPopup.migrateLegacyPreferences(launcher)
         }
 
+        // Handle update from version 12 Alpha 4 to version 12 Alpha 5.
+
         colorScheme = themeProvider.colorScheme
 
         showQuickstepWarningIfNecessary()
@@ -314,11 +316,13 @@ class LawnchairLauncher : QuickstepLauncher() {
         }
     }
 
-    override fun getSupportedShortcuts(container: Int): Stream<SystemShortcut.Factory<*>> = Stream.concat(
-        super.getSupportedShortcuts(container),
+    override fun getSupportedShortcuts(container: Int): Stream<SystemShortcut.Factory<*>> = app.lawnchair.ui.popup.AppMenuItems.filter(
         Stream.concat(
-            Stream.of(LawnchairShortcut.UNINSTALL, LawnchairShortcut.CUSTOMIZE, LawnchairShortcut.OPEN_IN_STORE),
-            Stream.of(LawnchairShortcut.PAUSE_APPS),
+            super.getSupportedShortcuts(container),
+            Stream.concat(
+                Stream.of(LawnchairShortcut.UNINSTALL, LawnchairShortcut.CUSTOMIZE, LawnchairShortcut.OPEN_IN_STORE),
+                Stream.of(LawnchairShortcut.PAUSE_APPS, app.lawnchair.ui.popup.ShortcutEdits.EDIT),
+            ),
         ),
     )
 
