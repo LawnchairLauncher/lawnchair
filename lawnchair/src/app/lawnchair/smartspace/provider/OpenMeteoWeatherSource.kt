@@ -16,10 +16,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import app.lawnchair.preferences.customPreferenceAdapter
 import app.lawnchair.smartspace.model.SmartspaceAction
 import app.lawnchair.smartspace.model.SmartspaceScores
 import app.lawnchair.smartspace.model.SmartspaceTarget
-import app.lawnchair.preferences.customPreferenceAdapter
 import app.lawnchair.ui.preferences.components.controls.ClickablePreference
 import app.lawnchair.ui.preferences.components.controls.ListPreference
 import app.lawnchair.ui.preferences.components.controls.ListPreferenceEntry
@@ -205,7 +205,6 @@ class OpenMeteoWeatherSource(context: Context) :
         val celsius = now.getJSONObject("Temperature").getJSONObject("Metric").getDouble("Value")
         return Reading(celsius, icon + night)
     }
-
 }
 
 /** Weather settings shown on the At a Glance page. */
