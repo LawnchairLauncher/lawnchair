@@ -232,9 +232,10 @@ public class DepthController extends BaseDepthControllerImpl implements StateHan
     @Override
     protected void applyDepthAndBlur() {
         try {
-            // LC: The Glass & blur home wallpaper needs the window blur even when the depth
-            // effect is off; the base then leaves out the depth part.
-            if (LawnchairQuickstepCompat.ATLEAST_R && (mEnableDepth || hasHomeWallpaperBlur())) {
+            // LC: The wallpaper zoom, the blur behind the drawer and the Glass & blur home
+            // wallpaper each work without the others; the base applies only what is on.
+            if (LawnchairQuickstepCompat.ATLEAST_R
+                    && (mEnableDepth || hasHomeWallpaperBlur() || getDepthBlurRadiusPx() > 0)) {
                 ensureDependencies();
                 super.applyDepthAndBlur();
             } else {
@@ -245,7 +246,7 @@ public class DepthController extends BaseDepthControllerImpl implements StateHan
                     ensureDependencies();
                 }
                 // LC: API 29 skips the base path; the cached backdrop still follows the depth.
-                if (!LawnchairQuickstepCompat.ATLEAST_R && mEnableDepth
+                if (!LawnchairQuickstepCompat.ATLEAST_R && getDepthBlurRadiusPx() > 0
                         && HomeBackdrop.current() != null) {
                     applyBackdropDepthOnly();
                 }

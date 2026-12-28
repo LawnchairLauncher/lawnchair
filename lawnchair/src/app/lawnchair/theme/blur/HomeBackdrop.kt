@@ -792,7 +792,7 @@ private constructor(
          * Starts a backdrop for [launcher], replacing any previous one, when something uses it:
          * a glass surface over the home wallpaper, or the depth blur behind the drawer, folders
          * and widget picker. [depthRadiusPx] is that depth blur's radius, 0 when there is none.
-         * The depth blur exists with Glass & blur off too; the backdrop then draws it faster.
+         * The depth blur is Glass & blur's drawer surface, so there is none with it off.
          */
         @JvmStatic
         fun start(launcher: Context, depthRadiusPx: Int): HomeBackdrop? {
@@ -805,9 +805,7 @@ private constructor(
             // its wallpaper from the copy; see GlassDrawable's fallback.
             val fallback = !deviceHasWindowBlur(launcher) || useGlassFallback(launcher)
             val anyGlass = if (fallback) GlassSurface.entries.firstNotNullOfOrNull { prefs.glassConfigFor(it) } else null
-            // Without compositor blur the drawer has no blur upstream, so only Glass & blur's
-            // drawer surface adds one.
-            val depthRadius = if (fallback && prefs.glassConfigFor(GlassSurface.DRAWER) == null) 0 else depthRadiusPx
+            val depthRadius = depthRadiusPx
             // With Glass & blur on, its radius drives the depth blur too, so they match.
             val radius = (homeGlass ?: anyGlass)?.let { it.radiusDp * launcher.resources.displayMetrics.density }
                 ?: depthRadius.takeIf { it > 0 }?.toFloat()

@@ -150,15 +150,11 @@ object BlurTokens {
     fun isGlassEnabled(context: Context): Boolean = isLauncherGlassSupported && PreferenceManager.getInstance(context).glassBlurEnabled.get()
 
     /**
-     * Whether there is a blur behind the drawer, recents, folders and widget picker. With Glass
-     * & blur off it's Launcher3's default; with it on, its drawer surface switch decides.
+     * Whether there is a blur behind the drawer, recents, folders and widget picker. Only
+     * Glass & blur's drawer surface switches it; the wallpaper depth effect just zooms.
      */
     @JvmStatic
-    fun isDepthBlurEnabled(context: Context): Boolean {
-        val prefs = PreferenceManager.getInstance(context)
-        val glassActive = isLauncherGlassSupported && prefs.glassBlurEnabled.get()
-        return !glassActive || prefs.glassConfigFor(GlassSurface.DRAWER) != null
-    }
+    fun isDepthBlurEnabled(context: Context): Boolean = isGlass(context, GlassSurface.DRAWER)
 
     /** The Glass & blur radius drives the depth (wallpaper) blur of the drawer, recents and folders. */
     @JvmStatic
