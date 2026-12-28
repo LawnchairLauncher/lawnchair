@@ -49,6 +49,7 @@ object FolderCustomIcon {
     private const val RETRY_MS = 30_000L
 
     private const val IS_FOLDER = "${Favorites.ITEM_TYPE} = ${Favorites.ITEM_TYPE_FOLDER}"
+    private const val HAS_CUSTOM_ICON = "$IS_FOLDER AND ${Favorites.APPWIDGET_PROVIDER} IS NOT NULL"
 
     /** An icon together with everything its rendering depends on. */
     private data class Key(
@@ -106,6 +107,26 @@ object FolderCustomIcon {
                 if (it.moveToFirst()) it.getString(0) else null
             }
             MAIN_EXECUTOR.execute { callback(json?.let(FolderIconOverride::decode)) }
+        }
+    }
+
+    /** Calls [callback] on the main thread with the number of home screen folders with a custom icon. */
+    fun countIcons(context: Context, callback: (Int) -> Unit) {
+        val model = LauncherAppState.getInstance(context).model
+        MODEL_EXECUTOR.execute {
+            val count = queryIcons(model, HAS_CUSTOM_ICON) { it.count }
+            MAIN_EXECUTOR.execute { callback(count) }
+        }
+    }
+
+    /**
+     * Removes the custom icons of all home screen folders, including those kept in the database
+     * but not shown, e.g. past the end of a smaller dock. Returns once the icons are removed.
+     */
+    suspend fun resetAll(context: Context) {
+        val model = LauncherAppState.getInstance(context).model
+        withContext(MODEL_EXECUTOR.asCoroutineDispatcher()) {
+            writeIcon(model, null, HAS_CUSTOM_ICON) { it.customIcon != null }
         }
     }
 
