@@ -82,7 +82,7 @@ class FontManager @Inject constructor(
             }
 
             val gsfAxes = GoogleSansFlexVariableFont.axesFor(fontFamily)
-            if (gsfAxes != null) {
+            if (gsfAxes != null && specMap[fontType]?.isCustomized != true) {
                 val font = variableFonts.getOrPut(fontFamily!!) {
                     fontCache.googleSansFlexVariable(gsfAxes)
                 }
@@ -117,10 +117,9 @@ class FontManager @Inject constructor(
         TODO("Not yet implemented")
     }
 
-    class FontSpec(val loader: () -> FontCache.Font, val fallback: Typeface) {
-        constructor(pref: BasePreferenceManager.FontPref, fallback: Typeface) : this(pref::get, fallback)
-
-        val font get() = loader()
+    class FontSpec(private val pref: BasePreferenceManager.FontPref, val fallback: Typeface) {
+        val font get() = pref.get()
+        val isCustomized get() = font != pref.defaultValue
     }
 
     companion object {
