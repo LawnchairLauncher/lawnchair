@@ -4,7 +4,11 @@ on:
   workflow_dispatch:
   push:
     branches: [ Shortcut-edit ]
-    paths: [ '.github/workflows/format.yml' ]
+
+# Only the newest run matters when several files are committed in a row.
+concurrency:
+  group: format-code
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -32,4 +36,4 @@ jobs:
           else
             git commit -am "Apply code formatting"
             git push origin HEAD:Shortcut-edit
-          fi 
+          fi
