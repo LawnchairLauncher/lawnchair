@@ -154,6 +154,10 @@ fun PreferenceNavigation(
             val route: AppShortcuts = entry.toRoute()
             app.lawnchair.ui.preferences.destinations.AppShortcutsPreferences(route.app, route.user)
         }
+        composable<AppMenu> { entry ->
+            val route: AppMenu = entry.toRoute()
+            app.lawnchair.ui.popup.AppMenuPreferences(route.screen)
+        }
         composable<Dock>(
             deepLinks = getDeepLink(Dock),
         ) { DockPreferences() }
