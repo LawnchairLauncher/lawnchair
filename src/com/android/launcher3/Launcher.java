@@ -1604,7 +1604,9 @@ public class Launcher extends StatefulActivity<LauncherState>
         TraceHelper.INSTANCE.beginSection(ON_NEW_INTENT_EVT);
         super.onNewIntent(intent);
 
-        boolean alreadyOnHome = hasWindowFocus() && ((intent.getFlags() &
+        // LC-Note: When another app handles the navigation gestures, the home gesture takes
+        // window focus away shortly before this intent arrives. The user is still on home then.
+        boolean alreadyOnHome = (hasWindowFocus() || isUserActive()) && ((intent.getFlags() &
                 Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT)
                 != Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT);
 
