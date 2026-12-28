@@ -55,7 +55,13 @@ fun AppShortcutsPreferences(
         backArrowVisible = component != null || !LocalIsExpandedScreen.current,
         modifier = modifier,
     ) {
-        if (component == null) AppList() else AppDetail(component, user)
+        // Drawing the page again after a reset makes every row read the defaults.
+        var resets by remember { mutableIntStateOf(0) }
+        if (component == null) {
+            AppList()
+        } else {
+            key(resets) { AppDetail(component, user) { resets++ } }
+        }
     }
 }
 
@@ -79,10 +85,11 @@ fun DockSuggestionsSwitch() {
     }
 }
 
-private fun appName(c: Context, app: ComponentName, user: UserHandle): String? = c.getSystemService(LauncherApps::class.java)
-    .getActivityList(app.packageName, user)
-    .firstOrNull { it.componentName == app }
-    ?.label?.toString()
+private fun appName(c: Context, app: ComponentName, user: UserHandle): String? =
+    c.getSystemService(LauncherApps::class.java)
+        .getActivityList(app.packageName, user)
+        .firstOrNull { it.componentName == app }
+        ?.label?.toString()
 
 private data class AppRow(
     val component: ComponentName,
@@ -133,7 +140,7 @@ private fun AppList() {
 }
 
 @Composable
-private fun AppDetail(app: ComponentName, user: UserHandle) {
+private fun AppDetail(app: ComponentName, user: UserHandle, onReset: () -> Unit) {
     val context = LocalContext.current
     var home by remember { mutableStateOf(ShortcutEdits.isHomeScreenOn(context, app, user)) }
     val byId = remember(home) {
@@ -204,6 +211,17 @@ private fun AppDetail(app: ComponentName, user: UserHandle) {
                 onClick = { renaming = shortcut },
             )
         }
+    }
+
+    PreferenceGroup {
+        ClickablePreference(
+            label = "Reset to default",
+            confirmationText = "Restore this app's shortcut order, names and switches?",
+            onClick = {
+                ShortcutEdits.reset(context, app, user)
+                onReset()
+            },
+        )
     }
 
     renaming?.let { shortcut ->
