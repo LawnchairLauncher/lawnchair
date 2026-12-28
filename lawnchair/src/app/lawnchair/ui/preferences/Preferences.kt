@@ -48,6 +48,7 @@ import app.lawnchair.ui.preferences.navigation.PreferenceNavigation
 import app.lawnchair.ui.preferences.navigation.PreferenceRootRoute
 import app.lawnchair.ui.preferences.navigation.PreferenceRoute
 import app.lawnchair.ui.preferences.navigation.Root
+import app.lawnchair.ui.preferences.navigation.SelectFolderIcon
 import app.lawnchair.ui.preferences.navigation.SelectIcon
 import app.lawnchair.ui.util.ProvideBottomSheetHandler
 import app.lawnchair.util.ProvideLifecycleState
@@ -68,6 +69,7 @@ val LocalIsExpandedScreen = compositionLocalOf { false }
 val twoPaneBlacklist = setOf(
     IconPicker::class,
     SelectIcon::class,
+    SelectFolderIcon::class,
 )
 
 @Composable

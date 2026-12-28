@@ -54,7 +54,7 @@ public class FolderAdaptiveIcon extends AdaptiveIconDrawable {
 
     private final Drawable mBadge;
     private final Path mMask;
-    // LC: False for cover-mode folders, which draw their cover app without a folder plate.
+    // LC: False for folders in cover mode or with a custom icon, which have no folder plate.
     private final boolean mHasPlate;
     private final ConstantState mConstantState;
     private static final Rect sTmpRect = new Rect();
@@ -79,7 +79,7 @@ public class FolderAdaptiveIcon extends AdaptiveIconDrawable {
         return mBadge;
     }
 
-    /** LC: Whether the folder plate is drawn; cover-mode folders show only their cover app. */
+    /** LC: Whether the folder plate is drawn; not in cover mode or with a custom icon. */
     public boolean hasPlate() {
         return mHasPlate;
     }
@@ -177,20 +177,27 @@ public class FolderAdaptiveIcon extends AdaptiveIconDrawable {
         foregroundCanvas.save();
         foregroundCanvas.translate(previewShiftX, previewShiftY);
 
-        // LC-Note: Don't draw preview or background in cover mode if cover icon is available
-        if (FolderCoverMode.INSTANCE.getCoverItem(icon) != null) {
-            icon.drawCoverIcon(foregroundCanvas);
-            return false;
-        } else {
-            icon.getPreviewItemManager().draw(foregroundCanvas);
+        // LC-Note: A folder with a custom icon, or in cover mode, is dragged with that icon and
+        // without the preview or background, as it is shown.
+        boolean hasPlate = false;
+        if (!icon.drawCustomIcon(foregroundCanvas)) {
+            if (FolderCoverMode.INSTANCE.getCoverItem(icon) != null) {
+                icon.drawCoverIcon(foregroundCanvas);
+            } else {
+                icon.getPreviewItemManager().draw(foregroundCanvas);
+                hasPlate = true;
+            }
+        }
+        foregroundCanvas.restore();
 
-            // Draw background
+        // Draw background
+        if (hasPlate) {
             backgroundCanvas.save();
             backgroundCanvas.translate(previewShiftX, previewShiftY);
             icon.getFolderBackground().drawBackground(backgroundCanvas);
             backgroundCanvas.restore();
-            return true;
         }
+        return hasPlate;
     }
 
     @Override

@@ -403,7 +403,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
         ShortcutAndWidgetContainer cwc = mContent.getPageAt(0).getShortcutsAndWidgets();
         
         // LC-Note: For cover mode
-        boolean isCoverMode = FolderCoverMode.INSTANCE.getCoverItem(mFolderIcon) != null;
+        boolean isCoverMode = FolderCoverMode.INSTANCE.getAnimatedCoverItem(mFolderIcon) != null;
         
         for (int i = 0; i < numItemsInPreview; ++i) {
             final View v = itemsInPreview.get(i);
@@ -575,7 +575,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
     // LC-Note: see above
     private void updateCoverCounterScale(float scale) {
         boolean isOnFirstPage = mContent.getCurrentPage() == 0;
-        if (FolderCoverMode.INSTANCE.getCoverItem(mFolderIcon) == null || !isOnFirstPage) {
+        if (FolderCoverMode.INSTANCE.getAnimatedCoverItem(mFolderIcon) == null || !isOnFirstPage) {
             return;
         }
         List<View> itemsInPreview = getPreviewIconsOnPage(0);

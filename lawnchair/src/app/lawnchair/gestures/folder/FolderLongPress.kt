@@ -1,5 +1,6 @@
 package app.lawnchair.gestures.folder
 
+import android.app.Activity
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.AdaptiveIconDrawable
@@ -15,7 +16,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.lifecycleScope
+import app.lawnchair.BlankActivity
 import app.lawnchair.override.CustomizeFolderDialog
+import app.lawnchair.preferences2.PreferenceManager2
+import app.lawnchair.preferences2.firstCached
+import app.lawnchair.ui.preferences.PreferenceActivity
+import app.lawnchair.ui.preferences.navigation.SelectFolderIcon
 import app.lawnchair.views.ComposeBottomSheet
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.DropTarget
@@ -29,6 +36,7 @@ import com.android.launcher3.model.data.FolderInfo
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.model.data.WorkspaceItemInfo
 import com.android.launcher3.views.OptionsPopupView
+import kotlinx.coroutines.launch
 
 object FolderLongPress {
 
@@ -60,7 +68,11 @@ object FolderLongPress {
                         val icon = remember(coverMode) {
                             val folderSize = launcher.deviceProfile.folderIconSizePx
                             val outObj = Array<Any?>(1) { null }
-                            if (coverMode) {
+                            // A custom icon wins over cover mode
+                            val customIcon = FolderCustomIcon.newDrawable(launcher, folderInfo)
+                            if (customIcon != null) {
+                                customIcon
+                            } else if (coverMode) {
                                 // render differently for instant preview
                                 val coverItem = folderIcon.mInfo.getContents().firstOrNull() as? WorkspaceItemInfo
                                 coverItem?.newIcon(launcher)
@@ -69,12 +81,35 @@ object FolderLongPress {
                             }
                         }
 
+                        fun saveTitle() {
+                            if (title != (folderInfo.title?.toString() ?: "")) {
+                                folderInfo.setTitle(title, launcher.modelWriter)
+                                folderIcon.onTitleChanged(title)
+                                folderIcon.folder?.reapplyItemInfo()
+                            }
+                        }
+
                         DisposableEffect(Unit) {
-                            onDispose {
-                                if (title != (folderInfo.title?.toString() ?: "")) {
-                                    folderInfo.setTitle(title, launcher.modelWriter)
-                                    folderIcon.onTitleChanged(title)
-                                    folderIcon.folder?.reapplyItemInfo()
+                            onDispose { saveTitle() }
+                        }
+
+                        val isLocked = remember {
+                            PreferenceManager2.getInstance(launcher).lockHomeScreen.firstCached()
+                        }
+                        val openIconPicker: () -> Unit = {
+                            // Saving the title writes the whole folder, including its icon, so do
+                            // it before the icon is changed.
+                            saveTitle()
+                            launcher.lifecycleScope.launch {
+                                val result = BlankActivity.startBlankActivityForResult(
+                                    launcher,
+                                    PreferenceActivity.createIntent(
+                                        launcher,
+                                        SelectFolderIcon(folderInfo.id, title),
+                                    ),
+                                )
+                                if (result.resultCode == Activity.RESULT_OK) {
+                                    close(true)
                                 }
                             }
                         }
@@ -112,6 +147,7 @@ object FolderLongPress {
                                 folderInfo.setOption(FolderInfo.FLAG_COVER_MODE, it, launcher.modelWriter)
                                 folderIcon.updateCoverMode()
                             },
+                            launchSelectIcon = openIconPicker.takeUnless { isLocked },
                         )
                     }
                     true
