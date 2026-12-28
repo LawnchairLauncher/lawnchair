@@ -49,15 +49,18 @@ object AppMenuItems {
 
     private fun screenOf(item: ItemInfo) = when {
         item.container == Favorites.CONTAINER_DESKTOP -> HOME
+
         item.container == Favorites.CONTAINER_HOTSEAT -> HOME
-        item.container > 0 -> HOME // Inside a folder.
+
+        item.container > 0 -> HOME
+
+        // Inside a folder.
         else -> DRAWER
     }
 
     fun isOn(c: Context, screen: String, id: String) = prefs(c).getBoolean("$screen:$id", true)
 
-    fun setOn(c: Context, screen: String, id: String, on: Boolean) =
-        prefs(c).edit().putBoolean("$screen:$id", on).apply()
+    fun setOn(c: Context, screen: String, id: String, on: Boolean) = prefs(c).edit().putBoolean("$screen:$id", on).apply()
 
     /** Buttons that have really appeared on this screen, in the user's order. */
     fun items(c: Context, screen: String): List<String> {
@@ -66,8 +69,7 @@ object AppMenuItems {
         return seen.sortedWith(compareBy({ position(order, it) }, { name(c, it) }))
     }
 
-    fun setOrder(c: Context, screen: String, ids: List<String>) =
-        prefs(c).edit().putString("order:$screen", ids.joinToString(",")).apply()
+    fun setOrder(c: Context, screen: String, ids: List<String>) = prefs(c).edit().putString("order:$screen", ids.joinToString(",")).apply()
 
     fun name(c: Context, id: String): String = prefs(c).getString("name:$id", null) ?: id
 
@@ -77,11 +79,9 @@ object AppMenuItems {
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
     }
 
-    private fun order(c: Context, screen: String) =
-        prefs(c).getString("order:$screen", "").orEmpty().split(",")
+    private fun order(c: Context, screen: String) = prefs(c).getString("order:$screen", "").orEmpty().split(",")
 
-    private fun position(order: List<String>, id: String) =
-        order.indexOf(id).let { if (it < 0) Int.MAX_VALUE else it }
+    private fun position(order: List<String>, id: String) = order.indexOf(id).let { if (it < 0) Int.MAX_VALUE else it }
 
     /** Remembers what a button looks like, for the settings page, and returns its id. */
     private fun record(launcher: Context, shortcut: SystemShortcut<*>): String {
