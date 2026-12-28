@@ -200,7 +200,7 @@ object FolderCustomIcon {
         val icon = info.customIcon?.let(FolderIconOverride::decode) ?: return
         val key = keyOf(context, icon, withColors = false)
         preloaded.keys.removeAll { it.copy(icon = icon) != key }
-        if (cache.keys.any { it.withoutColors() == key }) return
+        if (key in preloaded || cache.keys.any { it.withoutColors() == key }) return
         loadBitmap(context, key, waitForPack = false)?.let { preloaded[key] = it }
     }
 
@@ -251,8 +251,8 @@ object FolderCustomIcon {
         UI_HELPER_EXECUTOR.execute {
             val bitmap = loadBitmap(appContext, key, waitForPack = true)
             MAIN_EXECUTOR.execute {
-                preloaded.remove(key.withoutColors())
                 if (bitmap != null) {
+                    preloaded.remove(key.withoutColors())
                     addToCache(context, key, bitmap)
                     failedAt.remove(key)
                 } else {
