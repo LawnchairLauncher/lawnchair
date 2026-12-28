@@ -101,13 +101,18 @@ public class ContextualSearchStateManager  {
                         (unused) -> requestUpdateProperties());
         
         // LC-Note: QuickSwitch compatibility!
+        // Private framework resource IDs can differ between the build SDK and the device.
         String resolvedCSPkgName;
-        try {
-            resolvedCSPkgName = mContext.getResources().getString(
-                    com.android.internal.R.string.config_defaultContextualSearchPackageName);
-        } catch (Exception e) {
-            Log.e(TAG, "Failed to get config_defaultContextualSearchPackageName", e);
+        int resourceId = mContext.getResources().getIdentifier(
+                "config_defaultContextualSearchPackageName", "string", "android");
+        if (resourceId == 0) {
+            Log.e("LC-ContextualSearchStateManager", "Missing framework config_defaultContextualSearchPackageName");
             resolvedCSPkgName = "";
+        } else {
+            resolvedCSPkgName = mContext.getResources().getString(resourceId);
+            if (resolvedCSPkgName.isEmpty()) {
+                Log.w("LC-ContextualSearchStateManager", "No contextual search package configured");
+            }
         }
         mContextualSearchPackage = resolvedCSPkgName;
         

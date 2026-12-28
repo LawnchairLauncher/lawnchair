@@ -25,6 +25,7 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.graphics.Bitmap
 import android.graphics.Rect
@@ -59,6 +60,9 @@ import javax.inject.Inject
 
 import app.lawnchair.LawnchairApp
 
+private const val CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS =
+    "android.permission.CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS"
+
 /** A wrapper for the hidden API calls */
 @LauncherAppSingleton
 open class SystemApiWrapper @Inject constructor(@ApplicationContext context: Context?) :
@@ -75,6 +79,17 @@ open class SystemApiWrapper @Inject constructor(@ApplicationContext context: Con
     }
 
     override fun createFadeOutAnimOptions(): ActivityOptions {
+        // Since Android 14, starting an activity with a RemoteTransition in its options
+        // requires the CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS permission, which cannot be
+        // granted to third-party apps; the system throws SecurityException at startActivity
+        // otherwise. Fall back to the default fade-out animation when it isn't held.
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+            mContext.checkSelfPermission(CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS) !=
+                PackageManager.PERMISSION_GRANTED
+        ) {
+            return super.createFadeOutAnimOptions()
+        }
         return try {
             ActivityOptions.makeBasic().apply {
                 remoteTransition = RemoteTransition(FadeOutRemoteTransition(), "FadeOut")
@@ -253,13 +268,18 @@ open class SystemApiWrapper @Inject constructor(@ApplicationContext context: Con
         shortcutInfo.hasIconFile() || (Utilities.ATLEAST_U && shortcutInfo.hasIconUri())
 
     override fun captureSnapshot(host: SurfaceControlViewHost, width: Int, height: Int): Bitmap =
-        ScreenCapture.captureLayers(
-                ScreenCapture.LayerCaptureArgs.Builder(host.surfacePackage!!.surfaceControl)
-                    .setSourceCrop(Rect(0, 0, width, height))
-                    .setAllowProtected(true)
-                    .setHintForSeamlessTransition(true)
-                    .build()
-            )
-            .asBitmap()
-            .copy(Bitmap.Config.ARGB_8888, true)
+        if (Utilities.ATLEAST_CINNAMON_BUN) {
+            // LC-Note: ScreenCapture.captureLayers was removed in Android 17 (API 37).
+            super.captureSnapshot(host, width, height)
+        } else {
+            ScreenCapture.captureLayers(
+                    ScreenCapture.LayerCaptureArgs.Builder(host.surfacePackage!!.surfaceControl)
+                        .setSourceCrop(Rect(0, 0, width, height))
+                        .setAllowProtected(true)
+                        .setHintForSeamlessTransition(true)
+                        .build()
+                )
+                .asBitmap()
+                .copy(Bitmap.Config.ARGB_8888, true)
+        }
 }

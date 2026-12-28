@@ -5,6 +5,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.os.Bundle
 import android.util.Log
+import com.android.quickstep.util.GroupTask
+import com.android.quickstep.views.TaskView
 import com.android.systemui.shared.recents.model.Task
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -56,6 +58,25 @@ object TaskUtilLockState {
             mLockedApps.remove(appStr)
             saveLockedApps(mLockedApps)
         }
+    }
+
+    fun hasLockedTasks(context: Context): Boolean {
+        return LawnchairLockedStateController.initialize(context.applicationContext).hasLockedTasks()
+    }
+
+    fun isTaskLocked(context: Context, task: Task): Boolean {
+        val component = task.key.component ?: return false
+        return LawnchairLockedStateController.initialize(context.applicationContext)
+            .getTaskLockState(component.toShortString(), task.key.userId)
+    }
+
+    fun isGroupTaskLocked(context: Context, groupTask: GroupTask): Boolean {
+        return groupTask.tasks.any { isTaskLocked(context, it) }
+    }
+
+    fun isTaskViewLocked(context: Context, taskView: TaskView): Boolean {
+        val groupTask = taskView.groupTask ?: return false
+        return isGroupTaskLocked(context, groupTask)
     }
 
     fun getTaskLockState(context: Context, componentName: ComponentName, taskKey: Task.TaskKey): Boolean {

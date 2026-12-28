@@ -43,8 +43,13 @@
     <!-- Support non-cellular enabled devices -->
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
+    <!-- Support Circle-to-Search (Omni) for QuickSwitch -->
+    <uses-permission android:name="android.permission.ACCESS_CONTEXTUAL_SEARCH"
+        tools:ignore="ProtectedPermissions" />
+
     <!--override minSdk declared in it-->
-    <uses-sdk tools:overrideLibrary="com.kieronquinn.app.smartspacer.sdk" />
+    <!-- blur-engine declares minSdk 29. The app guards every use behind isGlassBlurSupported. -->
+    <uses-sdk tools:overrideLibrary="com.kieronquinn.app.smartspacer.sdk,dev.blurengine.mrsluffy.view,dev.blurengine.mrsluffy.compose,dev.blurengine.mrsluffy.capture,dev.blurengine.mrsluffy.platform,dev.blurengine.mrsluffy.render" />
 
     <permission
         android:name="${packageName}.permission.READ_SETTINGS"
@@ -211,5 +216,14 @@
             android:name="org.chickenhook.restrictionbypass.BypassProvider"
             android:authorities="${applicationId}.restrictionbypass"
             tools:node="remove"/>
+
+        <!-- Receives the Shizuku binder, for the live wallpaper capture of Glass & blur. -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
     </application>
 </manifest>

@@ -28,6 +28,13 @@
         android:clipToPadding="false"
         android:importantForAccessibility="no">
 
+        <!-- LC: Glass & blur's blurred wallpaper copy, behind everything else -->
+        <app.lawnchair.views.HomeBackdropView
+            android:id="@+id/home_backdrop"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no" />
+
         <com.android.launcher3.views.AccessibilityActionsView
             android:id="@+id/accessibility_action_view"
             android:layout_width="match_parent"

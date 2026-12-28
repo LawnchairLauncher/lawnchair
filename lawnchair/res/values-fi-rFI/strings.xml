@@ -55,12 +55,30 @@
     <string name="changes_dialog_commit_info">näiltä: %1$s • %2$s • %3$s</string>
     <!-- Time ago strings -->
     <string name="time_just_now">juuri nyt</string>
-    <string name="time_minutes_ago">%d min</string>
-    <string name="time_hours_ago">%d h</string>
-    <string name="time_days_ago">%d vrk</string>
-    <string name="time_weeks_ago">%d vk</string>
-    <string name="time_months_ago">%d kk</string>
-    <string name="time_years_ago">%d v</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="one">%d min</item>
+        <item quantity="other">%d min</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="one">%d h</item>
+        <item quantity="other">%d h</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="one">%d vrk</item>
+        <item quantity="other">%d vrk</item>
+    </plurals>
+    <plurals name="time_weeks_ago">
+        <item quantity="one">%d vk</item>
+        <item quantity="other">%d vk</item>
+    </plurals>
+    <plurals name="time_months_ago">
+        <item quantity="one">%d kk</item>
+        <item quantity="other">%d kk</item>
+    </plurals>
+    <plurals name="time_years_ago">
+        <item quantity="one">%d v</item>
+        <item quantity="other">%d v</item>
+    </plurals>
     <string name="managed_by_lawnchair">Lawnchairin hallinnoima</string>
     <!-- When mentioning settings UI -->
     <string name="smartspace_preferences">Asetukset</string>
@@ -106,6 +124,9 @@
     <string name="app_drawer_folder_settings">Kansio sovellusvalikossa</string>
     <string name="add_folder">Luo kansio</string>
     <string name="edit_folder">Muokkaa kansiota</string>
+    <string name="enable_cover_mode">Cover mode</string>
+    <string name="enable_cover_mode_description">Tap to open first app, swipe up to open folder</string>
+    <string name="launch_cover_app">Open cover app</string>
     <string name="add_label">Lisää</string>
     <string name="edit_label">Muokkaa</string>
     <string name="apply_label">Käytä</string>
@@ -113,7 +134,10 @@
     <string name="folder_list_note">Pyyhkäise vasemmalle muokataksesi, oikealle poistaaksesi tai napauta muokataksesi esineitä</string>
     <string name="apps_in_folder_label">Piilota kansion sovelluksia</string>
     <string name="apps_in_folder_description">Sovelluksia kansoissa ei näy sovelluslistoissa</string>
+    <string name="hide_single_app_folders_label">Hide single-app folders</string>
+    <string name="hide_single_app_folders_description">Folders containing only one app are not shown in the app drawer</string>
     <string name="folders_filter_duplicates">Näytä vain yksi kappale jokaista sovellusta</string>
+    <string name="folder_manage_apps">Manage apps</string>
     <string name="my_folder_label">Minun kansioni</string>
     <string name="sort_active_items_action">Lajittele aktiiviset kohteet</string>
     <!-- A11y description -->
@@ -135,6 +159,8 @@
 
     -->
     <string name="settings">Asetukset</string>
+    <!-- Shown on large screens until a settings page is picked from the menu beside it. -->
+    <string name="settings_pick_a_page">Pick a setting from the menu</string>
     <string name="general_label">Yleiset</string>
     <string name="general_description">Värit, kuvakepaketit, ilmoituspisteet</string>
     <string name="home_screen_label">Aloitusnäyttö</string>
@@ -169,8 +195,10 @@
     <string name="smartspace_calendar_description">Salli päivämäärän näyttö ei Gregoriaanisissa järjestelmissä</string>
     <string name="workspace_increase_max_grid_size_label">Kasvata suurimman mahdollisen ruudukon rajaa.</string>
     <string name="workspace_increase_max_grid_size_description">Suurenna aloitusnäytön ruudukon enimmäiskokoa koosta 10 x 10 kokoon 20 x 20</string>
+    <string name="always_use_default_home_page_label">Always use default home page</string>
+    <string name="always_use_default_home_page_description">Open the default home page on launch, when swiping up on a home screen page, and when returning from other apps</string>
     <string name="always_reload_icons_label">Lataa kuvakkeet aina uudelleen</string>
-    <string name="always_reload_icons_description">Vältä välimuistissa olevien kuvakkeiden käyttöä kuvakepakkauksissa</string>
+    <string name="always_reload_icons_description">Avoid caching to reload icons immediately when theme or accent color changes</string>
     <string name="always_reload_icons_warning">Tämä aiheuttaa kuvakkeiden päivittämisen säännöllisesti, vaikuttaen suorituskykyyn. Poista käytöstä, jos kuvakepakettia ei päivitetä säännöllisesti.</string>
     <string name="show_deck_layout">Telakan asettelu</string>
     <string name="show_deck_layout_description">Näytä asetus sovellusvalikon piilottamiseksi ja sovellusten automaattisen aloitusnäyttöön lisäämiseksi</string>
@@ -239,9 +267,7 @@
     <string name="twoline_label">Käytä useampia rivejä</string>
     <!-- Icon-related settings -->
     <string name="transparent_background_icons_label">Läpinäkyvät kuvakkeiden taustat</string>
-    <string name="transparent_background_icons_description">Teemakuvakkeille ja automaattisesti adoptoituville kuvakkeille</string>
     <string name="auto_adaptive_icons_label">Automaattisesti sopeutuvat kuvakkeet</string>
-    <string name="auto_adaptive_icons_description">Kaikille ei mukautuville kuvakkeille</string>
     <string name="shadow_bg_icons_label">Näytä varjot kuvakkeiden takana</string>
     <string name="background_lightness_label">Taustan valkoisuus</string>
     <string name="adaptive_icon_background_description">Käytä 100% kirkkautta saadaksesi valkoisen taustan</string>
@@ -306,16 +332,24 @@
     <string name="icon_shape_clipboard_import_error">Leikepöytä ei sisällä kunnollista kuvakkeen muotoa</string>
     <!-- Icon pack settings -->
     <string name="icon_pack">Kuvakepaketti</string>
-    <string name="themed_icon_pack">Mukautettujen kuvakkeiden lähde</string>
-    <string name="themed_icon_pack_tint">Sävyjä korostusvärillä</string>
+    <string name="get_more_icon_packs">Get more icons</string>
+    <string name="themed_icons_system">Icons from supported apps</string>
+    <string name="themed_icons_source_title">Themed icon pack</string>
+    <string name="what_to_apply_first">What to apply first</string>
     <string name="system_icons">Järjestelmän kuvakkeet</string>
     <string name="force_monochrome_label">Pakota mustavalkoiseksi</string>
     <string name="force_monochrome_description">Korjaa ei-tuetut sovellukset, nykyisellä aksenttivärillä.</string>
+    <string name="enforce_themed_icons_title">Enforce themed icons</string>
+    <string name="enforce_themed_icons_description">Restyle unsupported apps to match themed icons</string>
     <string name="themed_icon_title">Mukautetut kuvakkeet</string>
+    <string name="themed_icons_description">Themes supported app icons to match your color scheme</string>
     <string name="themed_icons_off_label">Pois</string>
     <string name="themed_icons_home_label">Aloitusnäyttö</string>
     <string name="themed_icons_home_and_drawer_label">Aloitusnäyttö ja sovellusvalikko</string>
     <string name="lawnicons_not_installed_description">Ei tuetut kuvakepaketit</string>
+    <string name="advanced_icon_settings_title">Advanced icon settings</string>
+    <string name="reshape_unthemed_icons_title">Reshape unthemed icons</string>
+    <string name="reshape_unthemed_icons_description">By adding a background</string>
     <!-- Fonts -->
     <string name="pref_fonts_add_fonts">Lisää fontteja</string>
     <string name="pref_fonts_add_fonts_summary">OTF- ja TTF-fontit ovat tuettuja</string>
@@ -553,6 +587,9 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">Aloitusnäytön kierto</string>
     <string name="home_screen_rotation_description">Salli aloitusnäytön kierto, kun laitetta käännetään</string>
+    <string name="pan_to_move_icon_label">Tilt to switch pages</string>
+    <string name="pan_to_move_icon_description">When moving items, tilt left for the previous page or right for the next page</string>
+    <string name="pan_to_move_sensitivity_label">Tilt sensitivity</string>
     <string name="auto_updater_label">Tarkista päivityksiä automaattisesti</string>
     <string name="auto_updater_description">Tarkistaa Nightly päivitykset avattaessa Tietoja Näyttö</string>
     <string name="live_information_label">Live-tiedot</string>
@@ -570,7 +607,7 @@
     <string name="feed_provider">Syötteen tarjoaja</string>
     <string name="wallpaper_scrolling_label">Vieritä taustakuvaa</string>
     <string name="wallpaper_depth_effect_label">Taustakuvan syvyysefekti</string>
-    <string name="wallpaper_depth_effect_description">Zoomaa sisään ja ulos taustakuvasta aloitusnäytön eri osien välillä liikuttaessa</string>
+    <string name="wallpaper_depth_effect_description">Zoom and blur the wallpaper when moving between areas of the launcher, like the app drawer and recents</string>
     <string name="show_sys_ui_scrim">Yläosan varjo</string>
     <string name="infinite_scrolling_label">Loputon vieritys</string>
     <string name="infinite_scrolling_description">Silmukoi ensimmäisen ja viimeisen sivun välillä pyyhkäisemällä</string>
@@ -693,11 +730,15 @@
     <string name="folder_preview_bg_color_label">Kuvakkeen taustaväri</string>
     <string name="max_folder_columns">Kansion sarakkeiden enimmäismäärä</string>
     <string name="max_folder_rows">Kansion rivien enimmäismäärä</string>
+    <string name="folder_animation_speed_label">Folder animation speed</string>
+    <string name="folder_animation_speed_slow">Slow</string>
+    <string name="folder_animation_speed_default">Oletus</string>
+    <string name="folder_animation_speed_fast">Fast</string>
     <!-- Quickstep settings -->
     <string name="quickswitch_ignored_warning">Näitä asetuksia ei oteta huomioon, koska Lawnchair ei ole asetettu Viimeisimmät-näytön tarjoajaksi</string>
     <string name="quickstep_incompatible">Yhteensopimaton järjestelmäintegrointi</string>
     <string name="quickstep_incompatible_description">Laitteesi on konfiguroitu pitämään järjestelmäeleitä, jotka tunnetaan nimellä Quickstep, jonka tarjoaa %1$s, mutta tämä %1$s versio ei ole yhteensopiva sinun Android-version kanssa. Jatkaaksesi laitteen käyttöä, poista %1$s päivitykset tai poista %1$s käytöstä järjestelmän eleen tarjoajana.</string>
-    <string name="translucent_background">Läpinäkyvä tausta</string>
+    <string name="custom_translucent_background_alpha_label">Custom background opacity</string>
     <string name="translucent_background_alpha">Taustan läpinäkyvyys</string>
     <string name="recents_actions_label">Pikatoiminnot</string>
     <string name="action_share">Jaa</string>
@@ -819,5 +860,45 @@
     <string name="home_screen_all_views_removed_msg">Aloitusnäyttö tyhjennetty</string>
     <string name="lawnchair_actions">Toiminnot</string>
     <string name="lawnchair_action_failed">Toiminnon käynnistäminen epäonnistui</string>
+    <string name="more_options">More options</string>
+    <string name="back">Back</string>
     <string name="please_wait">Ole hyvä ja odota…</string>
+    <string name="glass_blur_label">Glass &amp; blur</string>
+    <string name="glass_blur_description">Liquid glass, blur, texture</string>
+    <string name="glass_blur_enable">Use glass &amp; blur</string>
+    <string name="glass_blur_unsupported">Glass &amp; blur needs Android 10 or newer. The default blur is used instead.</string>
+    <string name="glass_blur_style_label">Glass style</string>
+    <string name="glass_blur_style_standard">Standard blur</string>
+    <string name="glass_blur_style_liquid">Liquid glass</string>
+    <string name="glass_blur_style_liquid_note">Frosted glass with bright, lens-like edges</string>
+    <string name="glass_blur_radius">Blur radius</string>
+    <string name="glass_blur_max_opacity">Maximum opacity</string>
+    <string name="glass_blur_max_opacity_description">Each surface keeps its own color and opacity. Opaque ones are capped here so the blur shows through.</string>
+    <string name="glass_texture_enable">Advanced texture</string>
+    <string name="glass_texture_enable_description">Adds a fine grain over the glass</string>
+    <string name="glass_texture_intensity">Texture intensity</string>
+    <string name="glass_panels_label">Menus and panels</string>
+    <string name="glass_surface_sheets">Settings sheets and dialogs</string>
+    <string name="glass_surface_folders">Folders and folder icons</string>
+    <string name="glass_surface_dock">Dock background</string>
+    <string name="glass_surface_dock_description">Applies when Dock → Show background is on</string>
+    <string name="glass_surface_search">Search bars</string>
+    <string name="glass_surface_drawer">App drawer, recents and folders backdrop</string>
+    <string name="glass_surface_drawer_description">Off removes the blur behind them. The wallpaper zoom stays.</string>
+    <string name="glass_surface_popups">Popup menus and snackbars</string>
+    <string name="glass_surface_widgets">Widget picker</string>
+    <string name="glass_surface_wallpaper">Home screen wallpaper</string>
+    <string name="glass_surface_wallpaper_description">Keeps the wallpaper blurred behind icons and widgets</string>
+    <string name="glass_smoother_home_label">Smoother home screen blur</string>
+    <string name="glass_wallpaper_access_label">Allow wallpaper access</string>
+    <string name="glass_live_wallpaper_unsupported">This device can\'t blur behind the launcher, and a live wallpaper can\'t be copied to blur it without Shizuku. Turn on live wallpaper capture or choose a static wallpaper to use glass.</string>
+    <string name="glass_live_wallpaper_capture_label">Capture live wallpaper</string>
+    <string name="glass_live_wallpaper_capture_description">Uses Shizuku to copy the live wallpaper while the home screen is open, so glass can blur it. Uses more battery; a lower frame rate uses less.</string>
+    <string name="glass_live_wallpaper_fps_label">Live wallpaper frame rate</string>
+    <string name="glass_live_wallpaper_fps_display">Match display</string>
+    <string name="glass_live_wallpaper_fps_value">%1$d fps</string>
+    <string name="glass_live_wallpaper_capture_no_shizuku">Needs Shizuku. Install and start Shizuku, then come back.</string>
+    <string name="glass_wallpaper_access_required_description">This device can\'t blur behind the launcher, so Lawnchair blurs a copy of your wallpaper itself. Glass needs this access to blur. Live wallpapers can\'t be blurred</string>
+    <string name="glass_smoother_home_description">Allow wallpaper access so Lawnchair blurs your wallpaper once itself, instead of the system blurring it on every frame. Live wallpapers keep the system blur</string>
+    <string name="glass_blur_system_note">The home screen surfaces blur the wallpaper through the system compositor. Where it can\'t blur, Lawnchair blurs a copy of your wallpaper itself. Battery saver turns blur off; the surfaces then use a solid tint.</string>
 </resources>

@@ -73,6 +73,11 @@ data object Folders : PreferenceRootRoute, PreferenceDeepLink {
 }
 
 @Serializable
+data object GlassBlur : PreferenceRootRoute, PreferenceDeepLink {
+    override val deepLink = "$URI/glass-blur"
+}
+
+@Serializable
 data object Quickstep : PreferenceRootRoute, PreferenceDeepLink {
     override val deepLink = "$URI/quickstep"
 }
@@ -123,6 +128,16 @@ data class GeneralFontSelection(val prefKey: String) : PreferenceRoute
 @Serializable
 data object GeneralIconPack : PreferenceRoute, PreferenceDeepLink {
     override val deepLink = "$URI/general-iconpack"
+}
+
+@Serializable
+data object GeneralThemedIcons : PreferenceRoute, PreferenceDeepLink {
+    override val deepLink = "$URI/general-themedicons"
+}
+
+@Serializable
+data object GeneralAdvancedIcons : PreferenceRoute, PreferenceDeepLink {
+    override val deepLink = "$URI/general-advanced-icons"
 }
 
 @Serializable

@@ -55,12 +55,30 @@
     <string name="changes_dialog_commit_info">από %1$s • %2$s • %3$s</string>
     <!-- Time ago strings -->
     <string name="time_just_now">μόλις τώρα</string>
-    <string name="time_minutes_ago">%dλεπτά</string>
-    <string name="time_hours_ago">%dώρες</string>
-    <string name="time_days_ago">%dημέρες</string>
-    <string name="time_weeks_ago">%dεβδομάδες</string>
-    <string name="time_months_ago">%dμήνες</string>
-    <string name="time_years_ago">%dχρόνια</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="one">%dλεπτά</item>
+        <item quantity="other">%dλεπτά</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="one">%dώρες</item>
+        <item quantity="other">%dώρες</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="one">%dημέρες</item>
+        <item quantity="other">%dημέρες</item>
+    </plurals>
+    <plurals name="time_weeks_ago">
+        <item quantity="one">%dεβδομάδες</item>
+        <item quantity="other">%dεβδομάδες</item>
+    </plurals>
+    <plurals name="time_months_ago">
+        <item quantity="one">%dμήνες</item>
+        <item quantity="other">%dμήνες</item>
+    </plurals>
+    <plurals name="time_years_ago">
+        <item quantity="one">%dχρόνια</item>
+        <item quantity="other">%dχρόνια</item>
+    </plurals>
     <string name="managed_by_lawnchair">Διαχειριζόμενο από τον εκκινητή Lawnchair</string>
     <!-- When mentioning settings UI -->
     <string name="smartspace_preferences">Προτιμήσεις</string>
@@ -106,6 +124,9 @@
     <string name="app_drawer_folder_settings">Φάκελοι συρταριού εφαρμογών</string>
     <string name="add_folder">Δημιουργία φακέλου</string>
     <string name="edit_folder">Επεξεργασία φακέλου</string>
+    <string name="enable_cover_mode">Cover mode</string>
+    <string name="enable_cover_mode_description">Tap to open first app, swipe up to open folder</string>
+    <string name="launch_cover_app">Open cover app</string>
     <string name="add_label">Προσθήκη</string>
     <string name="edit_label">Επεξεργασία</string>
     <string name="apply_label">Εφαρμογή</string>
@@ -113,7 +134,10 @@
     <string name="folder_list_note">Σύρετε προς τα αριστερά για επεξεργασία, σύρετε προς τα δεξιά για διαγραφή ή πατήστε για ενημέρωση στοιχείων</string>
     <string name="apps_in_folder_label">Απόκρυψη εφαρμογών φακέλων</string>
     <string name="apps_in_folder_description">Οι εφαρμογές που έχουν εκχωρηθεί σε φακέλους εξαιρούνται από τις λίστες εφαρμογών</string>
+    <string name="hide_single_app_folders_label">Hide single-app folders</string>
+    <string name="hide_single_app_folders_description">Folders containing only one app are not shown in the app drawer</string>
     <string name="folders_filter_duplicates">Εμφάνιση μόνο ιδιαίτερων εφαρμογών</string>
+    <string name="folder_manage_apps">Διαχείριση εφαρμογών</string>
     <string name="my_folder_label">Ο φάκελός μου</string>
     <string name="sort_active_items_action">Ταξινόμηση ενεργών στοιχείων</string>
     <!-- A11y description -->
@@ -135,6 +159,8 @@
 
     -->
     <string name="settings">Ρυθμίσεις</string>
+    <!-- Shown on large screens until a settings page is picked from the menu beside it. -->
+    <string name="settings_pick_a_page">Επιλέξτε μια ρύθμιση από το μενού</string>
     <string name="general_label">Γενικά</string>
     <string name="general_description">Χρώματα, πακέτα εικονιδίων, κουκκίδες ειδοποίησης</string>
     <string name="home_screen_label">Αρχική οθόνη</string>
@@ -169,8 +195,10 @@
     <string name="smartspace_calendar_description">Να επιτρέπεται η εμφάνιση ημερομηνίας σε μη Γρηγοριανά συστήματα ημερολογίου</string>
     <string name="workspace_increase_max_grid_size_label">Αύξηση μέγιστου ορίου μεγέθους πλέγματος</string>
     <string name="workspace_increase_max_grid_size_description">Αύξηση του μέγιστου επιτρεπόμενου μεγέθους πλέγματος αρχικής οθόνης από 10×10 έως 20×20</string>
+    <string name="always_use_default_home_page_label">Always use default home page</string>
+    <string name="always_use_default_home_page_description">Open the default home page on launch, when swiping up on a home screen page, and when returning from other apps</string>
     <string name="always_reload_icons_label">Επαναφόρτωση εικονιδίων πάντοτε</string>
-    <string name="always_reload_icons_description">Αποφυγή χρήσης αποθηκευμένων εικονιδίων από πακέτα εικονιδίων</string>
+    <string name="always_reload_icons_description">Αποφύγετε την προσωρινή αποθήκευση για την άμεση επαναφόρτωση εικονιδίων όταν αλλάζει το χρώμα του θέματος ή της έμφασης</string>
     <string name="always_reload_icons_warning">Αυτό θα κάνει τα εικονίδια να ανανεώνονται τακτικά, επηρεάζοντας την απόδοση. Απενεργοποιήστε εάν το πακέτο εικονιδίων δεν ενημερώνεται τακτικά.</string>
     <string name="show_deck_layout">Διάταξη τράπουλας</string>
     <string name="show_deck_layout_description">Εμφάνιση μιας επιλογής διάταξης για την απόκρυψη του συρταριού εφαρμογών και την αυτόματη προσθήκη νέων εφαρμογών στην αρχική οθόνη</string>
@@ -239,9 +267,7 @@
     <string name="twoline_label">Χρήση δύο γραμμών ετικέτας</string>
     <!-- Icon-related settings -->
     <string name="transparent_background_icons_label">Διαφανή φόντα εικονιδίων</string>
-    <string name="transparent_background_icons_description">Για θεματοποιημένα εικονίδια και αυτόματα προσαρμοζόμενα εικονίδια</string>
     <string name="auto_adaptive_icons_label">Αυτόματα προσαρμοζόμενα εικονίδια</string>
-    <string name="auto_adaptive_icons_description">Για όλα τα μη προσαρμοζόμενα εικονίδια</string>
     <string name="shadow_bg_icons_label">Εμφάνιση σκιάς πίσω από τα εικονίδια</string>
     <string name="background_lightness_label">Φωτεινότητα φόντου</string>
     <string name="adaptive_icon_background_description">Χρήση 100% φωτεινότητας για λευκό φόντο</string>
@@ -306,16 +332,24 @@
     <string name="icon_shape_clipboard_import_error">Το πρόχειρο δεν περιέχει ένα έγκυρο σχήμα εικονιδίων</string>
     <!-- Icon pack settings -->
     <string name="icon_pack">Πακέτα εικονιδίων</string>
-    <string name="themed_icon_pack">Πηγή εικονιδίων</string>
-    <string name="themed_icon_pack_tint">Απόχρωση με χρώμα έμφασης</string>
+    <string name="get_more_icon_packs">Πάρτε περισσότερα εικονίδια</string>
+    <string name="themed_icons_system">Icons from supported apps</string>
+    <string name="themed_icons_source_title">Themed icon pack</string>
+    <string name="what_to_apply_first">What to apply first</string>
     <string name="system_icons">Εικονίδια συστήματος</string>
     <string name="force_monochrome_label">Εξαναγκασμός μονόχρωμου</string>
     <string name="force_monochrome_description">Αλλάξτε το χρώμα στις μη υποστηριζόμενες εφαρμογές με το τρέχον χρώμα έμφασης.</string>
+    <string name="enforce_themed_icons_title">Επιβολή θεματικών εικονιδίων</string>
+    <string name="enforce_themed_icons_description">Restyle unsupported apps to match themed icons</string>
     <string name="themed_icon_title">Θεματοποιημένα εικονίδια</string>
+    <string name="themed_icons_description">Themes supported app icons to match your color scheme</string>
     <string name="themed_icons_off_label">Ανενεργό</string>
     <string name="themed_icons_home_label">Αρχική οθόνη</string>
     <string name="themed_icons_home_and_drawer_label">Αρχική οθόνη &amp; συρτάρι εφαρμογών</string>
     <string name="lawnicons_not_installed_description">Χωρίς υποστηριζόμενα πακέτα εικονιδίων</string>
+    <string name="advanced_icon_settings_title">Προηγμένες ρυθμίσεις εικονιδίων</string>
+    <string name="reshape_unthemed_icons_title">Αλλαγή σχήματος μη θεματικών εικονιδίων</string>
+    <string name="reshape_unthemed_icons_description">Προσθέτοντας ένα φόντο</string>
     <!-- Fonts -->
     <string name="pref_fonts_add_fonts">Προσθήκη γραμματοσειρών</string>
     <string name="pref_fonts_add_fonts_summary">Υποστήριξη γραμματοσειρών OTF και TTF</string>
@@ -553,6 +587,9 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">Περιστροφή αρχικής οθόνης</string>
     <string name="home_screen_rotation_description">Να επιτρέπεται η περιστροφή της αρχικής οθόνης κατά την περιστροφή της συσκευής</string>
+    <string name="pan_to_move_icon_label">Tilt to switch pages</string>
+    <string name="pan_to_move_icon_description">When moving items, tilt left for the previous page or right for the next page</string>
+    <string name="pan_to_move_sensitivity_label">Ευαισθησία κλίσης</string>
     <string name="auto_updater_label">Αυτόματος έλεγχος για ενημερώσεις</string>
     <string name="auto_updater_description">Ελέγχει για πρώιμες ενημερώσεις κατά το άνοιγμα της οθόνης \"Πληροφορίες\"</string>
     <string name="live_information_label">Πληροφορίες ζωντανά</string>
@@ -570,7 +607,7 @@
     <string name="feed_provider">Πάροχος ροής</string>
     <string name="wallpaper_scrolling_label">Κύλιση ταπετσαρίας</string>
     <string name="wallpaper_depth_effect_label">Εφέ βάθους ταπετσαρίας</string>
-    <string name="wallpaper_depth_effect_description">Μεγέθυνση και σμίκρυνση της ταπετσαρίας κατά τη μετάβαση μεταξύ περιοχών του εκκινητή</string>
+    <string name="wallpaper_depth_effect_description">Zoom and blur the wallpaper when moving between areas of the launcher, like the app drawer and recents</string>
     <string name="show_sys_ui_scrim">Σκιά κορυφής</string>
     <string name="infinite_scrolling_label">Άπειρη κύλιση</string>
     <string name="infinite_scrolling_description">Σύρετε για επανάληψη μεταξύ της πρώτης και της τελευταίας σελίδας</string>
@@ -693,11 +730,15 @@
     <string name="folder_preview_bg_color_label">Χρώμα φόντου Εικονιδίων</string>
     <string name="max_folder_columns">Μέγιστος αριθμός στηλών φακέλου</string>
     <string name="max_folder_rows">Μέγιστος αριθμός σειρών φακέλου</string>
+    <string name="folder_animation_speed_label">Folder animation speed</string>
+    <string name="folder_animation_speed_slow">Slow</string>
+    <string name="folder_animation_speed_default">Προεπιλογή</string>
+    <string name="folder_animation_speed_fast">Fast</string>
     <!-- Quickstep settings -->
     <string name="quickswitch_ignored_warning">Αυτές οι ρυθμίσεις θα αγνοηθούν, καθώς ο εκκινητής Lawnchair δεν έχει οριστεί ως πάροχος διαχείρισης Πρόσφατων εφαρμογών</string>
     <string name="quickstep_incompatible">Μη συμβατή ενσωμάτωση συστήματος</string>
     <string name="quickstep_incompatible_description">Η συσκευή σας έχει ρυθμιστεί ώστε να διαθέτει χειρονομίες συστήματος, υπηρεσία γνωστή ως Quickstep, που παρέχονται από το %1$s, αλλά αυτή η έκδοση του %1$s δεν είναι συμβατή με την έκδοση Android που διαθέτετε. Για να συνεχίσετε να χρησιμοποιείτε τη συσκευή σας, απεγκαταστήστε τις ενημερώσεις %1$s ή απενεργοποιήστε το %1$s ως πάροχο χειρονομιών συστήματος.</string>
-    <string name="translucent_background">Ημιδιάφανο φόντο</string>
+    <string name="custom_translucent_background_alpha_label">Custom background opacity</string>
     <string name="translucent_background_alpha">Αδιαφάνεια φόντου</string>
     <string name="recents_actions_label">Γρήγορες ενέργειες</string>
     <string name="action_share">Κοινοποίηση</string>
@@ -818,5 +859,45 @@
     <string name="home_screen_all_views_removed_msg">Έγινε εκκαθάριση της αρχικής οθόνης</string>
     <string name="lawnchair_actions">Ενέργειες</string>
     <string name="lawnchair_action_failed">Απέτυχε η ενεργοποίηση ενέργειας</string>
+    <string name="more_options">More options</string>
+    <string name="back">Πίσω</string>
     <string name="please_wait">Παρακαλώ περιμένετε…</string>
+    <string name="glass_blur_label">Glass &amp; blur</string>
+    <string name="glass_blur_description">Liquid glass, blur, texture</string>
+    <string name="glass_blur_enable">Use glass &amp; blur</string>
+    <string name="glass_blur_unsupported">Glass &amp; blur needs Android 10 or newer. The default blur is used instead.</string>
+    <string name="glass_blur_style_label">Glass style</string>
+    <string name="glass_blur_style_standard">Standard blur</string>
+    <string name="glass_blur_style_liquid">Liquid glass</string>
+    <string name="glass_blur_style_liquid_note">Frosted glass with bright, lens-like edges</string>
+    <string name="glass_blur_radius">Blur radius</string>
+    <string name="glass_blur_max_opacity">Maximum opacity</string>
+    <string name="glass_blur_max_opacity_description">Each surface keeps its own color and opacity. Opaque ones are capped here so the blur shows through.</string>
+    <string name="glass_texture_enable">Advanced texture</string>
+    <string name="glass_texture_enable_description">Adds a fine grain over the glass</string>
+    <string name="glass_texture_intensity">Texture intensity</string>
+    <string name="glass_panels_label">Menus and panels</string>
+    <string name="glass_surface_sheets">Settings sheets and dialogs</string>
+    <string name="glass_surface_folders">Folders and folder icons</string>
+    <string name="glass_surface_dock">Dock background</string>
+    <string name="glass_surface_dock_description">Applies when Dock → Show background is on</string>
+    <string name="glass_surface_search">Search bars</string>
+    <string name="glass_surface_drawer">App drawer, recents and folders backdrop</string>
+    <string name="glass_surface_drawer_description">Off removes the blur behind them. The wallpaper zoom stays.</string>
+    <string name="glass_surface_popups">Popup menus and snackbars</string>
+    <string name="glass_surface_widgets">Widget picker</string>
+    <string name="glass_surface_wallpaper">Home screen wallpaper</string>
+    <string name="glass_surface_wallpaper_description">Keeps the wallpaper blurred behind icons and widgets</string>
+    <string name="glass_smoother_home_label">Smoother home screen blur</string>
+    <string name="glass_wallpaper_access_label">Allow wallpaper access</string>
+    <string name="glass_live_wallpaper_unsupported">This device can\'t blur behind the launcher, and a live wallpaper can\'t be copied to blur it without Shizuku. Turn on live wallpaper capture or choose a static wallpaper to use glass.</string>
+    <string name="glass_live_wallpaper_capture_label">Capture live wallpaper</string>
+    <string name="glass_live_wallpaper_capture_description">Uses Shizuku to copy the live wallpaper while the home screen is open, so glass can blur it. Uses more battery; a lower frame rate uses less.</string>
+    <string name="glass_live_wallpaper_fps_label">Live wallpaper frame rate</string>
+    <string name="glass_live_wallpaper_fps_display">Match display</string>
+    <string name="glass_live_wallpaper_fps_value">%1$d fps</string>
+    <string name="glass_live_wallpaper_capture_no_shizuku">Needs Shizuku. Install and start Shizuku, then come back.</string>
+    <string name="glass_wallpaper_access_required_description">This device can\'t blur behind the launcher, so Lawnchair blurs a copy of your wallpaper itself. Glass needs this access to blur. Live wallpapers can\'t be blurred</string>
+    <string name="glass_smoother_home_description">Allow wallpaper access so Lawnchair blurs your wallpaper once itself, instead of the system blurring it on every frame. Live wallpapers keep the system blur</string>
+    <string name="glass_blur_system_note">The home screen surfaces blur the wallpaper through the system compositor. Where it can\'t blur, Lawnchair blurs a copy of your wallpaper itself. Battery saver turns blur off; the surfaces then use a solid tint.</string>
 </resources>

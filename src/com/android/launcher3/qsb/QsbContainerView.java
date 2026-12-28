@@ -35,6 +35,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.util.AttributeSet;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -284,7 +285,15 @@ public class QsbContainerView extends FrameLayout {
 
         @Override
         public void onDestroy() {
-            mQsbWidgetHost.stopListening();
+            try {
+                mQsbWidgetHost.stopListening();
+            } catch (RuntimeException e) {
+                // LC-Note: On some Android 11 builds the widget service throws a NullPointerException
+                // from stopListening while the launcher is being destroyed
+                // (https://github.com/LawnchairLauncher/lawnchair/issues/7596). Nothing is
+                // left to clean up here, so don't let it crash the launcher.
+                Log.w("LC-QsbContainerView", "Failed to stop listening for QSB widget updates", e);
+            }
             super.onDestroy();
         }
 

@@ -1,30 +1,21 @@
 package app.lawnchair.ui.preferences.destinations
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.lawnchair.animation.FolderAnimationSpeed
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
 import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
-import app.lawnchair.ui.preferences.components.WallpaperAccessPermissionDialog
 import app.lawnchair.ui.preferences.components.controls.ListPreference
 import app.lawnchair.ui.preferences.components.controls.ListPreferenceEntry
-import app.lawnchair.ui.preferences.components.controls.SliderPreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.controls.WarningPreference
 import app.lawnchair.ui.preferences.components.layout.ExpandAndShrink
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
-import app.lawnchair.util.FileAccessManager
-import app.lawnchair.util.FileAccessState
 import app.lawnchair.util.isGestureNavContractCompatible
 import com.android.launcher3.R
 import com.android.launcher3.Utilities
@@ -42,13 +33,7 @@ fun ExperimentalFeaturesPreferences(
         backArrowVisible = !LocalIsExpandedScreen.current,
         modifier = modifier,
     ) {
-        val enableWallpaperBlur = prefs.enableWallpaperBlur.getAdapter()
         val context = LocalContext.current
-        val fileAccessManager = remember { FileAccessManager.getInstance(context) }
-        val allFilesAccessState by fileAccessManager.allFilesAccessState.collectAsStateWithLifecycle()
-        val wallpaperAccessState by fileAccessManager.wallpaperAccessState.collectAsStateWithLifecycle()
-        val hasPermission = wallpaperAccessState != FileAccessState.Denied
-        var showPermissionDialog by remember { mutableStateOf(false) }
 
         val folderIconShapeAdapter = prefs2.folderShape.getAdapter()
         val folderIconShapeSubtitle = iconShapeEntries(context)
@@ -75,53 +60,22 @@ fun ExperimentalFeaturesPreferences(
                 label = stringResource(R.string.show_deck_layout),
                 description = stringResource(R.string.show_deck_layout_description),
             )
+
+            /* TODO: Make this stable in the next version of Lawnchair 16 */
+            ListPreference(
+                adapter = prefs2.folderAnimationSpeed.getAdapter(),
+                entries = FolderAnimationSpeed.entries(),
+                label = stringResource(R.string.folder_animation_speed_label),
+            )
+
+            // Promote when we found a more permanent place for this feature.
             SwitchPreference(
-                checked = hasPermission && enableWallpaperBlur.state.value,
-                onCheckedChange = {
-                    if (!hasPermission) {
-                        showPermissionDialog = true
-                    } else {
-                        enableWallpaperBlur.onChange(it)
-                    }
-                },
-                label = stringResource(id = R.string.wallpaper_blur),
-            )
-
-            val canBlur = hasPermission && enableWallpaperBlur.state.value
-            ExpandAndShrink(visible = canBlur) {
-                SliderPreference(
-                    label = stringResource(id = R.string.wallpaper_background_blur),
-                    adapter = prefs.wallpaperBlur.getAdapter(),
-                    step = 5,
-                    valueRange = 0..100,
-                    showUnit = "%",
-                )
-            }
-            ExpandAndShrink(visible = canBlur) {
-                SliderPreference(
-                    label = stringResource(id = R.string.wallpaper_background_blur_factor),
-                    adapter = prefs.wallpaperBlurFactorThreshold.getAdapter(),
-                    step = 1F,
-                    valueRange = 0F..10F,
-                )
-            }
-        }
-        if (showPermissionDialog) {
-            WallpaperAccessPermissionDialog(
-                managedFilesChecked = allFilesAccessState != FileAccessState.Denied,
-                onDismiss = {
-                    showPermissionDialog = false
-                },
-                onPermissionRequest = { fileAccessManager.refresh() },
+                adapter = prefs2.alwaysUseDefaultHomePage.getAdapter(),
+                label = stringResource(id = R.string.always_use_default_home_page_label),
+                description = stringResource(id = R.string.always_use_default_home_page_description),
             )
         }
-        LifecycleResumeEffect(Unit) {
-            showPermissionDialog = false
-            fileAccessManager.refresh()
-            onPauseOrDispose { }
-        }
 
-        val alwaysReloadIconsAdapter = prefs2.alwaysReloadIcons.getAdapter()
         val enableGncAdapter = prefs.enableGnc.getAdapter()
         val vibrationFeedbackLevelAdapter = prefs.vibrationFeedbackLevel.getAdapter()
 
@@ -130,15 +84,6 @@ fun ExperimentalFeaturesPreferences(
             heading = stringResource(R.string.internal_label),
             description = stringResource(R.string.internal_description),
         ) {
-            SwitchPreference(
-                adapter = alwaysReloadIconsAdapter,
-                label = stringResource(id = R.string.always_reload_icons_label),
-                description = stringResource(id = R.string.always_reload_icons_description),
-            )
-            ExpandAndShrink(visible = alwaysReloadIconsAdapter.state.value) {
-                WarningPreference(stringResource(R.string.always_reload_icons_warning))
-            }
-
             SwitchPreference(
                 adapter = enableGncAdapter,
                 label = stringResource(id = R.string.gesturenavcontract_label),

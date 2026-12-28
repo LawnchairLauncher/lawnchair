@@ -20,6 +20,7 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import app.lawnchair.LawnchairLauncher
+import app.lawnchair.blur.GLASS_STYLE_STANDARD
 import app.lawnchair.font.FontCache
 import app.lawnchair.util.getApkVersionComparison
 import app.lawnchair.util.isGestureNavContractCompatible
@@ -73,6 +74,15 @@ class PreferenceManager @Inject constructor(
     val iconPackPackage = StringPref("pref_iconPackPackage", "", reloadIcons)
     val themedIconPackPackage = StringPref("pref_themedIconPackPackage", "", reloadIcons)
     val allowRotation = BoolPref("pref_allowRotation", false)
+
+    /** Enables motion-driven interactions that use the device's motion sensors. */
+    val motionEnabled = BoolPref("pref_motionEnabled", false)
+
+    /** Enables tilt-to-page gestures while rearranging home-screen items. */
+    val panToMoveEnabled = BoolPref("pref_panToMoveEnabled", false)
+
+    /** Controls how far a motion reading must move toward the gesture threshold. */
+    val panToMoveSensitivity = FloatPref("pref_panToMoveSensitivity", 0.5f)
     val wrapAdaptiveIcons = BoolPref("prefs_wrapAdaptive", true)
     val transparentIconBackground = BoolPref("prefs_transparentIconBackground", false)
     val shadowBGIcons = BoolPref("pref_shadowBGIcons", true)
@@ -165,7 +175,6 @@ class PreferenceManager @Inject constructor(
 
     val themedIcons = BoolPref("themed_icons", false, reloadIcons)
     val drawerThemedIcons = BoolPref("drawer_themed_icons", false, reloadIcons)
-    val tintIconPackBackgrounds = BoolPref("tint_icon_pack_backgrounds", false, reloadIcons)
 
     val hotseatQsbCornerRadius = FloatPref("pref_hotseatQsbCornerRadius", 1F, recreate)
     val hotseatQsbAlpha = IntPref("pref_searchHotseatTranparency", 100, recreate)
@@ -182,16 +191,41 @@ class PreferenceManager @Inject constructor(
     val wallpaperBlur = IntPref("pref_wallpaperBlur", 25, recreate)
     val wallpaperBlurFactorThreshold = FloatPref("pref_wallpaperBlurFactor", 3.0F, recreate)
 
+    // Glass & Blur (blur-engine). Everything is off unless the master switch is on.
+    val glassBlurEnabled = BoolPref("pref_glassBlurEnabled", false, recreate)
+    val glassBlurStyle = StringPref("pref_glassBlurStyle", GLASS_STYLE_STANDARD, recreate)
+    val glassBlurRadius = IntPref("pref_glassBlurRadius", 24, recreate)
+    val glassMaxOpacity = IntPref("pref_glassMaxOpacity", 80, recreate)
+    val glassTextureEnabled = BoolPref("pref_glassTextureEnabled", false, recreate)
+    val glassTextureIntensity = IntPref("pref_glassTextureIntensity", 20, recreate)
+    val glassSurfaceSheets = BoolPref("pref_glassSurfaceSheets", true, recreate)
+    val glassSurfaceFolders = BoolPref("pref_glassSurfaceFolders", true, recreate)
+    val glassSurfaceDock = BoolPref("pref_glassSurfaceDock", true, recreate)
+    val glassSurfaceSearch = BoolPref("pref_glassSurfaceSearch", true, recreate)
+    val glassSurfaceDrawer = BoolPref("pref_glassSurfaceDrawer", true, recreate)
+    val glassSurfacePopups = BoolPref("pref_glassSurfacePopups", true, recreate)
+    val glassSurfaceWidgets = BoolPref("pref_glassSurfaceWidgets", true, recreate)
+
+    // Off by default: it blurs the home screen wallpaper all the time, not only behind a surface.
+    val glassSurfaceWallpaper = BoolPref("pref_glassSurfaceWallpaper", false, recreate)
+
+    // Copies a live wallpaper through Shizuku when the compositor can't blur; see LiveWallpaperCapture.
+    val glassLiveWallpaperCapture = BoolPref("pref_glassLiveWallpaperCapture", false, recreate)
+
+    // Frames per second of that capture; 0 follows the display. Read when the launcher resumes.
+    val glassLiveWallpaperFps = IntPref("pref_glassLiveWallpaperFps", 0)
+
     val drawerList = BoolPref("pref_drawerList", true, recreate)
     val folderApps = BoolPref("pref_hideFolderApps", true, reloadGrid)
+    val hideSingleAppFolders = BoolPref("pref_hideSingleAppFolders", true, reloadGrid)
 
     val recentsActionScreenshot = BoolPref("pref_recentsActionScreenshot", !isOnePlusStock)
     val recentsActionShare = BoolPref("pref_recentsActionShare", isOnePlusStock)
     val recentsActionLens = BoolPref("pref_recentsActionLens", true)
     val recentsActionClearAll = BoolPref("pref_clearAllAsAction", false)
     val recentsActionLocked = BoolPref("pref_lockedAsAction", false)
-    val recentsTranslucentBackground = BoolPref("pref_recentsTranslucentBackground", false, recreate)
-    val recentsTranslucentBackgroundAlpha = FloatPref("pref_recentTranslucentBackgroundAlpha", .8f, recreate)
+    val recentsTranslucentBackground = BoolPref("pref_recentsTranslucentBackground", true, recreate)
+    val recentsTranslucentBackgroundAlpha = FloatPref("pref_recentTranslucentBackgroundAlpha", .5f, recreate)
 
     val hideVersionInfo = BoolPref("pref_hideVersionInfo", false)
     val pseudonymVersion = StringPref("pref_pseudonymVersion", "Bubble Tea")
@@ -204,6 +238,7 @@ class PreferenceManager @Inject constructor(
     )
 
     val forceIconMonochrome = BoolPref("pref_forceIconMonochrome", false)
+    val prioritizeThemedIconSource = BoolPref("pref_prioritizeThemedIconSource", false, reloadIcons)
 
     override fun close() {
         TODO("Not yet implemented")

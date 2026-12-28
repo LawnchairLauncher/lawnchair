@@ -55,12 +55,30 @@
     <string name="changes_dialog_commit_info">%1$s • %2$s • %3$s द्वारा</string>
     <!-- Time ago strings -->
     <string name="time_just_now">अभी</string>
-    <string name="time_minutes_ago">%dमिनट पहले</string>
-    <string name="time_hours_ago">%dघंटे पहले</string>
-    <string name="time_days_ago">%dदिन पहले</string>
-    <string name="time_weeks_ago">%dहफ्ते पहले</string>
-    <string name="time_months_ago">%dमाह पहले</string>
-    <string name="time_years_ago">%dवर्ष पहले</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="one">%dमिनट पहले</item>
+        <item quantity="other">%dमिनट पहले</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="one">%dघंटे पहले</item>
+        <item quantity="other">%dघंटे पहले</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="one">%dदिन पहले</item>
+        <item quantity="other">%dदिन पहले</item>
+    </plurals>
+    <plurals name="time_weeks_ago">
+        <item quantity="one">%dहफ्ते पहले</item>
+        <item quantity="other">%dहफ्ते पहले</item>
+    </plurals>
+    <plurals name="time_months_ago">
+        <item quantity="one">%dमाह पहले</item>
+        <item quantity="other">%dमाह पहले</item>
+    </plurals>
+    <plurals name="time_years_ago">
+        <item quantity="one">%dवर्ष पहले</item>
+        <item quantity="other">%dवर्ष पहले</item>
+    </plurals>
     <string name="managed_by_lawnchair">Lawnchair द्वारा प्रबंधित</string>
     <!-- When mentioning settings UI -->
     <string name="smartspace_preferences">पसंद</string>
@@ -106,6 +124,9 @@
     <string name="app_drawer_folder_settings">ऐप सूची फ़ोल्डर प्रबंधन</string>
     <string name="add_folder">फ़ोल्डर बनाएँ</string>
     <string name="edit_folder">फ़ोल्डर में बदलाव करें</string>
+    <string name="enable_cover_mode">Cover mode</string>
+    <string name="enable_cover_mode_description">Tap to open first app, swipe up to open folder</string>
+    <string name="launch_cover_app">Open cover app</string>
     <string name="add_label">जोड़ें</string>
     <string name="edit_label">बदलाव करें</string>
     <string name="apply_label">ओके</string>
@@ -113,7 +134,10 @@
     <string name="folder_list_note">बदलाव करने हेतु बाईं ओर अंगुली खिसकाएँ, हटाने हेतु दाईं ओर अंगुली खिसकाएँ, या चीज़ों को अपडेट करने के लिए स्क्रिन को एक बार छूएँ</string>
     <string name="apps_in_folder_label">फ़ोल्डर ऐप छिपाएँ</string>
     <string name="apps_in_folder_description">फ़ोल्डर में जोड़े गए ऐप, ऐप सूची से हट जाते हैं</string>
+    <string name="hide_single_app_folders_label">Hide single-app folders</string>
+    <string name="hide_single_app_folders_description">Folders containing only one app are not shown in the app drawer</string>
     <string name="folders_filter_duplicates">केवल अद्वितीय ऐप दिखाएँ</string>
+    <string name="folder_manage_apps">Manage apps</string>
     <string name="my_folder_label">फ़ोल्डर</string>
     <string name="sort_active_items_action">सक्रिय चीज़ों को क्रमबद्ध करें</string>
     <!-- A11y description -->
@@ -135,6 +159,8 @@
 
     -->
     <string name="settings">सेटिंग्स</string>
+    <!-- Shown on large screens until a settings page is picked from the menu beside it. -->
+    <string name="settings_pick_a_page">Pick a setting from the menu</string>
     <string name="general_label">सामान्य</string>
     <string name="general_description">रंग, आइकन पैक, अधिसूचना बिंदु</string>
     <string name="home_screen_label">होम स्क्रीन</string>
@@ -169,8 +195,10 @@
     <string name="smartspace_calendar_description">तारीख को ग्रेगोरियन के अतिरिक्त अन्य कैलेंडरों में दिखाएँ</string>
     <string name="workspace_increase_max_grid_size_label">अधिकतम ग्रिड आकार की सीमा बढ़ाएँ</string>
     <string name="workspace_increase_max_grid_size_description">अधिकतम होम स्क्रीन ग्रिड आकार को 10 &#xd7; 10 से 20 &#xd7; 20 तक बढ़ाएँ</string>
+    <string name="always_use_default_home_page_label">Always use default home page</string>
+    <string name="always_use_default_home_page_description">Open the default home page on launch, when swiping up on a home screen page, and when returning from other apps</string>
     <string name="always_reload_icons_label">हमेशा चिह्न पुनः लोड करें</string>
-    <string name="always_reload_icons_description">आइकन पैक से कैश्ड आइकन का उपयोग करने से बचें</string>
+    <string name="always_reload_icons_description">Avoid caching to reload icons immediately when theme or accent color changes</string>
     <string name="always_reload_icons_warning">इससे चिह्न नियमित रूप से पुनः लोड होंगे, प्रदर्शन पर प्रभाव पड़ेगा। अगर चिह्न पैक बार-बार अपडेट नहीं होते हैं, तो इसे बंद रखें।</string>
     <string name="show_deck_layout">Deck layout</string>
     <string name="show_deck_layout_description">Show a layout option to hide the app drawer and automatically add new apps to the home screen</string>
@@ -239,9 +267,7 @@
     <string name="twoline_label">एक से अधिक पंक्तियाँ</string>
     <!-- Icon-related settings -->
     <string name="transparent_background_icons_label">पारदर्शी चिह्न पार्श्वभूमि</string>
-    <string name="transparent_background_icons_description">थीम वाले व स्वतः समायोजी चिह्नों के लिए</string>
     <string name="auto_adaptive_icons_label">स्वतः समायोजी चिह्न</string>
-    <string name="auto_adaptive_icons_description">सभी असमायोजी चिह्नों के लिए</string>
     <string name="shadow_bg_icons_label">चिह्नों के पीछे छाया</string>
     <string name="background_lightness_label">पार्श्वभूमि उज्ज्वलता</string>
     <string name="adaptive_icon_background_description">सफ़ेद के लिए 100% पार्श्वभूमि उज्ज्वलता का उपयोग करें</string>
@@ -306,16 +332,24 @@
     <string name="icon_shape_clipboard_import_error">क्लिपबोर्ड में मान्य चिह्न आकृति नहीं है</string>
     <!-- Icon pack settings -->
     <string name="icon_pack">चिह्न पैक</string>
-    <string name="themed_icon_pack">Themed icon source</string>
-    <string name="themed_icon_pack_tint">Tint with accent color</string>
+    <string name="get_more_icon_packs">Get more icons</string>
+    <string name="themed_icons_system">Icons from supported apps</string>
+    <string name="themed_icons_source_title">Themed icon pack</string>
+    <string name="what_to_apply_first">What to apply first</string>
     <string name="system_icons">तंत्र के चिह्न</string>
     <string name="force_monochrome_label">श्वेत-श्याम लागू करें</string>
     <string name="force_monochrome_description">Recolor unsupported apps with the current accent color.</string>
+    <string name="enforce_themed_icons_title">Enforce themed icons</string>
+    <string name="enforce_themed_icons_description">Restyle unsupported apps to match themed icons</string>
     <string name="themed_icon_title">Themed icons</string>
+    <string name="themed_icons_description">Themes supported app icons to match your color scheme</string>
     <string name="themed_icons_off_label">बंद</string>
     <string name="themed_icons_home_label">मुख्य स्क्रीन</string>
     <string name="themed_icons_home_and_drawer_label">मुख्य स्क्रीन और ऐप सूची</string>
     <string name="lawnicons_not_installed_description">कोई समर्थित चिह्न पैक नहीं</string>
+    <string name="advanced_icon_settings_title">Advanced icon settings</string>
+    <string name="reshape_unthemed_icons_title">Reshape unthemed icons</string>
+    <string name="reshape_unthemed_icons_description">By adding a background</string>
     <!-- Fonts -->
     <string name="pref_fonts_add_fonts">Add fonts</string>
     <string name="pref_fonts_add_fonts_summary">OTF and TTF fonts are supported</string>
@@ -553,6 +587,9 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">Home screen rotation</string>
     <string name="home_screen_rotation_description">Allow home screen rotation when the device is rotated</string>
+    <string name="pan_to_move_icon_label">Tilt to switch pages</string>
+    <string name="pan_to_move_icon_description">When moving items, tilt left for the previous page or right for the next page</string>
+    <string name="pan_to_move_sensitivity_label">Tilt sensitivity</string>
     <string name="auto_updater_label">Automatically check for updates</string>
     <string name="auto_updater_description">Checks for Nightly updates when opening the About screen</string>
     <string name="live_information_label">Live information</string>
@@ -570,7 +607,7 @@
     <string name="feed_provider">Feed provider</string>
     <string name="wallpaper_scrolling_label">Scroll wallpaper</string>
     <string name="wallpaper_depth_effect_label">Wallpaper depth effect</string>
-    <string name="wallpaper_depth_effect_description">Zoom in and out of the wallpaper when transitioning between areas of the launcher</string>
+    <string name="wallpaper_depth_effect_description">Zoom and blur the wallpaper when moving between areas of the launcher, like the app drawer and recents</string>
     <string name="show_sys_ui_scrim">Top shadow</string>
     <string name="infinite_scrolling_label">Infinite scrolling</string>
     <string name="infinite_scrolling_description">Swipe to loop between the first and last pages</string>
@@ -693,11 +730,15 @@
     <string name="folder_preview_bg_color_label">Icon background color</string>
     <string name="max_folder_columns">Maximum folder columns</string>
     <string name="max_folder_rows">Maximum folder rows</string>
+    <string name="folder_animation_speed_label">Folder animation speed</string>
+    <string name="folder_animation_speed_slow">Slow</string>
+    <string name="folder_animation_speed_default">पहले जैसा</string>
+    <string name="folder_animation_speed_fast">Fast</string>
     <!-- Quickstep settings -->
     <string name="quickswitch_ignored_warning">These settings will be ignored because Lawnchair isn\'t set as the Recents screen provider</string>
     <string name="quickstep_incompatible">Incompatible system integration</string>
     <string name="quickstep_incompatible_description">Your device is configured to have system gestures, known as Quickstep, provided by %1$s, but this version of %1$s isn\'t compatible with your Android version. To continue using your device, uninstall %1$s updates or disable %1$s as a system gesture provider.</string>
-    <string name="translucent_background">Translucent background</string>
+    <string name="custom_translucent_background_alpha_label">Custom background opacity</string>
     <string name="translucent_background_alpha">Background opacity</string>
     <string name="recents_actions_label">Quick actions</string>
     <string name="action_share">शेयर करें</string>
@@ -823,5 +864,45 @@
     <string name="home_screen_all_views_removed_msg">Home screen cleared</string>
     <string name="lawnchair_actions">Actions</string>
     <string name="lawnchair_action_failed">Failed to trigger action</string>
+    <string name="more_options">More options</string>
+    <string name="back">वापस</string>
     <string name="please_wait">Please wait…</string>
+    <string name="glass_blur_label">Glass &amp; blur</string>
+    <string name="glass_blur_description">Liquid glass, blur, texture</string>
+    <string name="glass_blur_enable">Use glass &amp; blur</string>
+    <string name="glass_blur_unsupported">Glass &amp; blur needs Android 10 or newer. The default blur is used instead.</string>
+    <string name="glass_blur_style_label">Glass style</string>
+    <string name="glass_blur_style_standard">Standard blur</string>
+    <string name="glass_blur_style_liquid">Liquid glass</string>
+    <string name="glass_blur_style_liquid_note">Frosted glass with bright, lens-like edges</string>
+    <string name="glass_blur_radius">Blur radius</string>
+    <string name="glass_blur_max_opacity">Maximum opacity</string>
+    <string name="glass_blur_max_opacity_description">Each surface keeps its own color and opacity. Opaque ones are capped here so the blur shows through.</string>
+    <string name="glass_texture_enable">Advanced texture</string>
+    <string name="glass_texture_enable_description">Adds a fine grain over the glass</string>
+    <string name="glass_texture_intensity">Texture intensity</string>
+    <string name="glass_panels_label">Menus and panels</string>
+    <string name="glass_surface_sheets">Settings sheets and dialogs</string>
+    <string name="glass_surface_folders">Folders and folder icons</string>
+    <string name="glass_surface_dock">Dock background</string>
+    <string name="glass_surface_dock_description">Applies when Dock → Show background is on</string>
+    <string name="glass_surface_search">Search bars</string>
+    <string name="glass_surface_drawer">App drawer, recents and folders backdrop</string>
+    <string name="glass_surface_drawer_description">Off removes the blur behind them. The wallpaper zoom stays.</string>
+    <string name="glass_surface_popups">Popup menus and snackbars</string>
+    <string name="glass_surface_widgets">Widget picker</string>
+    <string name="glass_surface_wallpaper">Home screen wallpaper</string>
+    <string name="glass_surface_wallpaper_description">Keeps the wallpaper blurred behind icons and widgets</string>
+    <string name="glass_smoother_home_label">Smoother home screen blur</string>
+    <string name="glass_wallpaper_access_label">Allow wallpaper access</string>
+    <string name="glass_live_wallpaper_unsupported">This device can\'t blur behind the launcher, and a live wallpaper can\'t be copied to blur it without Shizuku. Turn on live wallpaper capture or choose a static wallpaper to use glass.</string>
+    <string name="glass_live_wallpaper_capture_label">Capture live wallpaper</string>
+    <string name="glass_live_wallpaper_capture_description">Uses Shizuku to copy the live wallpaper while the home screen is open, so glass can blur it. Uses more battery; a lower frame rate uses less.</string>
+    <string name="glass_live_wallpaper_fps_label">Live wallpaper frame rate</string>
+    <string name="glass_live_wallpaper_fps_display">Match display</string>
+    <string name="glass_live_wallpaper_fps_value">%1$d fps</string>
+    <string name="glass_live_wallpaper_capture_no_shizuku">Needs Shizuku. Install and start Shizuku, then come back.</string>
+    <string name="glass_wallpaper_access_required_description">This device can\'t blur behind the launcher, so Lawnchair blurs a copy of your wallpaper itself. Glass needs this access to blur. Live wallpapers can\'t be blurred</string>
+    <string name="glass_smoother_home_description">Allow wallpaper access so Lawnchair blurs your wallpaper once itself, instead of the system blurring it on every frame. Live wallpapers keep the system blur</string>
+    <string name="glass_blur_system_note">The home screen surfaces blur the wallpaper through the system compositor. Where it can\'t blur, Lawnchair blurs a copy of your wallpaper itself. Battery saver turns blur off; the surfaces then use a solid tint.</string>
 </resources>

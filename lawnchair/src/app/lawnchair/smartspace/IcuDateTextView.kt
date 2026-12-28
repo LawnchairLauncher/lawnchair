@@ -4,7 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.icu.text.DateFormat
+import android.icu.text.DateFormatSymbols
 import android.icu.text.DisplayContext
+import android.icu.text.SimpleDateFormat
 import android.os.SystemClock
 import android.text.format.DateFormat.is24HourFormat
 import android.util.AttributeSet
@@ -21,6 +23,21 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 
 typealias FormatterFunction = (Long) -> String
+
+// Thursday and Sunday omit the ZWNJ character in ICU,
+// and AM/PM includes a trailing period.
+// Override for better rendering.
+private val PERSIAN_WEEKDAYS = arrayOf(
+    "",
+    "یک\u200Cشنبه",
+    "دوشنبه",
+    "سه\u200Cشنبه",
+    "چهارشنبه",
+    "پنج\u200Cشنبه",
+    "جمعه",
+    "شنبه",
+)
+private val PERSIAN_AM_PM = arrayOf("ق.ظ", "ب.ظ")
 
 class IcuDateTextView @JvmOverloads constructor(
     context: Context,
@@ -123,22 +140,27 @@ class IcuDateTextView @JvmOverloads constructor(
         if (dateTimeOptions.showTime) {
             format = context.getString(
                 when {
-                    dateTimeOptions.timeFormat is SmartspaceTimeFormat.TwelveHourFormat -> R.string.smartspace_icu_date_pattern_gregorian_time_12h
-                    dateTimeOptions.timeFormat is SmartspaceTimeFormat.TwentyFourHourFormat -> R.string.smartspace_icu_date_pattern_gregorian_time
-                    is24HourFormat(context) -> R.string.smartspace_icu_date_pattern_gregorian_time
-                    else -> R.string.smartspace_icu_date_pattern_gregorian_time_12h
+                    dateTimeOptions.timeFormat is SmartspaceTimeFormat.TwelveHourFormat -> R.string.smartspace_icu_date_pattern_persian_time_12h
+                    dateTimeOptions.timeFormat is SmartspaceTimeFormat.TwentyFourHourFormat -> R.string.smartspace_icu_date_pattern_persian_time
+                    is24HourFormat(context) -> R.string.smartspace_icu_date_pattern_persian_time
+                    else -> R.string.smartspace_icu_date_pattern_persian_time_12h
                 },
             )
-            if (dateTimeOptions.showDate) format = context.getString(R.string.smartspace_icu_date_pattern_gregorian_date) + format
+            if (dateTimeOptions.showDate) format = context.getString(R.string.smartspace_icu_date_pattern_persian_date) + format
         } else {
-            format = context.getString(R.string.smartspace_icu_date_pattern_gregorian_wday_month_day_no_year)
+            format = context.getString(R.string.smartspace_icu_date_pattern_persian_wday_month_day_no_year)
         }
         val persianLocale = Locale.Builder()
             .setLanguage("fa") // Mimic old Solar Hijri behaviour using Farsi script
             .setExtension('u', "ca-persian")
             .build()
 
-        val formatter = DateFormat.getInstanceForSkeleton(format, persianLocale)
+        val symbols = DateFormatSymbols.getInstance(persianLocale)
+        symbols.setWeekdays(PERSIAN_WEEKDAYS, DateFormatSymbols.FORMAT, DateFormatSymbols.WIDE)
+        symbols.setWeekdays(PERSIAN_WEEKDAYS, DateFormatSymbols.FORMAT, DateFormatSymbols.ABBREVIATED)
+        symbols.amPmStrings = PERSIAN_AM_PM
+        val formatter = SimpleDateFormat(format, persianLocale)
+        formatter.dateFormatSymbols = symbols
         return { formatter.format(it) }
     }
 

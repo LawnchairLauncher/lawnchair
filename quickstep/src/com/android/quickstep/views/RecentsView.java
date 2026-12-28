@@ -100,7 +100,11 @@ import android.graphics.PorterDuff;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
+import android.os.BadParcelableException;
 import android.os.Bundle;
+import android.os.IBinder;
+import android.os.Parcel;
+import android.os.RemoteException;
 import android.os.SystemClock;
 import android.os.Trace;
 import android.os.UserHandle;
@@ -128,7 +132,6 @@ import android.view.animation.Interpolator;
 import android.widget.ListView;
 import android.widget.OverScroller;
 import android.widget.Toast;
-import android.window.DesktopModeFlags;
 import android.window.PictureInPictureSurfaceTransaction;
 import android.window.TransitionInfo;
 
@@ -267,6 +270,8 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
+
+import app.lawnchair.util.TaskUtilLockState;
 
 /**
  * A list of recent tasks.
@@ -3167,7 +3172,7 @@ public abstract class RecentsView<
         }
     }
 
-    private void setFocusedTaskViewId(int viewId) {
+    void setFocusedTaskViewId(int viewId) {
         mFocusedTaskViewId = viewId;
     }
 
@@ -4401,8 +4406,8 @@ public abstract class RecentsView<
                                     SystemUiProxy.INSTANCE
                                             .get(getContext())
                                             .removeDesk(desktopTask.getDeskId());
-                                } else if (DesktopModeFlags
-                                        .ENABLE_DESKTOP_WINDOWING_BACK_NAVIGATION.isTrue()) {
+                                } else if (false) {
+                                    // LC-Ignored: Intentional, all Android desktop flags are disabled
                                     SystemUiProxy.INSTANCE
                                             .get(getContext())
                                             .removeDefaultDeskInDisplay(
@@ -4427,26 +4432,23 @@ public abstract class RecentsView<
         }
         PendingAnimation anim = new PendingAnimation(duration);
 
+        List<TaskView> lockedTaskViews = new ArrayList<>();
+        List<TaskView> unlockedTaskViews = new ArrayList<>();
         for (TaskView taskView : getTaskViews()) {
-            addDismissedTaskAnimations(taskView, duration, anim);
+            if (TaskUtilLockState.INSTANCE.isTaskViewLocked(getContext(), taskView)) {
+                lockedTaskViews.add(taskView);
+            } else {
+                unlockedTaskViews.add(taskView);
+                addDismissedTaskAnimations(taskView, duration, anim);
+            }
         }
 
         mPendingAnimation = anim;
         mPendingAnimation.addEndListener(isSuccess -> {
-            if (isSuccess) {
-                // Remove desktops first, since desks can be empty (so they have no recent tasks),
-                // and closing all tasks on a desk doesn't always necessarily mean that the desk
-                // will be removed. So, there are no guarantees that the below call to
-                // `ActivityManagerWrapper::removeAllRecentTasks()` will be enough.
-                SystemUiProxy.INSTANCE.get(getContext()).removeAllDesks();
-
-                // Remove all the task views now
-                finishRecentsAnimation(true /* toRecents */, false /* shouldPip */, () -> {
-                    UI_HELPER_EXECUTOR.getHandler().post(
-                            ActivityManagerWrapper.getInstance()::removeAllRecentTasks);
-                    removeAllTaskViews();
-                    startHome();
-                });
+            if (isSuccess && (!unlockedTaskViews.isEmpty() || !lockedTaskViews.isEmpty())) {
+                mDismissUtils.finishClearAll(unlockedTaskViews, !lockedTaskViews.isEmpty());
+            } else if (!isSuccess) {
+                resetTaskVisuals();
             }
             mPendingAnimation = null;
         });
@@ -4563,7 +4565,8 @@ public abstract class RecentsView<
 
     private void dismissCurrentTask() {
         TaskView taskView = getNextPageTaskView();
-        if (taskView != null) {
+        if (taskView != null
+                && !TaskUtilLockState.INSTANCE.isTaskViewLocked(getContext(), taskView)) {
             dismissTaskView(taskView, true /*animateTaskView*/, true /*removeTask*/);
         }
     }
@@ -6886,6 +6889,54 @@ public abstract class RecentsView<
                     mActivity.clearForceInvisibleFlag(STATE_HANDLER_INVISIBILITY_FLAGS);
                 }
             });
+        }
+
+        // LC-Note: Android 17 (API 37) passes IPipAnimationListener.PipResources in tx 2
+        // (onPipResourceDimensionsChanged) instead of two raw ints.
+        @Override
+        public boolean onTransact(int code, Parcel data, Parcel reply, int flags)
+                throws RemoteException {
+            if (Utilities.ATLEAST_CINNAMON_BUN && code == IBinder.FIRST_CALL_TRANSACTION + 1) {
+                data.enforceInterface(DESCRIPTOR);
+                int cornerRadius = 0;
+                int shadowRadius = 0;
+                if (data.readInt() != 0) {
+                    int startPos = data.dataPosition();
+                    int parcelableSize = data.readInt();
+                    if (parcelableSize < 4
+                            || parcelableSize > Integer.MAX_VALUE - startPos
+                            || parcelableSize - 4 > data.dataAvail()) {
+                        throw new BadParcelableException(
+                                "Invalid PipResources parcel size: " + parcelableSize);
+                    }
+                    int endPos = startPos + parcelableSize;
+                    try {
+                        if (endPos - data.dataPosition() >= 4 && data.readInt() != 0) {
+                            if (endPos - data.dataPosition() < 4) {
+                                throw new BadParcelableException(
+                                        "Truncated BoxShadowSettings parcel header");
+                            }
+                            int nestedStart = data.dataPosition();
+                            int nestedSize = data.readInt();
+                            if (nestedSize < 4 || nestedSize > endPos - nestedStart) {
+                                throw new BadParcelableException(
+                                        "Invalid BoxShadowSettings parcel size: " + nestedSize);
+                            }
+                            data.setDataPosition(nestedStart + nestedSize);
+                        }
+                        if (endPos - data.dataPosition() >= 8) {
+                            cornerRadius = data.readInt();
+                            shadowRadius = data.readInt();
+                        }
+                    } finally {
+                        data.setDataPosition(endPos);
+                    }
+                }
+                data.enforceNoDataAvail();
+                onPipResourceDimensionsChanged(cornerRadius, shadowRadius);
+                return true;
+            }
+            return super.onTransact(code, data, reply, flags);
         }
 
         @Override

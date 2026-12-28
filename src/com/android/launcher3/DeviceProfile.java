@@ -403,8 +403,8 @@ public class DeviceProfile {
         boolean isTaskBarEnabled = PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getEnableTaskbarOnPhone());
         boolean taskbarOrBubbleBarOnPhones = enableTinyTaskbar()
                 || (enableBubbleBar() && enableBubbleBarOnPhones());
-        isTaskbarPresent = isTaskBarEnabled && (mDeviceProperties.isTablet() || (taskbarOrBubbleBarOnPhones && isGestureMode))
-                && wmProxy.isTaskbarDrawnInProcess();
+        // LC-TODO: Maybe we hook this up with taskbarOrBubbleBarOnPhones next time
+        isTaskbarPresent = isTaskBarEnabled && wmProxy.isTaskbarDrawnInProcess();
 
         // Some more constants.
         context = getContext(context, info, inv.isFixedLandscape
@@ -601,7 +601,7 @@ public class DeviceProfile {
         mHotseatQsbSpaceBase = hotseatQsbSpace;
 
         if (mIsResponsiveGrid) {
-            updateHotseatSizes(mResponsiveWorkspaceCellSpec.getIconSize());
+            updateHotseatSizes(getResponsiveIconSizePx());
         } else {
             updateHotseatSizes(pxFromDp(inv.iconSize[mTypeIndex], mMetrics));
         }
@@ -900,9 +900,9 @@ public class DeviceProfile {
         boolean isLabelInDock = PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getEnableLabelInDock());
         HotseatMode hotseatMode = PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getHotseatMode());
         boolean isQsbEnable = hotseatMode.getLayoutResourceId() != R.layout.empty_view;
-        // Ensure there is enough space for folder icons, which have a slightly larger radius.
-        hotseatCellHeightPx = getIconSizeWithOverlap(hotseatIconSizePx * 2) - hotseatIconSizePx / 2;
-        hotseatCellHeightPx += isLabelInDock ? iconTextHeight : 0;
+        // Ensure there is enough space for folder icons and vertical centering in dock cells.
+        hotseatCellHeightPx = app.lawnchair.util.DockCellSize.calculate(
+                hotseatIconSizePx, iconTextHeight, isLabelInDock, pxFromDp(48, mMetrics));
         hotseatQsbSpace = mHotseatQsbSpaceBase;
         hotseatQsbSpace += isQsbEnable && isLabelInDock ? (iconTextHeight / 2) : 0;
         
@@ -1138,7 +1138,7 @@ public class DeviceProfile {
         iconCenterVertically = (mIsScalableGrid || mIsResponsiveGrid) && isVerticalBarLayout();
 
         if (mIsResponsiveGrid) {
-            iconSizePx = mResponsiveWorkspaceCellSpec.getIconSize();
+            iconSizePx = getResponsiveIconSizePx();
             iconTextSizePx = mResponsiveWorkspaceCellSpec.getIconTextSize();
             mIconDrawablePaddingOriginalPx = mResponsiveWorkspaceCellSpec.getIconDrawablePadding();
             maxIconTextLineCount = mResponsiveWorkspaceCellSpec.getIconTextMaxLineCount();
@@ -1181,6 +1181,16 @@ public class DeviceProfile {
         }
 
         return Math.round(extraHeight);
+    }
+
+    /**
+     * LC-Note: the responsive cell specs' icon size, scaled by Home screen > Icon size like the
+     * grids sized from the IDP (whose iconSize DeviceProfileOverrides scales). The specs never see
+     * that setting otherwise.
+     */
+    private int getResponsiveIconSizePx() {
+        return Math.max(1, Math.round(mResponsiveWorkspaceCellSpec.getIconSize()
+                * PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getHomeIconSizeFactor())));
     }
 
     private int getCellLayoutHeightSpecification() {
@@ -1331,6 +1341,11 @@ public class DeviceProfile {
             desiredWorkspaceHorizontalMarginPx =
                     (int) (desiredWorkspaceHorizontalMarginOriginalPx * scale);
         } else {
+            if (isVerticalLayout && iconScale < 1f) {
+                iconSizePx = Math.max(1, pxFromDp(inv.iconSize[mTypeIndex], mMetrics, iconScale));
+                iconTextSizePx = (int) (pxFromSp(inv.iconTextSize[mTypeIndex], mMetrics)
+                        * mTextFactors.getIconTextSizeFactor() * iconScale);
+            }
             iconDrawablePaddingPx = (int) (getNormalizedIconDrawablePadding() * iconScale);
             cellWidthPx = iconSizePx + iconDrawablePaddingPx;
             cellHeightPx = getIconSizeWithOverlap(iconSizePx)
@@ -1507,7 +1522,7 @@ public class DeviceProfile {
     private void updateFolderCellSize(float scale, Resources res) {
         int minLabelTextSize = pxFromSp(MIN_FOLDER_TEXT_SIZE_SP, mMetrics, scale);
         if (mIsResponsiveGrid) {
-            folderChildIconSizePx = mResponsiveWorkspaceCellSpec.getIconSize();
+            folderChildIconSizePx = getResponsiveIconSizePx();
             folderChildTextSizePx = mResponsiveWorkspaceCellSpec.getIconTextSize();
             folderLabelTextSizePx = Math.max(minLabelTextSize,
                     (int) (folderChildTextSizePx * folderLabelTextScale));
@@ -2115,16 +2130,27 @@ public class DeviceProfile {
      * @return the bounds for which the open folders should be contained within
      */
     public Rect getAbsoluteOpenFolderBounds() {
+        return getAbsoluteOpenFolderBounds(true);
+    }
+
+    /**
+     * @param includeHotseat whether the launcher hotseat is visible behind the folder
+     * @return the bounds for which the open folders should be contained within
+     */
+    public Rect getAbsoluteOpenFolderBounds(boolean includeHotseat) {
         if (isVerticalBarLayout()) {
             // Folders should only appear right of the drop target bar and left of the hotseat
             return new Rect(
                     mInsets.left + getDropTargetProfile().getBarSizePx() + edgeMarginPx,
                     mInsets.top,
                     mInsets.left + mDeviceProperties.getAvailableWidthPx() - hotseatBarSizePx - edgeMarginPx,
-                    mInsets.top + mDeviceProperties.getAvailableHeightPx());
+                    mInsets.top + mDeviceProperties.getAvailableHeightPx()
+                            - (isTaskbarPresent ? getTaskbarProfile().getHeight() : 0));
         } else {
             // Folders should only appear below the drop target bar and above the hotseat
-            int hotseatTop = isTaskbarPresent ? getTaskbarProfile().getHeight() : hotseatBarSizePx;
+            int hotseatTop = isTaskbarPresent
+                    ? Math.max(getTaskbarProfile().getHeight(), includeHotseat ? hotseatBarSizePx : 0)
+                    : hotseatBarSizePx;
             return new Rect(mInsets.left + edgeMarginPx,
                     mInsets.top + getDropTargetProfile().getBarSizePx() + edgeMarginPx,
                     mInsets.left + mDeviceProperties.getAvailableWidthPx() - edgeMarginPx,

@@ -1,22 +1,3 @@
-/*
- *     Copyright (C) 2019 paphonb@xda
- *
- *     This file is part of Lawnchair Launcher.
- *
- *     Lawnchair Launcher is free software: you can redistribute it and/or modify
- *     it under the terms of the GNU General Public License as published by
- *     the Free Software Foundation, either version 3 of the License, or
- *     (at your option) any later version.
- *
- *     Lawnchair Launcher is distributed in the hope that it will be useful,
- *     but WITHOUT ANY WARRANTY; without even the implied warranty of
- *     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *     GNU General Public License for more details.
- *
- *     You should have received a copy of the GNU General Public License
- *     along with Lawnchair Launcher.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 package app.lawnchair.icons.shape
 
 import android.content.Context
@@ -26,6 +7,7 @@ import android.graphics.Region
 import android.util.Log
 import android.util.PathParser
 import com.android.launcher3.Utilities
+import com.android.launcher3.graphics.PathWrapper
 import com.android.launcher3.graphics.ThemeManager
 import com.android.launcher3.icons.GraphicsUtils
 import com.android.launcher3.shapes.ShapesProvider
@@ -454,7 +436,7 @@ sealed class IconShape {
 
     object Leaf : PathBased(
         key = "leaf",
-        svgPathString = "M-0.06,0.07h67.37C85.36,0.07,100,14.71,100,32.76v67.37H32.63c-18.06,0-32.69-14.64-32.69-32.69L-0.06,0.07z",
+        svgPathString = "M-0.06,0.07h67.37C85.36,0.07,100,14.71,100,32.76v67.37H32.63c-18.06,0,-32.69,-14.64,-32.69,-32.69L-0.06,0.07z",
     )
 
     object Meow : PathBased(
@@ -587,6 +569,23 @@ sealed class IconShape {
 }
 
 object CornerShapeCompat {
+    @JvmOverloads
+    fun addToPath(
+        shape: IconShape.CornerBased,
+        path: PathWrapper,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        size: Float = 50f,
+        endSize: Float = size,
+        progress: Float = 0f,
+    ) {
+        addToPath(shape, path.path, left, top, right, bottom, size, endSize, progress)
+        path.setBounds(left, top, right, bottom)
+        path.setCornerRadius(Utilities.mapRange(progress, size, endSize))
+    }
+
     @JvmOverloads
     fun addToPath(
         shape: IconShape.CornerBased,

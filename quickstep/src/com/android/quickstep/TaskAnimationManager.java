@@ -393,7 +393,9 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
      * @param homeAction The lambda to execute for the standard home action on the default display.
      */
     public void maybeStartHomeAction(Runnable homeAction) {
-        if (!DesktopExperienceFlags.ENABLE_REJECT_HOME_TRANSITION.isTrue()) {
+        // LC-Note: ENABLE_REJECT_HOME_TRANSITION was removed in Android 17 (API 37).
+        if (Utilities.ATLEAST_CINNAMON_BUN
+                || !DesktopExperienceFlags.ENABLE_REJECT_HOME_TRANSITION.isTrue()) {
           homeAction.run();
           return;
         }
@@ -532,6 +534,16 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
     }
 
     void onLauncherDestroyed() {
+        // LC-Note: Force-finish an already-running recents animation (e.g. mid-PiP recreate)
+        // matching Android 17 TaskAnimationManager so the transition doesn't deadlock.
+        if (Utilities.ATLEAST_CINNAMON_BUN && mController != null) {
+            finishRunningRecentsAnimation(
+                    /* toHome= */ false,
+                    /* forceFinish= */ true,
+                    /* forceFinishCb= */ null,
+                    mController);
+            return;
+        }
         if (!mRecentsAnimationStartPending) {
             return;
         }

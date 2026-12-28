@@ -55,12 +55,42 @@
     <string name="changes_dialog_commit_info">от %1$s • %2$s • %3$s</string>
     <!-- Time ago strings -->
     <string name="time_just_now">только что</string>
-    <string name="time_minutes_ago">%dm</string>
-    <string name="time_hours_ago">%dh</string>
-    <string name="time_days_ago">%dd</string>
-    <string name="time_weeks_ago">%dw</string>
-    <string name="time_months_ago">%dmo</string>
-    <string name="time_years_ago">%dy</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="one">%dm</item>
+        <item quantity="few">%dm</item>
+        <item quantity="many">%dm</item>
+        <item quantity="other">%dm</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="one">%dh</item>
+        <item quantity="few">%dh</item>
+        <item quantity="many">%dh</item>
+        <item quantity="other">%dh</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="one">%dd</item>
+        <item quantity="few">%dd</item>
+        <item quantity="many">%dd</item>
+        <item quantity="other">%dd</item>
+    </plurals>
+    <plurals name="time_weeks_ago">
+        <item quantity="one">%dw</item>
+        <item quantity="few">%dw</item>
+        <item quantity="many">%dw</item>
+        <item quantity="other">%dw</item>
+    </plurals>
+    <plurals name="time_months_ago">
+        <item quantity="one">%dmo</item>
+        <item quantity="few">%dmo</item>
+        <item quantity="many">%dmo</item>
+        <item quantity="other">%dmo</item>
+    </plurals>
+    <plurals name="time_years_ago">
+        <item quantity="one">%dy</item>
+        <item quantity="few">%dy</item>
+        <item quantity="many">%dy</item>
+        <item quantity="other">%dy</item>
+    </plurals>
     <string name="managed_by_lawnchair">Управляется Lawnchair</string>
     <!-- When mentioning settings UI -->
     <string name="smartspace_preferences">Настройки</string>
@@ -106,6 +136,9 @@
     <string name="app_drawer_folder_settings">Папки в Меню приложений</string>
     <string name="add_folder">Создать папку</string>
     <string name="edit_folder">Изменить папку</string>
+    <string name="enable_cover_mode">Cover mode</string>
+    <string name="enable_cover_mode_description">Tap to open first app, swipe up to open folder</string>
+    <string name="launch_cover_app">Open cover app</string>
     <string name="add_label">Добавить</string>
     <string name="edit_label">Изменить</string>
     <string name="apply_label">Применить</string>
@@ -113,7 +146,10 @@
     <string name="folder_list_note">Смахните влево для редактирования, Смахните вправо для удаления или Коснитесь для обновления элементов</string>
     <string name="apps_in_folder_label">Скрыть приложения в папках</string>
     <string name="apps_in_folder_description">Скрывать приложения в папках из общего списка приложений</string>
+    <string name="hide_single_app_folders_label">Hide single-app folders</string>
+    <string name="hide_single_app_folders_description">Folders containing only one app are not shown in the app drawer</string>
     <string name="folders_filter_duplicates">Показывать только неповторяющиеся приложения</string>
+    <string name="folder_manage_apps">Управлять приложениями</string>
     <string name="my_folder_label">Моя папка</string>
     <string name="sort_active_items_action">Сортировать активные элементы</string>
     <!-- A11y description -->
@@ -135,6 +171,8 @@
 
     -->
     <string name="settings">Настройки</string>
+    <!-- Shown on large screens until a settings page is picked from the menu beside it. -->
+    <string name="settings_pick_a_page">Выбрать настройку из меню</string>
     <string name="general_label">Общие</string>
     <string name="general_description">Цвета, Наборы иконок, Точки уведомлений</string>
     <string name="home_screen_label">Главный экран</string>
@@ -169,8 +207,10 @@
     <string name="smartspace_calendar_description">Разрешить отображение даты в календарях не-грегорианского типа</string>
     <string name="workspace_increase_max_grid_size_label">Увеличить макс. размер сетки</string>
     <string name="workspace_increase_max_grid_size_description">Увеличить макс. допустимый размер сетки глав. экрана с 10 &#xd7; 10 на 20 &#xd7; 20</string>
+    <string name="always_use_default_home_page_label">Always use default home page</string>
+    <string name="always_use_default_home_page_description">Open the default home page on launch, when swiping up on a home screen page, and when returning from other apps</string>
     <string name="always_reload_icons_label">Всегда перезагружать иконки</string>
-    <string name="always_reload_icons_description">Избегать использования кэшированных иконок из наборов иконок</string>
+    <string name="always_reload_icons_description">Обновлять иконки после того, как акцентные цвета обновятся</string>
     <string name="always_reload_icons_warning">Это приведет к регулярному обновлению значков и может повлиять на производительность. Отключите, если набор значков не обновляется регулярно.</string>
     <string name="show_deck_layout">Стиль колоды</string>
     <string name="show_deck_layout_description">Показывать опцию для скрытия Меню приложений и автоматического добавления новых приложений на главный экран</string>
@@ -182,9 +222,9 @@
     <string name="gesturenavcontract_label">Использовать API GestureNavContract</string>
     <string name="gesturenavcontract_description">Поддержка расширенной анимации Android при использовании жестов навигации</string>
     <string name="gesturenavcontract_warning_incompatibility">Поддержка Вашего устройства - неполная. Это может привести к визуальным проблемам с анимацией.</string>
-    <string name="vibration_feedback_level_label">Vibration feedback level</string>
+    <string name="vibration_feedback_level_label">Вибрация</string>
     <string name="vibration_feedback_no_feedback_choice">Отключено</string>
-    <string name="vibration_feedback_minimal_choice">Minimal</string>
+    <string name="vibration_feedback_minimal_choice">Слабая</string>
     <string name="vibration_feedback_default_choice">По умолчанию</string>
     <string name="vibration_feedback_expressive_choice">Выразительно</string>
     <string name="recents_lock_unlock">Блокировка приложений</string>
@@ -199,18 +239,18 @@
     App suggestions
     -->
     <string name="suggestion_pref_screen_title">Рекомендации</string>
-    <string name="global_predictions_label">Show suggestion features</string>
-    <string name="app_predictions_label">App suggestions</string>
-    <string name="prediction_mode_label">Suggestions provider</string>
-    <string name="app_predictions_disable_reason_pre_q_description">This feature requires Android 10 or higher</string>
+    <string name="global_predictions_label">Посмотреть предложенные фишки</string>
+    <string name="app_predictions_label">Предложенные приложения</string>
+    <string name="prediction_mode_label">Предложенный провайдер</string>
+    <string name="app_predictions_disable_reason_pre_q_description">Эта фишка требует Android 10 и больше</string>
     <string name="prediction_mode_system">На основе системы</string>
     <string name="prediction_mode_none">Выкл</string>
-    <string name="prediction_weighted_usage_stats_label">Use device usage data</string>
-    <string name="prediction_weighted_usage_stats_description">Use your device\'s usage statistics to make suggestions more accurate</string>
-    <string name="dismissed_prediction_apps_label">Blocked apps</string>
-    <string name="dismissed_prediction_apps_label_with_count">Blocked apps (%1$d)</string>
-    <string name="prediction_system_settings">Manage system suggestions</string>
-    <string name="missing_usage_access_label">Usage access needed</string>
+    <string name="prediction_weighted_usage_stats_label">Использовать данные устройства</string>
+    <string name="prediction_weighted_usage_stats_description">Используя статистику данных устройства, мы сможем сделать предложения намного больше аккуратными</string>
+    <string name="dismissed_prediction_apps_label">Заблокированные приложения</string>
+    <string name="dismissed_prediction_apps_label_with_count">Заблокированные приложения (%1$d)</string>
+    <string name="prediction_system_settings">Использовать системные предложения</string>
+    <string name="missing_usage_access_label">Требуются разрешение на чтение использования устройства</string>
     <string name="missing_usage_access_desc">To improve app suggestions, turn on usage access for <xliff:g id="name" example="Lawnchair">%1$s</xliff:g></string>
     <!--
 
@@ -239,9 +279,7 @@
     <string name="twoline_label">Отображать несколько строк</string>
     <!-- Icon-related settings -->
     <string name="transparent_background_icons_label">Прозрачный фон иконок</string>
-    <string name="transparent_background_icons_description">Для тематических иконок и авто-адаптивных иконок</string>
     <string name="auto_adaptive_icons_label">Авто-адаптивные иконки</string>
-    <string name="auto_adaptive_icons_description">Для всех неадаптивных иконок</string>
     <string name="shadow_bg_icons_label">Показывать тень позади иконок</string>
     <string name="background_lightness_label">Яркость подложки</string>
     <string name="adaptive_icon_background_description">Для белой подложки установите 100% значение яркости</string>
@@ -306,16 +344,24 @@
     <string name="icon_shape_clipboard_import_error">Буфер обмена не содержит допустимую форму иконки</string>
     <!-- Icon pack settings -->
     <string name="icon_pack">Набор иконок</string>
-    <string name="themed_icon_pack">Источник тематических иконок</string>
-    <string name="themed_icon_pack_tint">Тонировка в цвет акцента</string>
+    <string name="get_more_icon_packs">Получить больше иконок</string>
+    <string name="themed_icons_system">Icons from supported apps</string>
+    <string name="themed_icons_source_title">Themed icon pack</string>
+    <string name="what_to_apply_first">What to apply first</string>
     <string name="system_icons">Системные иконки</string>
     <string name="force_monochrome_label">Включить монохром</string>
     <string name="force_monochrome_description">Использовать текущий цветовой акцент для перекраски неподдерживаемых приложений.</string>
+    <string name="enforce_themed_icons_title">Enforce themed icons</string>
+    <string name="enforce_themed_icons_description">Restyle unsupported apps to match themed icons</string>
     <string name="themed_icon_title">Тематические иконки</string>
+    <string name="themed_icons_description">Themes supported app icons to match your color scheme</string>
     <string name="themed_icons_off_label">Выкл</string>
     <string name="themed_icons_home_label">Главный экран</string>
     <string name="themed_icons_home_and_drawer_label">Главный экран и Меню приложений</string>
     <string name="lawnicons_not_installed_description">Нет поддерживаемых наборов значков</string>
+    <string name="advanced_icon_settings_title">Расширенные настройки иконок</string>
+    <string name="reshape_unthemed_icons_title">Reshape unthemed icons</string>
+    <string name="reshape_unthemed_icons_description">By adding a background</string>
     <!-- Fonts -->
     <string name="pref_fonts_add_fonts">Добавить шрифты</string>
     <string name="pref_fonts_add_fonts_summary">Поддерживаются OTF и TTF шрифты</string>
@@ -553,6 +599,9 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">Поворот главного экрана</string>
     <string name="home_screen_rotation_description">Разрешить поворот главного экрана при повороте устройства</string>
+    <string name="pan_to_move_icon_label">Tilt to switch pages</string>
+    <string name="pan_to_move_icon_description">When moving items, tilt left for the previous page or right for the next page</string>
+    <string name="pan_to_move_sensitivity_label">Tilt sensitivity</string>
     <string name="auto_updater_label">Автоматически проверять обновления</string>
     <string name="auto_updater_description">Проверять обновление \"ночных\" сборок приложения при открытии экрана \"О программе\"</string>
     <string name="live_information_label">Информация в реальном времени</string>
@@ -570,7 +619,7 @@
     <string name="feed_provider">Поставщик ленты новостей</string>
     <string name="wallpaper_scrolling_label">Прокрутка обоев</string>
     <string name="wallpaper_depth_effect_label">Эффект глубины обоев</string>
-    <string name="wallpaper_depth_effect_description">Приближать и отдалять обои при переключении между приложениями</string>
+    <string name="wallpaper_depth_effect_description">Zoom and blur the wallpaper when moving between areas of the launcher, like the app drawer and recents</string>
     <string name="show_sys_ui_scrim">Тень сверху</string>
     <string name="infinite_scrolling_label">Бесконечная прокрутка</string>
     <string name="infinite_scrolling_description">Смахните для перехода между первой и последней страницами</string>
@@ -643,7 +692,7 @@
     <string name="open_in_store_drop_target_label">Открыть в магазине приложений</string>
     <string name="dock_icons">Иконки док-панели</string>
     <string name="dock_rows">Строки док-панели</string>
-    <string name="dock_pages">Dock pages</string>
+    <string name="dock_pages">Страницы для дока с иконками</string>
     <string name="state_folded">%1$s (сложено)</string>
     <string name="state_unfolded">%1$s (разложено)</string>
     <string name="folded_label">Сложено</string>
@@ -695,11 +744,15 @@
     <string name="folder_preview_bg_color_label">Цвет фона иконки</string>
     <string name="max_folder_columns">Макс. кол-во столбцов в папке</string>
     <string name="max_folder_rows">Макс. кол-во строк в папке</string>
+    <string name="folder_animation_speed_label">Folder animation speed</string>
+    <string name="folder_animation_speed_slow">Slow</string>
+    <string name="folder_animation_speed_default">По умолчанию</string>
+    <string name="folder_animation_speed_fast">Fast</string>
     <!-- Quickstep settings -->
     <string name="quickswitch_ignored_warning">Эти настройки будут проигнорированы, так как Lawnchair не установлен в качестве провайдера Экрана недавних приложений</string>
     <string name="quickstep_incompatible">Несовместимая системная интеграция</string>
     <string name="quickstep_incompatible_description">Ваше устройство настроено на использование системных жестов (Quickstep), предоставляемых %1$s, но текущая версия %1$s не совместима с вашей версией Android. Чтобы продолжить использование вашего устройства, удалите обновления %1$s или отключите %1$s как поставщика системных жестов.</string>
-    <string name="translucent_background">Полупрозрачный фон</string>
+    <string name="custom_translucent_background_alpha_label">Custom background opacity</string>
     <string name="translucent_background_alpha">Прозрачность фона</string>
     <string name="recents_actions_label">Быстрые действия</string>
     <string name="action_share">Поделиться</string>
@@ -820,5 +873,45 @@
     <string name="home_screen_all_views_removed_msg">Главный экран очищен</string>
     <string name="lawnchair_actions">Команды</string>
     <string name="lawnchair_action_failed">Не удалось выполнить команду</string>
+    <string name="more_options">Ещё</string>
+    <string name="back">Назад</string>
     <string name="please_wait">Пожалуйста, подождите…</string>
+    <string name="glass_blur_label">Glass &amp; blur</string>
+    <string name="glass_blur_description">Liquid glass, blur, texture</string>
+    <string name="glass_blur_enable">Use glass &amp; blur</string>
+    <string name="glass_blur_unsupported">Glass &amp; blur needs Android 10 or newer. The default blur is used instead.</string>
+    <string name="glass_blur_style_label">Glass style</string>
+    <string name="glass_blur_style_standard">Standard blur</string>
+    <string name="glass_blur_style_liquid">Liquid glass</string>
+    <string name="glass_blur_style_liquid_note">Frosted glass with bright, lens-like edges</string>
+    <string name="glass_blur_radius">Blur radius</string>
+    <string name="glass_blur_max_opacity">Maximum opacity</string>
+    <string name="glass_blur_max_opacity_description">Each surface keeps its own color and opacity. Opaque ones are capped here so the blur shows through.</string>
+    <string name="glass_texture_enable">Advanced texture</string>
+    <string name="glass_texture_enable_description">Adds a fine grain over the glass</string>
+    <string name="glass_texture_intensity">Texture intensity</string>
+    <string name="glass_panels_label">Menus and panels</string>
+    <string name="glass_surface_sheets">Settings sheets and dialogs</string>
+    <string name="glass_surface_folders">Folders and folder icons</string>
+    <string name="glass_surface_dock">Dock background</string>
+    <string name="glass_surface_dock_description">Applies when Dock → Show background is on</string>
+    <string name="glass_surface_search">Search bars</string>
+    <string name="glass_surface_drawer">App drawer, recents and folders backdrop</string>
+    <string name="glass_surface_drawer_description">Off removes the blur behind them. The wallpaper zoom stays.</string>
+    <string name="glass_surface_popups">Popup menus and snackbars</string>
+    <string name="glass_surface_widgets">Widget picker</string>
+    <string name="glass_surface_wallpaper">Home screen wallpaper</string>
+    <string name="glass_surface_wallpaper_description">Keeps the wallpaper blurred behind icons and widgets</string>
+    <string name="glass_smoother_home_label">Smoother home screen blur</string>
+    <string name="glass_wallpaper_access_label">Allow wallpaper access</string>
+    <string name="glass_live_wallpaper_unsupported">This device can\'t blur behind the launcher, and a live wallpaper can\'t be copied to blur it without Shizuku. Turn on live wallpaper capture or choose a static wallpaper to use glass.</string>
+    <string name="glass_live_wallpaper_capture_label">Capture live wallpaper</string>
+    <string name="glass_live_wallpaper_capture_description">Uses Shizuku to copy the live wallpaper while the home screen is open, so glass can blur it. Uses more battery; a lower frame rate uses less.</string>
+    <string name="glass_live_wallpaper_fps_label">Live wallpaper frame rate</string>
+    <string name="glass_live_wallpaper_fps_display">Match display</string>
+    <string name="glass_live_wallpaper_fps_value">%1$d fps</string>
+    <string name="glass_live_wallpaper_capture_no_shizuku">Needs Shizuku. Install and start Shizuku, then come back.</string>
+    <string name="glass_wallpaper_access_required_description">This device can\'t blur behind the launcher, so Lawnchair blurs a copy of your wallpaper itself. Glass needs this access to blur. Live wallpapers can\'t be blurred</string>
+    <string name="glass_smoother_home_description">Allow wallpaper access so Lawnchair blurs your wallpaper once itself, instead of the system blurring it on every frame. Live wallpapers keep the system blur</string>
+    <string name="glass_blur_system_note">The home screen surfaces blur the wallpaper through the system compositor. Where it can\'t blur, Lawnchair blurs a copy of your wallpaper itself. Battery saver turns blur off; the surfaces then use a solid tint.</string>
 </resources>

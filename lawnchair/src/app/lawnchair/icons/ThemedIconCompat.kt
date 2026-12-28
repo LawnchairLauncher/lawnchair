@@ -9,6 +9,7 @@ import android.content.res.Resources
 import android.content.res.XmlResourceParser
 import android.graphics.drawable.Drawable
 import android.util.Log
+import android.util.Xml
 import java.io.IOException
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
@@ -21,12 +22,7 @@ object ThemedIconCompat {
         componentName: ComponentName,
     ): Drawable? {
         val activityInfo = resolveActivityInfo(context, componentName) ?: return null
-        val drawable = getMonochromeIconResource(
-            context,
-            activityInfo,
-        ) ?: return null
-
-        return drawable
+        return getMonochromeIconResource(context, activityInfo)
     }
 
     private fun resolveActivityInfo(context: Context, componentName: ComponentName): ActivityInfo? {
@@ -41,9 +37,10 @@ object ThemedIconCompat {
         }
     }
 
-    @SuppressLint("UseCompatLoadingForDrawables")
     private fun getMonochromeIconResource(context: Context, activityInfo: ActivityInfo): Drawable? {
-        val iconResource = activityInfo.applicationInfo.icon
+        val iconResource = activityInfo.icon.takeIf { it != 0 } ?: activityInfo.applicationInfo.icon
+
+        if (iconResource == 0) return null
 
         val resources = try {
             context.packageManager.getResourcesForApplication(activityInfo.packageName)
@@ -60,31 +57,59 @@ object ThemedIconCompat {
                 return null
             }
 
-            while (xmlParser.skipToNextTag()) {
+            val outerDepth = xmlParser.depth
+            while (xmlParser.next() != XmlPullParser.END_DOCUMENT) {
+                if (xmlParser.eventType == XmlPullParser.END_TAG && xmlParser.depth <= outerDepth) {
+                    break
+                }
+                if (xmlParser.eventType != XmlPullParser.START_TAG || xmlParser.depth != outerDepth + 1) {
+                    continue
+                }
                 if (xmlParser.name == "monochrome") {
-                    val drawable = xmlParser.getAttributeResourceValue(
-                        "http://schemas.android.com/apk/res/android",
-                        "drawable",
-                        0,
-                    )
-                    if (drawable == 0) return null
-
-                    return resources.getDrawable(drawable, null)
+                    return parseMonochromeDrawable(resources, xmlParser)
                 }
             }
         } catch (e: Resources.NotFoundException) {
             Log.e(TAG, e.toString())
-            return null
         } catch (e: IOException) {
             Log.e(TAG, e.toString())
-            return null
         } catch (e: XmlPullParserException) {
             Log.e(TAG, e.toString())
-            return null
         } finally {
             xmlParser?.close()
         }
 
+        return null
+    }
+
+    @SuppressLint("UseCompatLoadingForDrawables")
+    private fun parseMonochromeDrawable(
+        resources: Resources,
+        xmlParser: XmlResourceParser,
+    ): Drawable? {
+        val drawableRes = xmlParser.getAttributeResourceValue(
+            "http://schemas.android.com/apk/res/android",
+            "drawable",
+            0,
+        )
+        if (drawableRes != 0) {
+            return resources.getDrawable(drawableRes, null)
+        }
+
+        val monochromeDepth = xmlParser.depth
+        while (xmlParser.next() != XmlPullParser.END_DOCUMENT) {
+            if (xmlParser.eventType == XmlPullParser.END_TAG && xmlParser.depth <= monochromeDepth) {
+                return null
+            }
+            if (xmlParser.eventType == XmlPullParser.START_TAG) {
+                return Drawable.createFromXmlInner(
+                    resources,
+                    xmlParser,
+                    Xml.asAttributeSet(xmlParser),
+                    null,
+                )
+            }
+        }
         return null
     }
 }

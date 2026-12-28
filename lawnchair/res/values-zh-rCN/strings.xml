@@ -55,12 +55,24 @@
     <string name="changes_dialog_commit_info">由 %1$s • %2$s • %3$s</string>
     <!-- Time ago strings -->
     <string name="time_just_now">现在</string>
-    <string name="time_minutes_ago">%d分钟</string>
-    <string name="time_hours_ago">%d小时</string>
-    <string name="time_days_ago">%d天</string>
-    <string name="time_weeks_ago">%d周</string>
-    <string name="time_months_ago">%d月</string>
-    <string name="time_years_ago">%d年</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="other">%d分钟</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="other">%d小时</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="other">%d天</item>
+    </plurals>
+    <plurals name="time_weeks_ago">
+        <item quantity="other">%d周</item>
+    </plurals>
+    <plurals name="time_months_ago">
+        <item quantity="other">%d月</item>
+    </plurals>
+    <plurals name="time_years_ago">
+        <item quantity="other">%d年</item>
+    </plurals>
     <string name="managed_by_lawnchair">由 Lawnchair 管理</string>
     <!-- When mentioning settings UI -->
     <string name="smartspace_preferences">首选项</string>
@@ -106,18 +118,24 @@
     <string name="app_drawer_folder_settings">应用抽屉文件夹</string>
     <string name="add_folder">新建文件夹</string>
     <string name="edit_folder">编辑文件夹</string>
+    <string name="enable_cover_mode">Cover mode</string>
+    <string name="enable_cover_mode_description">Tap to open first app, swipe up to open folder</string>
+    <string name="launch_cover_app">打开封面应用</string>
     <string name="add_label">添加</string>
     <string name="edit_label">编辑</string>
     <string name="apply_label">应用</string>
     <string name="delete_label">删除</string>
-    <string name="folder_list_note">向左滑动用来编辑, 向右滑动用来删除, 或点击用来更新内容</string>
+    <string name="folder_list_note">左滑编辑，右滑删除，或点击以更新内容</string>
     <string name="apps_in_folder_label">隐藏应用文件夹</string>
-    <string name="apps_in_folder_description">分配给文件夹的应用程序被排除在应用程序列表之外</string>
+    <string name="apps_in_folder_description">分配给文件夹的应用程序被排除在应用抽屜之外</string>
+    <string name="hide_single_app_folders_label">隐藏仅含一个应用的文件夹</string>
+    <string name="hide_single_app_folders_description">应用抽屉中不会显示仅含一个应用的文件夹</string>
     <string name="folders_filter_duplicates">仅显示唯一应用</string>
+    <string name="folder_manage_apps">管理应用程式</string>
     <string name="my_folder_label">我的文件夹</string>
     <string name="sort_active_items_action">排序活跃项目</string>
     <!-- A11y description -->
-    <string name="accessibility_service_description">当您使用手势执行某些操作（如锁定手机）时，Lawnchair 需要辅助功能权限。\n\nLawnchair 不会监视您的操作，尽管所有辅助功能服务都要求此项权限。Lawnchair 会丢弃系统发送的任何事件。\n\n要锁定手机或打开最近任务屏幕，Lawnchair 会使用 performGlobalAction 辅助功能服务。</string>
+    <string name="accessibility_service_description">当您使用手势执行某些操作（如锁定手机）时，Lawnchair 需要辅助功能权限。\n\nLawnchair 不会监视您的操作，尽管所有辅助功能服务都要求此项权限。Lawnchair 会丢弃系统发送的任何事件。\n\n要锁定手机或打开最近任务界面，Lawnchair 会使用 performGlobalAction 辅助功能服务。</string>
     <string name="x_with_y_count">%1$s (%2$d)</string>
     <string name="x_by_y">%1$d &#xd7; %2$d</string>
     <string name="x_and_y">%1$s &amp; %2$s</string>
@@ -135,6 +153,8 @@
 
     -->
     <string name="settings">设置</string>
+    <!-- Shown on large screens until a settings page is picked from the menu beside it. -->
+    <string name="settings_pick_a_page">请从菜单中选择一个设置页面</string>
     <string name="general_label">通用</string>
     <string name="general_description">颜色、图标包与通知圆点</string>
     <string name="home_screen_label">主屏幕</string>
@@ -167,10 +187,12 @@
     <string name="font_picker_description">部分文字保持不变</string>
     <string name="smartspace_calendar_label">自定义资讯一览日历</string>
     <string name="smartspace_calendar_description">允许显示非公历系统的日期</string>
-    <string name="workspace_increase_max_grid_size_label">增加最大网格大小限制</string>
+    <string name="workspace_increase_max_grid_size_label">增加网格大小上限</string>
     <string name="workspace_increase_max_grid_size_description">主屏幕网格最大尺寸从 10 &#xd7; 10 提升至 20 &#xd7; 20</string>
+    <string name="always_use_default_home_page_label">始终进入默认主屏幕页面</string>
+    <string name="always_use_default_home_page_description">启动时、在主屏幕页面上向上滑动时，或从其他应用返回时，都会进入默认主屏幕页面</string>
     <string name="always_reload_icons_label">始终重载图标</string>
-    <string name="always_reload_icons_description">避免使用图标包中的缓存图标</string>
+    <string name="always_reload_icons_description">停用图标缓存，以便在主题或强调色变化时立即重新加载图标</string>
     <string name="always_reload_icons_warning">开启后图标会定期刷新，可能影响性能。如果您的图标包更新不频繁，建议关闭此功能。</string>
     <string name="show_deck_layout">桌面模式</string>
     <string name="show_deck_layout_description">显示一个外观选项，开启时隐藏抽屉，并将 App 显示到桌面上</string>
@@ -202,11 +224,11 @@
     <string name="global_predictions_label">显示建议功能</string>
     <string name="app_predictions_label">应用建议</string>
     <string name="prediction_mode_label">建议提供商</string>
-    <string name="app_predictions_disable_reason_pre_q_description">这个功能需要Android 10或更高</string>
+    <string name="app_predictions_disable_reason_pre_q_description">此功能需要Android 10以上</string>
     <string name="prediction_mode_system">跟随系统</string>
     <string name="prediction_mode_none">关</string>
     <string name="prediction_weighted_usage_stats_label">使用设备使用数据</string>
-    <string name="prediction_weighted_usage_stats_description">使用你设备使用统计数据为了使建议更加准确</string>
+    <string name="prediction_weighted_usage_stats_description">使用您设备使用统计数据使建议更加准确</string>
     <string name="dismissed_prediction_apps_label">锁定应用</string>
     <string name="dismissed_prediction_apps_label_with_count">锁定应用 (%1$d)</string>
     <string name="prediction_system_settings">管理系统建议</string>
@@ -239,16 +261,14 @@
     <string name="twoline_label">使用多行</string>
     <!-- Icon-related settings -->
     <string name="transparent_background_icons_label">透明图标背景</string>
-    <string name="transparent_background_icons_description">用于主题图标和自适应图标</string>
     <string name="auto_adaptive_icons_label">自适应图标</string>
-    <string name="auto_adaptive_icons_description">用于全部非自适应图标</string>
-    <string name="shadow_bg_icons_label">在图标后显示阴影</string>
+    <string name="shadow_bg_icons_label">图标后方显示阴影</string>
     <string name="background_lightness_label">背景亮度</string>
-    <string name="adaptive_icon_background_description">使用 100% 背景亮度为白色</string>
+    <string name="adaptive_icon_background_description">背景亮度 100% 将会设为白色</string>
     <string name="reset_custom_icons">重置自定义图标</string>
     <string name="reset_custom_icons_confirmation">所有自定义图标将被重置。您想要继续吗？</string>
     <string name="remove_all_views_from_home_screen">清除主屏幕</string>
-    <string name="remove_all_views_from_home_screen_desc">主屏幕将被清除。您确定要继续吗？</string>
+    <string name="remove_all_views_from_home_screen_desc">主屏幕将被清除。是否继续？</string>
     <!-- Icon picker -->
     <string name="icon_picker_default_category">图标</string>
     <string name="icon_picker_reset_to_default">重置为默认</string>
@@ -306,16 +326,24 @@
     <string name="icon_shape_clipboard_import_error">剪贴板不包含有效的图标形状</string>
     <!-- Icon pack settings -->
     <string name="icon_pack">图标包</string>
-    <string name="themed_icon_pack">主题图标来源</string>
-    <string name="themed_icon_pack_tint">用强调色进行着色</string>
+    <string name="get_more_icon_packs">获取更多图标</string>
+    <string name="themed_icons_system">受支持应用提供的图标</string>
+    <string name="themed_icons_source_title">主题图标包</string>
+    <string name="what_to_apply_first">图标来源优先顺序</string>
     <string name="system_icons">系统图标</string>
     <string name="force_monochrome_label">强制单色</string>
     <string name="force_monochrome_description">使用当前主题色给不支持的图标重新着色。</string>
+    <string name="enforce_themed_icons_title">强制应用主题图标</string>
+    <string name="enforce_themed_icons_description">让不支持主题图标的应用也采用相同的图标风格</string>
     <string name="themed_icon_title">主题图标</string>
+    <string name="themed_icons_description">按当前配色方案调整受支持的应用图标</string>
     <string name="themed_icons_off_label">关</string>
     <string name="themed_icons_home_label">主屏幕</string>
     <string name="themed_icons_home_and_drawer_label">主屏幕和应用抽屉</string>
     <string name="lawnicons_not_installed_description">没有支持的图标包</string>
+    <string name="advanced_icon_settings_title">高级图标设置</string>
+    <string name="reshape_unthemed_icons_title">调整未应用主题的图标形状</string>
+    <string name="reshape_unthemed_icons_description">通过添加背景来调整图标形状</string>
     <!-- Fonts -->
     <string name="pref_fonts_add_fonts">添加字体</string>
     <string name="pref_fonts_add_fonts_summary">支持 OTF 和 TTF 格式字体</string>
@@ -553,6 +581,9 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">主屏幕旋转</string>
     <string name="home_screen_rotation_description">允许在设备旋转时旋转主屏幕</string>
+    <string name="pan_to_move_icon_label">Tilt to switch pages</string>
+    <string name="pan_to_move_icon_description">When moving items, tilt left for the previous page or right for the next page</string>
+    <string name="pan_to_move_sensitivity_label">倾斜灵敏度</string>
     <string name="auto_updater_label">自动检查更新</string>
     <string name="auto_updater_description">打开关于屏幕时检查每日更新</string>
     <string name="live_information_label">实时信息</string>
@@ -570,7 +601,7 @@
     <string name="feed_provider">订阅提供</string>
     <string name="wallpaper_scrolling_label">壁纸滚动</string>
     <string name="wallpaper_depth_effect_label">壁纸缩放特效</string>
-    <string name="wallpaper_depth_effect_description">在启动器区域之间过渡时缩放壁纸</string>
+    <string name="wallpaper_depth_effect_description">Zoom and blur the wallpaper when moving between areas of the launcher, like the app drawer and recents</string>
     <string name="show_sys_ui_scrim">顶部阴影</string>
     <string name="infinite_scrolling_label">循环滚动</string>
     <string name="infinite_scrolling_description">在桌面页面间无限循环滚动</string>
@@ -692,11 +723,15 @@
     <string name="folder_preview_bg_color_label">图标背景颜色</string>
     <string name="max_folder_columns">最大文件夹列数</string>
     <string name="max_folder_rows">最大文件夹行数</string>
+    <string name="folder_animation_speed_label">文件夹动画速度</string>
+    <string name="folder_animation_speed_slow">慢</string>
+    <string name="folder_animation_speed_default">默认</string>
+    <string name="folder_animation_speed_fast">快</string>
     <!-- Quickstep settings -->
     <string name="quickswitch_ignored_warning">这些设置将被忽略，因为 Lawnchair 未被设置为“最近任务”屏幕提供方</string>
     <string name="quickstep_incompatible">不兼容的系统集成</string>
     <string name="quickstep_incompatible_description">您的设备已配置为使用由 %1$s 提供的系统手势，称为 Quickstep，但此版本的 %1$s 与您的 Android 版本不兼容。要继续使用您的设备，请卸载 %1$s 的更新或禁用 %1$s 作为系统手势提供程序。</string>
-    <string name="translucent_background">半透明背景</string>
+    <string name="custom_translucent_background_alpha_label">自定义背景不透明度</string>
     <string name="translucent_background_alpha">背景不透明度</string>
     <string name="recents_actions_label">快捷操作</string>
     <string name="action_share">分享</string>
@@ -817,5 +852,45 @@
     <string name="home_screen_all_views_removed_msg">已清空主屏幕</string>
     <string name="lawnchair_actions">操作</string>
     <string name="lawnchair_action_failed">未能触发操作</string>
+    <string name="more_options">更多选项</string>
+    <string name="back">返回</string>
     <string name="please_wait">请稍等…</string>
+    <string name="glass_blur_label">Glass &amp; blur</string>
+    <string name="glass_blur_description">Liquid glass, blur, texture</string>
+    <string name="glass_blur_enable">Use glass &amp; blur</string>
+    <string name="glass_blur_unsupported">Glass &amp; blur needs Android 10 or newer. The default blur is used instead.</string>
+    <string name="glass_blur_style_label">Glass style</string>
+    <string name="glass_blur_style_standard">Standard blur</string>
+    <string name="glass_blur_style_liquid">Liquid glass</string>
+    <string name="glass_blur_style_liquid_note">Frosted glass with bright, lens-like edges</string>
+    <string name="glass_blur_radius">Blur radius</string>
+    <string name="glass_blur_max_opacity">Maximum opacity</string>
+    <string name="glass_blur_max_opacity_description">Each surface keeps its own color and opacity. Opaque ones are capped here so the blur shows through.</string>
+    <string name="glass_texture_enable">Advanced texture</string>
+    <string name="glass_texture_enable_description">Adds a fine grain over the glass</string>
+    <string name="glass_texture_intensity">Texture intensity</string>
+    <string name="glass_panels_label">Menus and panels</string>
+    <string name="glass_surface_sheets">Settings sheets and dialogs</string>
+    <string name="glass_surface_folders">Folders and folder icons</string>
+    <string name="glass_surface_dock">Dock background</string>
+    <string name="glass_surface_dock_description">Applies when Dock → Show background is on</string>
+    <string name="glass_surface_search">Search bars</string>
+    <string name="glass_surface_drawer">App drawer, recents and folders backdrop</string>
+    <string name="glass_surface_drawer_description">Off removes the blur behind them. The wallpaper zoom stays.</string>
+    <string name="glass_surface_popups">Popup menus and snackbars</string>
+    <string name="glass_surface_widgets">Widget picker</string>
+    <string name="glass_surface_wallpaper">Home screen wallpaper</string>
+    <string name="glass_surface_wallpaper_description">Keeps the wallpaper blurred behind icons and widgets</string>
+    <string name="glass_smoother_home_label">Smoother home screen blur</string>
+    <string name="glass_wallpaper_access_label">Allow wallpaper access</string>
+    <string name="glass_live_wallpaper_unsupported">This device can\'t blur behind the launcher, and a live wallpaper can\'t be copied to blur it without Shizuku. Turn on live wallpaper capture or choose a static wallpaper to use glass.</string>
+    <string name="glass_live_wallpaper_capture_label">Capture live wallpaper</string>
+    <string name="glass_live_wallpaper_capture_description">Uses Shizuku to copy the live wallpaper while the home screen is open, so glass can blur it. Uses more battery; a lower frame rate uses less.</string>
+    <string name="glass_live_wallpaper_fps_label">Live wallpaper frame rate</string>
+    <string name="glass_live_wallpaper_fps_display">Match display</string>
+    <string name="glass_live_wallpaper_fps_value">%1$d fps</string>
+    <string name="glass_live_wallpaper_capture_no_shizuku">Needs Shizuku. Install and start Shizuku, then come back.</string>
+    <string name="glass_wallpaper_access_required_description">This device can\'t blur behind the launcher, so Lawnchair blurs a copy of your wallpaper itself. Glass needs this access to blur. Live wallpapers can\'t be blurred</string>
+    <string name="glass_smoother_home_description">Allow wallpaper access so Lawnchair blurs your wallpaper once itself, instead of the system blurring it on every frame. Live wallpapers keep the system blur</string>
+    <string name="glass_blur_system_note">The home screen surfaces blur the wallpaper through the system compositor. Where it can\'t blur, Lawnchair blurs a copy of your wallpaper itself. Battery saver turns blur off; the surfaces then use a solid tint.</string>
 </resources>

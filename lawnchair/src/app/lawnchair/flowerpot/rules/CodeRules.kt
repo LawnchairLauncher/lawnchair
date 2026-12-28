@@ -1,20 +1,3 @@
-/*
- *     This file is part of Lawnchair Launcher.
- *
- *     Lawnchair Launcher is free software: you can redistribute it and/or modify
- *     it under the terms of the GNU General Public License as published by
- *     the Free Software Foundation, either version 3 of the License, or
- *     (at your option) any later version.
- *
- *     Lawnchair Launcher is distributed in the hope that it will be useful,
- *     but WITHOUT ANY WARRANTY; without even the implied warranty of
- *     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *     GNU General Public License for more details.
- *
- *     You should have received a copy of the GNU General Public License
- *     along with Lawnchair Launcher.  If not, see <https://www.gnu.org/licenses/>.
- */
-
 package app.lawnchair.flowerpot.rules
 
 import android.content.pm.ApplicationInfo
@@ -22,10 +5,10 @@ import app.lawnchair.util.hasFlag
 import com.android.launcher3.Utilities
 
 sealed class CodeRules(vararg val args: String) {
-    abstract fun matches(info: ApplicationInfo): Boolean
+    abstract fun matches(flags: Int, category: Int): Boolean
 
     class IsGame(vararg args: String) : CodeRules(*args) {
-        override fun matches(info: ApplicationInfo) = info.flags hasFlag ApplicationInfo.FLAG_IS_GAME
+        override fun matches(flags: Int, category: Int) = flags hasFlag ApplicationInfo.FLAG_IS_GAME
     }
 
     class Category(vararg args: String) : CodeRules(*args) {
@@ -49,7 +32,7 @@ sealed class CodeRules(vararg val args: String) {
             }
         }
 
-        override fun matches(info: ApplicationInfo) = Utilities.ATLEAST_O && info.category == category
+        override fun matches(flags: Int, category: Int) = Utilities.ATLEAST_O && category == this.category
     }
 
     companion object {

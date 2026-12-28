@@ -34,7 +34,7 @@
     <dimen name="edit_mode_page_strip_tip_margin">8dp</dimen>
 
     <!-- qsb -->
-    <dimen name="all_apps_search_bar_bottom_padding">36dp</dimen>
+    <dimen name="all_apps_search_bar_bottom_padding">0dp</dimen>
     <dimen name="all_apps_search_vertical_offset">30dp</dimen>
     <dimen name="qsb_g_icon_marginStart">16dp</dimen>
     <dimen name="qsb_icon_padding">10dp</dimen>
@@ -129,4 +129,6 @@
     <dimen name="aspect_ratio_portrait">1</dimen>
     <dimen name="aspect_ratio_portrait_and_square">1.05</dimen>
 
+    <!-- See dimen/navigation_bar_frame_height and dimen/navigation_bar_height of AOSP -->
+    <dimen name="taskbar_phone_size">48dp</dimen>
 </resources>
