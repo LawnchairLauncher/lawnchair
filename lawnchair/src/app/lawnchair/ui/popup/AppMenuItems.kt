@@ -103,6 +103,9 @@ object AppMenuItems {
             (R.string.action_edit_shortcuts to R.drawable.ic_edit_shortcuts),
     )
 
+    /** Whether Widgets is turned on for the menu of this item. */
+    @JvmStatic
+    fun isWidgetsOn(c: Context, item: ItemInfo) = isOn(c, screenOf(item), "widget_button_text")
     /** Known buttons this phone allows, plus any others that have appeared. */
     fun defaults(c: Context, screen: String): List<String> {
         val canPause = c.checkSelfPermission("android.permission.SUSPEND_APPS") ==
