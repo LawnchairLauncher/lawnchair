@@ -25,6 +25,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.lawnchair.icons.DotColorPreference
+import app.lawnchair.icons.dotColorMatchesAppIcon
+import app.lawnchair.icons.setDotColorMatchesAppIcon
 import app.lawnchair.preferences.PreferenceAdapter
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
@@ -47,9 +50,6 @@ import app.lawnchair.ui.preferences.components.controls.WarningPreference
 import app.lawnchair.ui.preferences.components.layout.ExpandAndShrink
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
-import app.lawnchair.icons.DotColorPreference
-import app.lawnchair.icons.dotColorMatchesAppIcon
-import app.lawnchair.icons.setDotColorMatchesAppIcon
 import app.lawnchair.ui.preferences.components.notificationDotsEnabled
 import app.lawnchair.ui.preferences.components.notificationServiceEnabled
 import app.lawnchair.ui.preferences.data.liveinfo.liveInformationManager
@@ -194,7 +194,7 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
                 ColorPreference(
                     preference = prefs2.notificationDotColor,
                     enabled = !matchDotColorToAppIcon,
-                ) 
+                )
                 DotColorPreference(
                     value = matchDotColorToAppIcon,
                     onValueChange = {
