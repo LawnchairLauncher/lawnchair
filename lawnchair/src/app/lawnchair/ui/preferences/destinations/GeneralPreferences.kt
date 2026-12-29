@@ -191,17 +191,19 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
             NotificationDotsPreference(enabled = notificationEnabled, serviceEnabled = serviceEnabled)
             val canDisplayNotificationDot = notificationEnabled && serviceEnabled
             ExpandAndShrink(visible = canDisplayNotificationDot) {
-                ColorPreference(
-                    preference = prefs2.notificationDotColor,
-                    enabled = !matchDotColorToAppIcon,
-                )
-                DotColorPreference(
-                    value = matchDotColorToAppIcon,
-                    onValueChange = {
-                        matchDotColorToAppIcon = it
-                        setDotColorMatchesAppIcon(context, it)
-                    },
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    DotColorPreference(
+                        value = matchDotColorToAppIcon,
+                        onValueChange = {
+                            matchDotColorToAppIcon = it
+                            setDotColorMatchesAppIcon(context, it)
+                        },
+                    )
+                    ColorPreference(
+                        preference = prefs2.notificationDotColor,
+                        enabled = !matchDotColorToAppIcon,
+                    )
+                }
             }
             ExpandAndShrink(visible = canDisplayNotificationDot) {
                 SwitchPreference(
