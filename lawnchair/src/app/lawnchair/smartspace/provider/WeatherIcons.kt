@@ -18,7 +18,8 @@ object WeatherIcons {
     /** Installed icon packs as package name to label. */
     fun installed(c: Context): List<Pair<String, String>> {
         val pm = c.packageManager
-        return pm.queryIntentActivities(Intent(PACK_ACTION), 0)
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(PACK_ACTION)
+        return pm.queryIntentActivities(intent, 0)
             .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
             .distinctBy { it.first }
             .sortedBy { it.second.lowercase() }
