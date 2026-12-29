@@ -39,6 +39,22 @@ internal object AppMatcher {
     private const val FUZZY_SCORE_CUTOFF = 65
 
     fun match(appName: String, query: String): MatchResult {
+        val nativeResult = matchNative(appName, query)
+        if (nativeResult.type == MatchType.EXACT_MATCH || !PinyinDict.hasCjk(appName)) {
+            return nativeResult
+        }
+        val pinyinResult = PinyinMatcher.match(appName, query)
+        return if (isBetter(pinyinResult, nativeResult)) pinyinResult else nativeResult
+    }
+
+    private fun isBetter(candidate: MatchResult, current: MatchResult): Boolean {
+        if (candidate.type == MatchType.NO_MATCH) return false
+        if (current.type == MatchType.NO_MATCH) return true
+        return candidate.type.priority < current.type.priority ||
+            (candidate.type.priority == current.type.priority && candidate.score > current.score)
+    }
+
+    private fun matchNative(appName: String, query: String): MatchResult {
         val app = appName.lowercase(Locale.getDefault())
 
         // Rule 0: Exact Match

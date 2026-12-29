@@ -6,9 +6,9 @@ import app.lawnchair.preferences2.firstCached
 import app.lawnchair.search.algorithms.engine.SearchResult
 import app.lawnchair.search.algorithms.filterHiddenApps
 import app.lawnchair.search.algorithms.filterPrivateSpace
+import app.lawnchair.search.algorithms.normalSearchWithPinyin
 import com.android.launcher3.model.AllAppsList
 import com.android.launcher3.model.data.AppInfo
-import com.android.launcher3.search.StringMatcherUtility
 import java.text.Normalizer
 import java.util.Locale
 
@@ -35,15 +35,20 @@ object AppSearchProvider {
         return appResults.map { SearchResult.App(data = it) }
     }
 
-    private fun normalSearch(apps: List<AppInfo>, query: String, maxResultsCount: Int, hiddenApps: Set<String>, hiddenAppsInSearch: String): List<AppInfo> {
-        // Do an intersection of the words in the query and each title, and filter out all the
-        // apps that don't match all of the words in the query.
-        val matcher = StringMatcherUtility.StringMatcher.getInstance()
-        return apps.asSequence()
-            .filter { StringMatcherUtility.matches(query, stripDiacritics(it.title.toString()), matcher) }
-            .filterHiddenApps(query, hiddenApps, hiddenAppsInSearch)
-            .take(maxResultsCount)
-            .toList()
+    private fun normalSearch(
+        apps: List<AppInfo>,
+        query: String,
+        maxResultsCount: Int,
+        hiddenApps: Set<String>,
+        hiddenAppsInSearch: String,
+    ): List<AppInfo> {
+        return apps.normalSearchWithPinyin(
+            query = query,
+            maxResultsCount = maxResultsCount,
+            hiddenApps = hiddenApps,
+            hiddenAppsInSearch = hiddenAppsInSearch,
+            titleTransform = ::stripDiacritics,
+        )
     }
 
     private fun fuzzySearch(apps: List<AppInfo>, query: String, maxResultsCount: Int, hiddenApps: Set<String>, hiddenAppsInSearch: String): List<AppInfo> {
