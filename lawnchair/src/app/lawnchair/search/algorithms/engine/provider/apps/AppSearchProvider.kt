@@ -67,6 +67,8 @@ object AppSearchProvider {
     }
 
     internal fun stripDiacritics(input: String): String {
+        // Fast path: plain ASCII never contains diacritics or foldable letters.
+        if (input.all { it.code < 0x80 }) return input
         val decomposed = Normalizer.normalize(input, Normalizer.Form.NFKD)
             .replace(DIACRITICS_REMOVE_PATTERN, "")
         return buildString(decomposed.length) {
