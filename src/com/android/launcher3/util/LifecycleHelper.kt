@@ -74,6 +74,13 @@ class LifecycleHelper(
 
     override fun onActivityPreCreated(activity: Activity, savedInstanceState: Bundle?) {
         savedStateRegistryController.performRestore(savedInstanceState)
+        // LC-Note: When the activity is recreated, the window and its decor view can be kept,
+        // still pointing at the destroyed activity. Views attached during onCreate would then
+        // tie Compose to that dead lifecycle, so point an existing decor view at this owner now.
+        activity.window.peekDecorView()?.let {
+            it.setViewTreeLifecycleOwner(owner)
+            it.setViewTreeSavedStateRegistryOwner(owner)
+        }
     }
 
     override fun onActivityPostCreated(activity: Activity, savedInstanceState: Bundle?) {
