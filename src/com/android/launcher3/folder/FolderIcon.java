@@ -712,11 +712,15 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
                 // source a normal app icon's dot does (see BubbleTextView#setNonPendingIcon),
                 // not the folder plate's dot color, which doesn't track the same preference.
                 mDotParams.dotColor = Themes.getAttrColor(getContext(), R.attr.notificationDotColor);
+                mDotParams.dotColor = app.lawnchair.icons.DotColors.pick(
+                        getContext(), mCoverDrawable.getIconColor(), mDotParams.dotColor);
                 DotInfo coverDotInfo = mActivity.getDotInfoForItem(mCoverItem);
                 mDotRenderer.draw(canvas, mDotParams,
                         coverDotInfo == null ? 0 : coverDotInfo.getNotificationCount());
             } else {
                 mDotParams.dotColor = mBackground.getDotColor();
+                mDotParams.dotColor = app.lawnchair.icons.DotColors.pick(
+                        getContext(), 0, mDotParams.dotColor);
                 mDotRenderer.draw(canvas, mDotParams, mDotInfo.getNotificationCount());
             }
         }
