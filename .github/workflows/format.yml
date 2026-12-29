@@ -1,8 +1,6 @@
 name: Format code
 
 # Manual only: the Actions tab shows a "Run workflow" button.
-# Push trigger removed, so commits no longer start runs automatically
-# (no more repeated runs or file edits to manage).
 on:
   workflow_dispatch:
 
@@ -19,17 +17,20 @@ jobs:
   format:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: Shortcut-edit
           submodules: true
-      - uses: actions/setup-java@v6
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: 'zulu'
           java-version: 21
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
       - run: ./gradlew spotlessApply
       - name: Save the formatted files
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -37,5 +38,5 @@ jobs:
             echo "Nothing to format"
           else
             git commit -am "Apply code formatting"
-            git push origin HEAD:Shortcut-edit
+            git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:Shortcut-edit
           fi
