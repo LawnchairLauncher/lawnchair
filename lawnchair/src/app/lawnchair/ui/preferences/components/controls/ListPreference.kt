@@ -16,6 +16,8 @@
 
 package app.lawnchair.ui.preferences.components.controls
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import android.R as AndroidR
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -49,6 +51,7 @@ fun <T> ListPreference(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     description: String? = null,
+    dialogButton: Pair<String, () -> Unit>? = null,
     endWidget: (@Composable () -> Unit)? = null,
 ) {
     val value = adapter.state.value
@@ -60,6 +63,7 @@ fun <T> ListPreference(
         modifier = modifier,
         enabled = enabled,
         description = description,
+        dialogButton = dialogButton,
         endWidget = endWidget,
     )
 }
