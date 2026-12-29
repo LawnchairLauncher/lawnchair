@@ -1,6 +1,7 @@
 package app.lawnchair.ui.preferences.components.reorderable
 
 import androidx.compose.animation.core.animateFloatAsState
+import app.lawnchair.theme.blur.GlassDrawable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -16,7 +17,7 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun Modifier.liquidLift(dragging: Boolean): Modifier {
-    val target = if (dragging) 1f else 0f
+    val target = if (dragging && GlassDrawable.isLiquidActive()) 1f else 0f
     // Different springs for width and height make the jelly wobble.
     val wide by animateFloatAsState(target, spring(dampingRatio = 0.55f, stiffness = 500f), label = "wide")
     val tall by animateFloatAsState(target, spring(dampingRatio = 0.35f, stiffness = 350f), label = "tall")

@@ -77,6 +77,13 @@ import app.lawnchair.blur.GlassPowerSave;
 public class GlassDrawable extends GradientDrawable {
     private static final String TAG = "GlassDrawable";
 
+    private static volatile boolean sLiquidActive;
+
+    /** Whether the glass made last is liquid glass. */
+    public static boolean isLiquidActive() {
+        return sLiquidActive;
+    }
+
     private final GlassBlurConfig mConfig;
     private final int mBlurRadiusPx;
 
@@ -168,6 +175,7 @@ public class GlassDrawable extends GradientDrawable {
 
     public GlassDrawable(@NonNull GlassBlurConfig config, float density) {
         mConfig = config;
+        sLiquidActive = config.getLiquidGlass();
         mDensity = density;
         mBlurRadiusPx = Math.round(config.getRadiusDp() * density);
         if (config.getTextureIntensity() > 0f) {

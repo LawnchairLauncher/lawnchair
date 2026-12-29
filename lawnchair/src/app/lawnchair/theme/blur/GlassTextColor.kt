@@ -17,6 +17,9 @@ import com.android.launcher3.LauncherState
 
 object GlassTextColor {
     @JvmStatic
+    fun isLiquid(popup: ViewGroup) = findGlass(popup) != null && GlassDrawable.isLiquidActive()
+
+    @JvmStatic
     fun apply(popup: ViewGroup) {
         popup.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {

@@ -688,7 +688,7 @@ public abstract class ArrowPopup<T extends Context & ActivityContext>
                 scaleValues);
 
         final AnimatorSet animatorSet = new AnimatorSet();
-        if (isOpening) {
+        if (isOpening && app.lawnchair.theme.blur.GlassTextColor.isLiquid(this)) {
             // Damped springs; different speeds for width and height give the liquid wobble.
             ((ObjectAnimator) scaleX).setFloatValues(0.5f, 1f);
             ((ObjectAnimator) scaleY).setFloatValues(0.3f, 1f);

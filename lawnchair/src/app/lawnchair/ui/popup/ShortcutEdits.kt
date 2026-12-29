@@ -127,7 +127,10 @@ object ShortcutEdits {
     /** The slot under the dragged row: the number of other rows it has passed. */
     private fun slotFor(rows: List<DeepShortcutView>, row: DeepShortcutView): Int {
         val middle = row.top + row.translationY + row.height / 2f
-        return rows.count { it !== row && it.top + it.height / 2f < middle }
+        return rows.count { other ->
+            val edge = if (other.top > row.top) other.top else other.top + other.height
+            other !== row && middle > edge
+        }
     }
 
     /** Slides the other rows aside to show where the dragged one will land. */
