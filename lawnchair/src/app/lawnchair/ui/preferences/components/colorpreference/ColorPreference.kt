@@ -44,6 +44,7 @@ import com.patrykmichalik.opto.domain.Preference
 fun ColorPreference(
     preference: Preference<ColorOption, String, Preferences.Key<String>>,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val modelList = ColorPreferenceModelList.INSTANCE.get(LocalContext.current)
     val model = modelList[preference.key.name]
@@ -54,6 +55,7 @@ fun ColorPreference(
         selectedColor = adapter.state.value,
         onClick = { navController.navigate(route = ColorSelectionRoute(model.prefObject.key.name)) },
         modifier = modifier,
+        enabled = enabled,
     )
 }
 
@@ -63,11 +65,13 @@ fun ColorPreference(
     selectedColor: ColorOption,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val mMSDLPlayerWrapper = MSDLPlayerWrapper.INSTANCE.get(LocalContext.current)
     PreferenceTemplate(
         title = { Text(text = label) },
         modifier = modifier,
+        enabled = enabled,
         description = {
             Text(text = selectedColor.colorPreferenceEntry.label())
         },
