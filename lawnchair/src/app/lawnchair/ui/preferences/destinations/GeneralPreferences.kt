@@ -18,7 +18,9 @@ package app.lawnchair.ui.preferences.destinations
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -45,6 +47,9 @@ import app.lawnchair.ui.preferences.components.controls.WarningPreference
 import app.lawnchair.ui.preferences.components.layout.ExpandAndShrink
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
+import app.lawnchair.icons.DotColorPreference
+import app.lawnchair.icons.dotColorMatchesAppIcon
+import app.lawnchair.icons.setDotColorMatchesAppIcon
 import app.lawnchair.ui.preferences.components.notificationDotsEnabled
 import app.lawnchair.ui.preferences.components.notificationServiceEnabled
 import app.lawnchair.ui.preferences.data.liveinfo.liveInformationManager
@@ -178,13 +183,25 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
         val showNotificationCount = showNotificationCountAdapter.state.value
         val dotColor = prefs2.notificationDotColor.asState().value
         val dotTextColor = prefs2.notificationDotTextColor.asState().value
+        var matchDotColorToAppIcon by remember {
+            mutableStateOf(dotColorMatchesAppIcon(context))
+        }
 
         PreferenceGroup(heading = stringResource(id = R.string.notification_dots)) {
             NotificationDotsPreference(enabled = notificationEnabled, serviceEnabled = serviceEnabled)
             val canDisplayNotificationDot = notificationEnabled && serviceEnabled
             ExpandAndShrink(visible = canDisplayNotificationDot) {
-                ColorPreference(preference = prefs2.notificationDotColor)
-                app.lawnchair.icons.DotColorPreference()
+                ColorPreference(
+                    preference = prefs2.notificationDotColor,
+                    enabled = !matchDotColorToAppIcon,
+                ) 
+                DotColorPreference(
+                    value = matchDotColorToAppIcon,
+                    onValueChange = {
+                        matchDotColorToAppIcon = it
+                        setDotColorMatchesAppIcon(context, it)
+                    },
+                )
             }
             ExpandAndShrink(visible = canDisplayNotificationDot) {
                 SwitchPreference(
