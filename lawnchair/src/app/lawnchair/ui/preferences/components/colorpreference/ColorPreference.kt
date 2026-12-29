@@ -16,6 +16,8 @@
 
 package app.lawnchair.ui.preferences.components.colorpreference
 
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -76,7 +78,9 @@ fun ColorPreference(
             Text(text = selectedColor.colorPreferenceEntry.label())
         },
         endWidget = {
-            ColorDot(selectedColor.colorPreferenceEntry)
+            Box(modifier = Modifier.alpha(if (enabled) 1f else 0.38f)) {
+                ColorDot(selectedColor.colorPreferenceEntry)
+            }
         },
         onClick = {
             mMSDLPlayerWrapper.playToken(MSDLToken.TAP_MEDIUM_EMPHASIS)

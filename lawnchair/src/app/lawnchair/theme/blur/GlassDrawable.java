@@ -778,6 +778,16 @@ public class GlassDrawable extends GradientDrawable {
         return mPath;
     }
 
+    /** Brightness of this glass over a background of brightness {@code behind}. */
+    float backgroundLuminance(float behind) {
+        float own = (0.299f * Color.red(mTintColor) + 0.587f * Color.green(mTintColor)
+                + 0.114f * Color.blue(mTintColor)) / 255f;
+        float tint = Math.min(Color.alpha(mTintColor) / 255f * (mAlpha / 255f),
+                mConfig.getMaxOpacity());
+        float result = behind + (own - behind) * tint;
+        return mConfig.getLiquidGlass() ? result + (1f - result) * 0.17f : result;
+    }
+
     @Override
     public void draw(@NonNull Canvas canvas) {
         Rect bounds = getBounds();

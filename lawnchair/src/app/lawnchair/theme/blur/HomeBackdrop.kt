@@ -695,6 +695,27 @@ private constructor(
         return true
     }
 
+    /** Average brightness (0 to 1) of the blurred wallpaper in a window area, or null. */
+    fun luminance(x: Float, y: Float, w: Float, h: Float): Float? {
+        val bmp = bitmap ?: return null
+        var sum = 0f
+        for (i in 0..4) {
+            for (j in 0..4) {
+                val wx = x + w * i / 4
+                val wy = y + h * j / 4
+                val nx = (wx - node.translationX - node.pivotX) / node.scaleX + node.pivotX
+                val ny = (wy - node.pivotY) / node.scaleY + node.pivotY
+                val bx = ((nx - destRect.left) / destRect.width() * bmp.width).toInt()
+                val by = ((ny - destRect.top) / destRect.height() * bmp.height).toInt()
+                val p = bmp.getPixel(bx.coerceIn(0, bmp.width - 1), by.coerceIn(0, bmp.height - 1))
+                sum += 0.299f * android.graphics.Color.red(p) +
+                    0.587f * android.graphics.Color.green(p) +
+                    0.114f * android.graphics.Color.blue(p)
+            }
+        }
+        return sum / (25 * 255f)
+    }
+
     /** Draws the whole backdrop, for the home wallpaper and depth blur. */
     fun drawFull(canvas: Canvas, host: View): Boolean = drawSlice(canvas, host, null)
 

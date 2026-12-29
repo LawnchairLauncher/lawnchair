@@ -573,6 +573,7 @@ public abstract class ArrowPopup<T extends Context & ActivityContext>
 
     protected void animateOpen() {
         setVisibility(View.VISIBLE);
+        app.lawnchair.theme.blur.GlassTextColor.apply(this);
         mOpenCloseAnimator = getOpenCloseAnimator(
                         true,
                         OPEN_DURATION_U,
@@ -688,19 +689,17 @@ public abstract class ArrowPopup<T extends Context & ActivityContext>
 
         final AnimatorSet animatorSet = new AnimatorSet();
         if (isOpening) {
-            float[] scaleValuesOvershoot = new float[] {1.02f, 1f};
-            PathInterpolator overshootInterpolator = new PathInterpolator(0.3f, 0, 0.33f, 1f);
-            Animator overshootY = getAnimatorOfFloat(this, View.SCALE_Y,
-                    OPEN_OVERSHOOT_DURATION_U, scaleDuration, overshootInterpolator,
-                    scaleValuesOvershoot);
-            Animator overshootX = getAnimatorOfFloat(this, View.SCALE_X,
-                    OPEN_OVERSHOOT_DURATION_U, scaleDuration, overshootInterpolator,
-                    scaleValuesOvershoot);
-
-            animatorSet.playTogether(alpha, arrowAlpha, scaleY, scaleX, overshootX, overshootY);
-        } else {
-            animatorSet.playTogether(alpha, arrowAlpha, scaleY, scaleX);
+            // Damped springs; different speeds for width and height give the liquid wobble.
+            ((ObjectAnimator) scaleX).setFloatValues(0.5f, 1f);
+            ((ObjectAnimator) scaleY).setFloatValues(0.3f, 1f);
+            scaleX.setInterpolator(t -> t >= 1f ? 1f
+                    : (float) (1 - Math.exp(-7 * t) * Math.cos(9 * t)));
+            scaleY.setInterpolator(t -> t >= 1f ? 1f
+                    : (float) (1 - Math.exp(-6.5 * t) * Math.cos(11 * t)));
+            scaleX.setDuration(520);
+            scaleY.setDuration(520);
         }
+        animatorSet.playTogether(alpha, arrowAlpha, scaleY, scaleX);
 
         fadeInChildViews(this, alphaValues, childFadeStartDelay, childFadeDuration, animatorSet);
         return animatorSet;

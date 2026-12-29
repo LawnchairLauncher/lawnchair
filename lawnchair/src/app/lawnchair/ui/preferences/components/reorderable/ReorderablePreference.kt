@@ -93,6 +93,7 @@ fun <T> ReorderablePreferenceGroup(
                                     ReorderablePreferenceItem(
                                         isDragging = isDragging,
                                         modifier = Modifier
+                                            .liquidLift(isDragging)
                                             .a11yDrag(
                                                 index = index,
                                                 items = localItems,
