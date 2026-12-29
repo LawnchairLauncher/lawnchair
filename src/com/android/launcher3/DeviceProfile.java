@@ -1982,8 +1982,8 @@ public class DeviceProfile {
         return hotseatBarPadding;
     }
 
-    /** The margin between the edge of all apps and the edge of the first icon. */
-    public int getAllAppsIconStartMargin(Context context) {
+    /** Lawnchair: The width of a column in all apps, which gets smaller with the padding setting of the drawer. */
+    public int getAllAppsColumnWidthPx() {
         int allAppsSpacing;
         if (isVerticalBarLayout()) {
             // On phones, the landscape layout uses a different setup.
@@ -1993,11 +1993,15 @@ public class DeviceProfile {
                     allAppsPadding.left + allAppsPadding.right + allAppsLeftRightMargin * 2;
         }
 
-        int cellWidth = DeviceProfile.calculateCellWidth(
+        return DeviceProfile.calculateCellWidth(
                 mDeviceProperties.getAvailableWidthPx() - allAppsSpacing,
                 0 /* borderSpace */,
                 numShownAllAppsColumns);
-        int iconAlignmentMargin = (cellWidth - getIconVisibleSizePx(
+    }
+
+    /** The margin between the edge of all apps and the edge of the first icon. */
+    public int getAllAppsIconStartMargin(Context context) {
+        int iconAlignmentMargin = (getAllAppsColumnWidthPx() - getIconVisibleSizePx(
                 getAllAppsProfile().getIconSizePx())) / 2;
 
         return (Utilities.isRtl(context.getResources()) ? allAppsPadding.right

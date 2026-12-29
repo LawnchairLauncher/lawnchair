@@ -45,6 +45,7 @@ import com.android.launcher3.ShortcutAndWidgetContainer;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.apppairs.AppPairIcon;
 import com.android.launcher3.celllayout.CellLayoutLayoutParams;
+import com.android.launcher3.deviceprofile.AllAppsProfile;
 import com.android.launcher3.graphics.PathWrapper;
 import com.android.launcher3.keyboard.ViewGroupFocusHelper;
 import com.android.launcher3.model.data.AppInfo;
@@ -399,7 +400,10 @@ public class FolderPagedView extends PagedView<PageIndicatorDots> implements Cli
         CellLayout page = mViewCache.getView(R.layout.folder_page, getContext(), this);
         // Lawnchair: Find the correct folder size depending on which parent owned them
         if (mFolder.isInAppDrawer()) {
-            page.setCellDimensions(grid.getAllAppsProfile().getCellWidthPx(), grid.getAllAppsProfile().getCellHeightPx());
+            AllAppsProfile allApps = grid.getAllAppsProfile();
+            // The cell width of the profile doesn't know the padding of the drawer. An icon has to fit in either way.
+            int cellWidth = Math.min(allApps.getCellWidthPx(), grid.getAllAppsColumnWidthPx());
+            page.setCellDimensions(Math.max(cellWidth, allApps.getIconSizePx()), allApps.getCellHeightPx());
         } else {
             page.setCellDimensions(grid.folderCellWidthPx, grid.folderCellHeightPx);
         }
