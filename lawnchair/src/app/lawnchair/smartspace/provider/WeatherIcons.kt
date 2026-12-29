@@ -1,13 +1,13 @@
 package app.lawnchair.smartspace.provider
 
-import org.xmlpull.v1.XmlPullParser
-import android.content.pm.PackageManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Base64
 import androidx.core.graphics.drawable.toBitmap
+import org.xmlpull.v1.XmlPullParser
 
 /**
  * Weather icons. The default set comes from Lawnchair 2.0. Other sets are Chronus icon packs.
