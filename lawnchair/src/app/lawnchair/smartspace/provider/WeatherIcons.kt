@@ -1,5 +1,7 @@
 package app.lawnchair.smartspace.provider
 
+import org.xmlpull.v1.XmlPullParser
+import android.content.pm.PackageManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -19,19 +21,62 @@ object WeatherIcons {
     fun installed(c: Context): List<Pair<String, String>> {
         val pm = c.packageManager
         val intent = Intent(Intent.ACTION_MAIN).addCategory(PACK_ACTION)
-        return pm.queryIntentActivities(intent, 0)
+        val others = PROVIDER_ACTIONS.flatMap { pm.queryIntentActivities(Intent(it), 0) }
+        return (pm.queryIntentActivities(intent, 0) + others)
             .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
             .distinctBy { it.first }
             .sortedBy { it.second.lowercase() }
     }
 
-    fun get(c: Context, pack: String, code: String): Bitmap = (if (pack == DEFAULT) null else runCatching { fromPack(c, pack, code) }.getOrNull())
+    fun get(c: Context, pack: String, code: String): Bitmap = (if (pack == DEFAULT) null else runCatching { fromProvider(c, pack, code) ?: fromPack(c, pack, code) }.getOrNull())
         ?: builtIn(code)
 
     private fun builtIn(code: String): Bitmap {
         val data = images[code] ?: images[code.removeSuffix("n")] ?: images.getValue("03")
         val bytes = Base64.decode(data, Base64.DEFAULT)
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+    }
+
+    /** Geometric Weather and Breezy Weather icon packs. */
+    private val PROVIDER_ACTIONS = listOf(
+        "com.wangdaye.geometricweather.ICON_PROVIDER",
+        "org.breezyweather.ICON_PROVIDER",
+    )
+
+    private fun fromProvider(c: Context, pack: String, code: String): Bitmap? {
+        val sky = when (code.removeSuffix("n")) {
+            "01" -> "clear"
+            "02" -> "partly_cloudy"
+            "09", "10" -> "rain"
+            "11" -> "thunderstorm"
+            "13" -> "snow"
+            "50" -> "fog"
+            else -> "cloudy"
+        }
+        var name = "weather_" + sky + if (code.endsWith("n")) "_night" else "_day"
+        name = renamed(c, pack, name) ?: name
+        val resources = c.packageManager.getResourcesForApplication(pack)
+        val id = resources.getIdentifier(name, "drawable", pack)
+        if (id == 0) return null
+        return resources.getDrawable(id, null).toBitmap(96, 96)
+    }
+
+    /** A pack may map the usual icon names to its own in an XML filter. */
+    private fun renamed(c: Context, pack: String, name: String): String? {
+        val pm = c.packageManager
+        val meta = pm.getApplicationInfo(pack, PackageManager.GET_META_DATA).metaData ?: return null
+        val id = listOf("com.wangdaye.geometricweather", "org.breezyweather")
+            .map { meta.getInt("$it.DRAWABLE_FILTER") }
+            .firstOrNull { it != 0 } ?: return null
+        val xml = pm.getResourcesForApplication(pack).getXml(id)
+        while (xml.next() != XmlPullParser.END_DOCUMENT) {
+            if (xml.eventType == XmlPullParser.START_TAG && xml.name == "item" &&
+                xml.getAttributeValue(null, "name") == name
+            ) {
+                return xml.getAttributeValue(null, "value")
+            }
+        }
+        return null
     }
 
     /** Chronus packs name their icons after Yahoo weather condition numbers. */
