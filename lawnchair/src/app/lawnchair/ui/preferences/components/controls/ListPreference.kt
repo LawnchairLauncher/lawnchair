@@ -74,6 +74,7 @@ fun <T> ListPreference(
     enabled: Boolean = true,
     description: String? = null,
     startWidget: (@Composable () -> Unit)? = null,
+    dialogButton: Pair<String, () -> Unit>? = null,
     endWidget: (@Composable () -> Unit)? = null,
 ) {
     val bottomSheetHandler = bottomSheetHandler
