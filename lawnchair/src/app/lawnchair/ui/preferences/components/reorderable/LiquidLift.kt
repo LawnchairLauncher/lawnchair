@@ -1,7 +1,6 @@
 package app.lawnchair.ui.preferences.components.reorderable
 
 import androidx.compose.animation.core.animateFloatAsState
-import app.lawnchair.theme.blur.GlassDrawable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -14,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import app.lawnchair.theme.blur.GlassDrawable
 
 @Composable
 fun Modifier.liquidLift(dragging: Boolean): Modifier {
