@@ -96,6 +96,18 @@ fun <T> ListPreference(
                     ModalBottomSheetContent(
                         title = { Text(label) },
                         buttons = {
+                          dialogButton?.let { (text, action) ->
+                                OutlinedButton(
+                                    onClick = {
+                                        bottomSheetHandler.hide()
+                                        action()
+                                    },
+                                    shapes = ButtonDefaults.shapes(),
+                                ) {
+                                    Text(text = text)
+                                }
+                                Spacer(Modifier.width(8.dp))
+                            }
                             OutlinedButton(
                                 onClick = { bottomSheetHandler.hide() },
                                 shapes = ButtonDefaults.shapes(),
