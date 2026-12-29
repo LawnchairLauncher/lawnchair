@@ -268,15 +268,13 @@ fun WeatherCityPreference() {
             },
             entries = packs,
             label = "Weather icons",
-        )
-        ClickablePreference(
-            label = "Get more icon packs",
-            onClick = {
+            dialogButton = "Get more icons" to {
                 val store = Intent(
                     Intent.ACTION_VIEW,
                     Uri.parse("https://play.google.com/store/search?q=chronus%20icons&c=apps"),
                 )
                 runCatching { context.startActivity(store) }
+                Unit
             },
         )
     }
