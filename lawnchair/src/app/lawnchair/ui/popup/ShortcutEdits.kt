@@ -160,8 +160,24 @@ object ShortcutEdits {
         val liquid = GlassDrawable.isLiquidActive()
         if (up) row.translationZ = 8f
         row.animate()
-            .scaleX(if (!up) 1f else if (liquid) 0.97f else 1.03f)
-            .scaleY(if (!up) 1f else if (liquid) 1.1f else 1.03f)
+            .scaleX(
+                if (!up) {
+                    1f
+                } else if (liquid) {
+                    0.97f
+                } else {
+                    1.03f
+                },
+            )
+            .scaleY(
+                if (!up) {
+                    1f
+                } else if (liquid) {
+                    1.1f
+                } else {
+                    1.03f
+                },
+            )
             .setDuration(280)
             .setInterpolator(OvershootInterpolator(if (liquid) 4f else 1f))
             .withEndAction { if (!up) row.translationZ = 0f }
