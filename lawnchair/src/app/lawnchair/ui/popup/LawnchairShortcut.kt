@@ -15,6 +15,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.net.Uri
+import android.os.Process
 import android.os.RemoteException
 import android.os.UserHandle
 import android.util.Log
@@ -132,6 +133,8 @@ class LawnchairShortcut {
         val OPEN_IN_STORE =
             SystemShortcut.Factory { activity: ActivityContext, itemInfo: ItemInfo, originalView: View ->
                 if (itemInfo.itemType != ITEM_TYPE_APPLICATION) return@Factory null
+                // A store can only be opened in the own profile, and there it doesn't know the apps of the others.
+                if (itemInfo.user != Process.myUserHandle()) return@Factory null
                 val packageName = itemInfo.targetComponent?.packageName ?: return@Factory null
                 val context = activity.asContext()
                 val installer = PackageManagerHelper.INSTANCE.get(context)
