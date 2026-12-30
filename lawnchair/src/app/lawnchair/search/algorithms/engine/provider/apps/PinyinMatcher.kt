@@ -88,8 +88,9 @@ internal object PinyinMatcher {
 
     /**
      * Merges native fuzzywuzzy matches with Mandarin Pinyin matches for
-     * [app.lawnchair.search.algorithms.SearchUtils.fuzzySearch], preserving explicit literal
-     * exact/prefix priority ahead of Pinyin matches regardless of raw fuzzywuzzy score deltas.
+     * [app.lawnchair.search.algorithms.SearchUtils.fuzzySearch], preserving the exact relative
+     * order of native matches while ensuring Pinyin matches never outrank literal exact/prefix
+     * matches regardless of raw fuzzywuzzy score deltas.
      */
     fun <T> mergeLegacyFuzzyMatches(
         queryLower: String,
@@ -114,35 +115,50 @@ internal object PinyinMatcher {
             return nativeMatches.take(maxResultsCount).map { it.first }
         }
 
-        val combined = LinkedHashMap<T, Int>(nativeMatches.size + pinyinScores.size)
-        for ((item, score) in nativeMatches) {
-            combined[item] = score
-        }
-        for ((item, score) in pinyinScores) {
-            val prev = combined[item]
-            if (prev == null || score > prev) {
-                combined[item] = score
+        // Keep native matches in their exact native order unless a CJK item scored strictly
+        // higher via Pinyin (in which case it moves to the Pinyin stream).
+        val nativeStream = ArrayList<Pair<T, Int>>(nativeMatches.size)
+        val nativeSeen = HashSet<T>(nativeMatches.size * 2)
+        for (pair in nativeMatches) {
+            val (item, nativeScore) = pair
+            val pinyinScore = pinyinScores[item]
+            if (pinyinScore == null || nativeScore >= pinyinScore) {
+                nativeStream.add(pair)
+                nativeSeen.add(item)
             }
         }
 
-        fun literalTier(item: T): Int {
-            val lower = titleOf(item)?.lowercase(locale) ?: return 2
-            return when {
-                lower == queryLower -> 0
-                queryLower.isNotEmpty() && lower.startsWith(queryLower) -> 1
-                else -> 2
+        val pinyinStream = pinyinScores.entries
+            .filter { it.key !in nativeSeen }
+            .sortedByDescending { it.value }
+
+        var lastLiteralPrefixIdx = -1
+        if (queryLower.isNotEmpty()) {
+            for (i in nativeStream.indices) {
+                val lower = titleOf(nativeStream[i].first)?.lowercase(locale) ?: continue
+                if (lower == queryLower || lower.startsWith(queryLower)) {
+                    lastLiteralPrefixIdx = i
+                }
             }
         }
 
-        return combined.entries
-            .sortedWith(
-                compareBy<Map.Entry<T, Int>>(
-                    { literalTier(it.key) },
-                    { -it.value },
-                ),
-            )
-            .take(maxResultsCount)
-            .map { it.key }
+        val merged = ArrayList<T>(minOf(maxResultsCount, nativeStream.size + pinyinStream.size))
+        var ni = 0
+        var pi = 0
+        while (merged.size < maxResultsCount && (ni < nativeStream.size || pi < pinyinStream.size)) {
+            val takeNative = when {
+                pi >= pinyinStream.size -> true
+                ni >= nativeStream.size -> false
+                ni <= lastLiteralPrefixIdx -> true
+                else -> nativeStream[ni].second >= pinyinStream[pi].value
+            }
+            if (takeNative) {
+                merged.add(nativeStream[ni++].first)
+            } else {
+                merged.add(pinyinStream[pi++].key)
+            }
+        }
+        return merged
     }
 
     internal fun toLegacyFuzzyScore(result: MatchResult): Int = when (result.type) {

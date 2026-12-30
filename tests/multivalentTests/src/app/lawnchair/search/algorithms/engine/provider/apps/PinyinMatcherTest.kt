@@ -170,6 +170,25 @@ class PinyinMatcherTest {
             titleOf = { it },
         )
         assertThat(zhihuTop).isEqualTo(listOf("知乎", "Zhui"))
+
+        // Adding a Pinyin match must not reorder native non-CJK matches
+        val nativeLatinOrder = listOf("My Weixi" to 84, "Weixin" to 83)
+        val withoutPinyin = PinyinMatcher.mergeLegacyFuzzyMatches(
+            queryLower = "weixi",
+            nativeMatches = nativeLatinOrder,
+            candidates = listOf("My Weixi", "Weixin"),
+            maxResultsCount = 3,
+            titleOf = { it },
+        )
+        val withPinyin = PinyinMatcher.mergeLegacyFuzzyMatches(
+            queryLower = "weixi",
+            nativeMatches = nativeLatinOrder,
+            candidates = listOf("My Weixi", "Weixin", "微信"),
+            maxResultsCount = 3,
+            titleOf = { it },
+        )
+        assertThat(withoutPinyin).isEqualTo(listOf("My Weixi", "Weixin"))
+        assertThat(withPinyin).isEqualTo(listOf("My Weixi", "Weixin", "微信"))
     }
 
     @Test
