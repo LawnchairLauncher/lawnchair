@@ -402,7 +402,9 @@ public class FolderPagedView extends PagedView<PageIndicatorDots> implements Cli
         if (mFolder.isInAppDrawer()) {
             AllAppsProfile allApps = grid.getAllAppsProfile();
             // The cell width of the profile doesn't know the padding of the drawer. An icon has to fit in either way.
-            int cellWidth = Math.min(allApps.getCellWidthPx(), grid.getAllAppsColumnWidthPx());
+            // The folder adds its gutter between the cells, the columns of the drawer have none.
+            int cellWidth = Math.min(allApps.getCellWidthPx(),
+                    grid.getAllAppsColumnWidthPx() - grid.folderCellLayoutBorderSpacePx.x);
             page.setCellDimensions(Math.max(cellWidth, allApps.getIconSizePx()), allApps.getCellHeightPx());
         } else {
             page.setCellDimensions(grid.folderCellWidthPx, grid.folderCellHeightPx);

@@ -1984,10 +1984,13 @@ public class DeviceProfile {
 
     /** Lawnchair: The width of a column in all apps, which gets smaller with the padding setting of the drawer. */
     public int getAllAppsColumnWidthPx() {
+        // On tablets, all apps ignores the left and right insets.
+        int width = mDeviceProperties.isTablet()
+                ? mDeviceProperties.getWidthPx() : mDeviceProperties.getAvailableWidthPx();
         // The lists have this padding in landscape, too.
         int allAppsSpacing = allAppsPadding.left + allAppsPadding.right + allAppsLeftRightMargin * 2;
         return DeviceProfile.calculateCellWidth(
-                mDeviceProperties.getAvailableWidthPx() - allAppsSpacing,
+                width - allAppsSpacing,
                 0 /* borderSpace */,
                 numShownAllAppsColumns);
     }
