@@ -31,7 +31,7 @@ internal object PinyinMatcher {
     private val keyCache = ConcurrentHashMap<String, PinyinKey>(256)
 
     private class Unit(
-        val orig: Char,
+        val orig: Int,
         val readings: Array<String>?,
         val isWordStart: Boolean,
     ) {
@@ -45,7 +45,7 @@ internal object PinyinMatcher {
     )
 
     private class CompactQuery(
-        val compact: String,
+        val compact: IntArray,
         val firstCharBit: Long,
         val asciiMask: Long,
     )
@@ -76,9 +76,10 @@ internal object PinyinMatcher {
     }
 
     /**
-     * Returns `true` only when [query] matches the complete full Pinyin of [appName] from start
-     * to end (used for revealing hidden apps under the "if name typed" policy without revealing
-     * them on partial prefixes, initials, or untrimmed whitespace).
+     * Returns `true` only when [query] matches every character of [appName] in full from start to
+     * end (full Pinyin, literal Hanzi, or mixed full-syllable CJK+Pinyin). Rejects partial
+     * prefixes, initials, untrimmed whitespace, and titles whose trailing/unsupported letters are
+     * missing from [query].
      */
     fun isExactMatch(appName: String, query: String): Boolean {
         if (query.isEmpty() || query.trim() != query) return false
@@ -86,10 +87,65 @@ internal object PinyinMatcher {
     }
 
     /**
-     * Maps a Pinyin [MatchResult] to a 0..100 integer score for [app.lawnchair.search.algorithms.SearchUtils.fuzzySearch],
-     * kept below literal `WeightedRatio` scores so literal apps always outrank Pinyin matches.
+     * Merges native fuzzywuzzy matches with Mandarin Pinyin matches for
+     * [app.lawnchair.search.algorithms.SearchUtils.fuzzySearch], preserving explicit literal
+     * exact/prefix priority ahead of Pinyin matches regardless of raw fuzzywuzzy score deltas.
      */
-    fun toLegacyFuzzyScore(result: MatchResult): Int = when (result.type) {
+    fun <T> mergeLegacyFuzzyMatches(
+        queryLower: String,
+        nativeMatches: List<Pair<T, Int>>,
+        candidates: List<T>,
+        maxResultsCount: Int,
+        locale: Locale = Locale.getDefault(),
+        titleOf: (T) -> String?,
+    ): List<T> {
+        if (maxResultsCount <= 0) return emptyList()
+
+        val pinyinScores = LinkedHashMap<T, Int>()
+        for (item in candidates) {
+            val title = titleOf(item) ?: continue
+            val result = match(title, queryLower)
+            if (result.type != MatchType.NO_MATCH) {
+                pinyinScores[item] = toLegacyFuzzyScore(result)
+            }
+        }
+
+        if (pinyinScores.isEmpty()) {
+            return nativeMatches.take(maxResultsCount).map { it.first }
+        }
+
+        val combined = LinkedHashMap<T, Int>(nativeMatches.size + pinyinScores.size)
+        for ((item, score) in nativeMatches) {
+            combined[item] = score
+        }
+        for ((item, score) in pinyinScores) {
+            val prev = combined[item]
+            if (prev == null || score > prev) {
+                combined[item] = score
+            }
+        }
+
+        fun literalTier(item: T): Int {
+            val lower = titleOf(item)?.lowercase(locale) ?: return 2
+            return when {
+                lower == queryLower -> 0
+                queryLower.isNotEmpty() && lower.startsWith(queryLower) -> 1
+                else -> 2
+            }
+        }
+
+        return combined.entries
+            .sortedWith(
+                compareBy<Map.Entry<T, Int>>(
+                    { literalTier(it.key) },
+                    { -it.value },
+                ),
+            )
+            .take(maxResultsCount)
+            .map { it.key }
+    }
+
+    internal fun toLegacyFuzzyScore(result: MatchResult): Int = when (result.type) {
         MatchType.EXACT_MATCH -> 90
         MatchType.DIRECT_PREFIX -> 86
         MatchType.INITIALS -> if (result.score >= 0.875f) 82 else 80
@@ -98,23 +154,29 @@ internal object PinyinMatcher {
     }
 
     private fun parseQuery(rawQuery: String): CompactQuery? {
-        val normalized = normalizeText(rawQuery.trim()).lowercase(Locale.ROOT)
+        val normalized = normalizeText(rawQuery.trim())
         if (normalized.isEmpty()) return null
-        val sb = StringBuilder(normalized.length)
+
+        val codePoints = IntArray(normalized.length)
+        var count = 0
         var mask = 0L
-        for (i in normalized.indices) {
-            val rawChar = normalized[i]
-            // Fold Turkish dotless 'ı' produced if a caller lowercased 'I' under tr_TR/az_AZ
-            val c = if (rawChar == '\u0131') 'i' else rawChar
-            if (PinyinDict.isCjk(c)) {
-                sb.append(c)
-            } else if (c.isLetterOrDigit()) {
-                sb.append(c)
-                mask = mask or asciiBit(c)
+        var i = 0
+        while (i < normalized.length) {
+            val cp = normalized.codePointAt(i)
+            i += Character.charCount(cp)
+            if (cp <= 0xFFFF && PinyinDict.isCjk(cp.toChar())) {
+                if (count >= MAX_QUERY_LEN) return null
+                codePoints[count++] = cp
+            } else if (Character.isLetterOrDigit(cp)) {
+                if (count >= MAX_QUERY_LEN) return null
+                // Fold Turkish dotless 'ı' produced if a caller lowercased 'I' under tr_TR/az_AZ
+                val lowerCp = if (cp == '\u0131'.code) 'i'.code else Character.toLowerCase(cp)
+                codePoints[count++] = lowerCp
+                mask = mask or asciiBit(lowerCp)
             }
         }
-        if (sb.isEmpty() || sb.length > MAX_QUERY_LEN) return null
-        val compact = sb.toString()
+        if (count == 0) return null
+        val compact = codePoints.copyOf(count)
         return CompactQuery(
             compact = compact,
             firstCharBit = asciiBit(compact[0]),
@@ -140,24 +202,27 @@ internal object PinyinMatcher {
         var firstMask = 0L
         var allMask = 0L
 
-        for (i in text.indices) {
-            val c = text[i]
-            val readings = PinyinDict.getPinyins(c)
+        var i = 0
+        while (i < text.length) {
+            val cp = text.codePointAt(i)
+            i += Character.charCount(cp)
+            val readings = if (cp <= 0xFFFF) PinyinDict.getPinyins(cp.toChar()) else null
             if (readings != null) {
-                units.add(Unit(orig = c, readings = readings, isWordStart = true))
+                units.add(Unit(orig = cp, readings = readings, isWordStart = true))
                 for (r in readings) {
-                    firstMask = firstMask or asciiBit(r[0])
+                    firstMask = firstMask or asciiBit(r[0].code)
                     for (k in r.indices) {
-                        allMask = allMask or asciiBit(r[k])
+                        allMask = allMask or asciiBit(r[k].code)
                     }
                 }
                 nextWordStart = true
                 prevWasCjk = true
-            } else if (c.isLetterOrDigit()) {
-                val lc = c.lowercaseChar()
-                val wordStart = nextWordStart || prevWasCjk || c.isUpperCase()
-                units.add(Unit(orig = lc, readings = null, isWordStart = wordStart))
-                val bit = asciiBit(lc)
+            } else if (Character.isLetterOrDigit(cp)) {
+                // Preserves BMP and supplementary-plane letters (e.g. CJK Ext-B '𠮷') as barriers
+                val lowerCp = Character.toLowerCase(cp)
+                val wordStart = nextWordStart || prevWasCjk || Character.isUpperCase(cp)
+                units.add(Unit(orig = lowerCp, readings = null, isWordStart = wordStart))
+                val bit = asciiBit(lowerCp)
                 allMask = allMask or bit
                 if (wordStart || units.size == 1) {
                     firstMask = firstMask or bit
@@ -194,18 +259,21 @@ internal object PinyinMatcher {
 
         val decomposed = Normalizer.normalize(input, Normalizer.Form.NFKD)
         val sb = StringBuilder(decomposed.length)
-        for (i in decomposed.indices) {
-            val ch = decomposed[i]
-            if (Character.getType(ch) != Character.NON_SPACING_MARK.toInt()) {
-                sb.append(ch)
+        var i = 0
+        while (i < decomposed.length) {
+            val cp = decomposed.codePointAt(i)
+            val charCount = Character.charCount(cp)
+            if (Character.getType(cp) != Character.NON_SPACING_MARK.toInt()) {
+                sb.appendCodePoint(cp)
             }
+            i += charCount
         }
         return sb.toString()
     }
 
-    private fun matchUnits(query: String, units: Array<Unit>): Int {
+    private fun matchUnits(query: IntArray, units: Array<Unit>): Int {
         val n = units.size
-        val m = query.length
+        val m = query.size
         if (n == 0 || m == 0 || n > MAX_UNITS || m > MAX_QUERY_LEN) return NO_SCORE
 
         var visited: ByteArray? = null
@@ -238,18 +306,18 @@ internal object PinyinMatcher {
         return bestScore
     }
 
-    private fun canStartAt(unit: Unit, qc: Char): Boolean {
-        if (unit.orig == qc) return true
+    private fun canStartAt(unit: Unit, qcp: Int): Boolean {
+        if (unit.orig == qcp) return true
         val readings = unit.readings ?: return false
         for (r in readings) {
-            if (r[0] == qc) return true
+            if (r[0].code == qcp) return true
         }
         return false
     }
 
     private fun dfs(
         units: Array<Unit>,
-        query: String,
+        query: IntArray,
         start: Int,
         unitIndex: Int,
         queryPos: Int,
@@ -259,7 +327,7 @@ internal object PinyinMatcher {
         visited: ByteArray,
     ): Int {
         val n = units.size
-        val m = query.length
+        val m = query.size
         if (queryPos == m) {
             if (!matchedCjk) return NO_SCORE
             val coveredAll = unitIndex == n
@@ -282,7 +350,7 @@ internal object PinyinMatcher {
         visited[cell] = (visited[cell].toInt() or stateBit).toByte()
 
         val u = units[unitIndex]
-        val qc = query[queryPos]
+        val qcp = query[queryPos]
         var best = NO_SCORE
 
         fun consider(score: Int) {
@@ -293,19 +361,19 @@ internal object PinyinMatcher {
 
         val readings = u.readings
         if (readings != null) {
-            // Direct Hanzi match (supports mixed CJK + Pinyin such as "微信jt")
-            if (qc == u.orig) {
+            // Direct Hanzi match (supports mixed CJK + Pinyin such as "微xin", "微信jt")
+            if (qcp == u.orig) {
                 consider(
                     dfs(units, query, start, unitIndex + 1, queryPos + 1, allFull, true, true, visited),
                 )
             }
 
             for (r in readings) {
-                if (r[0] != qc) continue
+                if (r[0].code != qcp) continue
                 val rLen = r.length
                 val limit = minOf(rLen, m - queryPos)
                 var common = 1
-                while (common < limit && r[common] == query[queryPos + common]) {
+                while (common < limit && r[common].code == query[queryPos + common]) {
                     common++
                 }
 
@@ -349,8 +417,8 @@ internal object PinyinMatcher {
                     )
                 }
             }
-        } else if (qc == u.orig) {
-            // Non-CJK literal character (e.g. "qqyy" -> "QQ音乐")
+        } else if (qcp == u.orig) {
+            // Non-CJK literal code point (e.g. "qqyy" -> "QQ音乐", "weixin𠮷" -> "微信𠮷")
             consider(
                 dfs(units, query, start, unitIndex + 1, queryPos + 1, allFull, hadFull, matchedCjk, visited),
             )
@@ -365,9 +433,9 @@ internal object PinyinMatcher {
         return c0 == 'z' || c0 == 'c' || c0 == 's'
     }
 
-    private fun asciiBit(c: Char): Long = when (c) {
-        in 'a'..'z' -> 1L shl (c - 'a')
-        in '0'..'9' -> 1L shl (26 + (c - '0'))
+    private fun asciiBit(cp: Int): Long = when (cp) {
+        in 'a'.code..'z'.code -> 1L shl (cp - 'a'.code)
+        in '0'.code..'9'.code -> 1L shl (26 + (cp - '0'.code))
         else -> 0L
     }
 }

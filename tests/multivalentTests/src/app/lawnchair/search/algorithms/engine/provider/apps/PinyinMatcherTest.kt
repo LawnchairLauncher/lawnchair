@@ -122,12 +122,54 @@ class PinyinMatcherTest {
     @Test
     fun hiddenAppExactMatch_onlyRevealsCompleteFullPinyin() {
         assertThat(PinyinMatcher.isExactMatch("微信", "weixin")).isTrue()
+        assertThat(PinyinMatcher.isExactMatch("微信", "微xin")).isTrue()
         assertThat(PinyinMatcher.isExactMatch("QQ音乐", "qqyinyue")).isTrue()
         assertThat(PinyinMatcher.isExactMatch("美团-外卖", "meituan-waimai")).isTrue()
+        assertThat(PinyinMatcher.isExactMatch("微信", "微x")).isFalse()
         assertThat(PinyinMatcher.isExactMatch("微信", " weixin ")).isFalse()
         assertThat(PinyinMatcher.isExactMatch("微信", "weix")).isFalse()
         assertThat(PinyinMatcher.isExactMatch("微信", "wx")).isFalse()
         assertThat(PinyinMatcher.isExactMatch("中国银行", "yinhang")).isFalse()
+        // Supplementary-plane letters (CJK Ext-B U+20BB7 '𠮷') must not be discarded
+        val extBTitle = "微信\uD842\uDFB7"
+        assertThat(PinyinMatcher.isExactMatch(extBTitle, "weixin")).isFalse()
+        assertThat(PinyinMatcher.isExactMatch(extBTitle, "weixin\uD842\uDFB7")).isTrue()
+        assertThat(PinyinMatcher.match(extBTitle, "wx").type).isEqualTo(MatchType.INITIALS)
+    }
+
+    @Test
+    fun legacyFuzzyMerge_preservesLiteralPrefixPriorityOverHigherPinyinScore() {
+        // Simulates fuzzywuzzy 1.4.0 WeightedRatio("weixi", "WWeixin") == 83 vs Pinyin prefix 86
+        val apps = listOf("微信", "Weixin", "Wexi")
+        val nativeMatches = listOf("Weixin" to 83, "Wexi" to 80)
+
+        val top1 = PinyinMatcher.mergeLegacyFuzzyMatches(
+            queryLower = "weixi",
+            nativeMatches = nativeMatches,
+            candidates = apps,
+            maxResultsCount = 1,
+            titleOf = { it },
+        )
+        assertThat(top1).isEqualTo(listOf("Weixin"))
+
+        val top3 = PinyinMatcher.mergeLegacyFuzzyMatches(
+            queryLower = "weixi",
+            nativeMatches = nativeMatches,
+            candidates = apps,
+            maxResultsCount = 3,
+            titleOf = { it },
+        )
+        assertThat(top3).isEqualTo(listOf("Weixin", "微信", "Wexi"))
+
+        // Pinyin exact match still beats weak non-prefix fuzzy noise
+        val zhihuTop = PinyinMatcher.mergeLegacyFuzzyMatches(
+            queryLower = "zhihu",
+            nativeMatches = listOf("Zhui" to 68),
+            candidates = listOf("Zhui", "知乎"),
+            maxResultsCount = 2,
+            titleOf = { it },
+        )
+        assertThat(zhihuTop).isEqualTo(listOf("知乎", "Zhui"))
     }
 
     @Test

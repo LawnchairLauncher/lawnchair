@@ -53,35 +53,13 @@ object SearchUtils {
             65,
         )
 
-        val pinyinScores = LinkedHashMap<AppInfo, Int>()
-        for (app in filteredApps) {
-            val title = app.title?.toString() ?: continue
-            val result = PinyinMatcher.match(title, queryTextLower)
-            if (result.type != MatchType.NO_MATCH) {
-                pinyinScores[app] = PinyinMatcher.toLegacyFuzzyScore(result)
-            }
-        }
-
-        if (pinyinScores.isEmpty()) {
-            return matches.take(maxResultsCount)
-                .map { it.referent }
-        }
-
-        val combined = LinkedHashMap<AppInfo, Int>(matches.size + pinyinScores.size)
-        for (match in matches) {
-            combined[match.referent] = match.score
-        }
-        for ((app, score) in pinyinScores) {
-            val prev = combined[app]
-            if (prev == null || score > prev) {
-                combined[app] = score
-            }
-        }
-
-        return combined.entries
-            .sortedByDescending { it.value }
-            .take(maxResultsCount)
-            .map { it.key }
+        return PinyinMatcher.mergeLegacyFuzzyMatches(
+            queryLower = queryTextLower,
+            nativeMatches = matches.map { it.referent to it.score },
+            candidates = filteredApps,
+            maxResultsCount = maxResultsCount,
+            titleOf = { it.title?.toString() },
+        )
     }
 
     fun getShortcuts(app: AppInfo, context: Context): List<ShortcutInfo> {
