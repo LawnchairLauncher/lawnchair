@@ -5,6 +5,9 @@ on:
     branches:
       - '*-dev'
 
+permissions:
+  contents: read
+
 jobs:
 
   synchronize-with-crowdin:
@@ -14,10 +17,12 @@ jobs:
     steps:
 
     - name: Checkout
-      uses: actions/checkout@v7
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
 
     - name: Upload Strings
-      uses: crowdin/github-action@v3
+      uses: crowdin/github-action@c056ce8775da27bb0648edc1b2164349b2a25cc0 # v3.6.1
       with:
         upload_translations: false
         upload_sources: true
