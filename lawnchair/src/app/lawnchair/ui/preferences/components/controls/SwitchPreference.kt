@@ -25,7 +25,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
@@ -101,7 +100,7 @@ fun SwitchPreference(
                         modifier = Modifier.height(32.dp),
                     )
                 }
-                Switch(
+                GlassSwitch(
                     modifier = Modifier
                         .padding(start = if (onClick != null) 12.dp else 0.dp)
                         .height(24.dp),

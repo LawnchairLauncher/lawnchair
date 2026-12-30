@@ -50,12 +50,14 @@ class PreferenceActivity : ComponentActivity() {
         setContent {
             LawnchairTheme {
                 EdgeToEdge()
-                Preferences(
-                    windowSizeClass = calculateWindowSizeClass(this),
-                    displayFeatures = calculateDisplayFeatures(this),
-                    startDestination = initialRoute,
-                    intent = intent,
-                )
+                LiquidSettings {
+                    Preferences(
+                        windowSizeClass = calculateWindowSizeClass(this),
+                        displayFeatures = calculateDisplayFeatures(this),
+                        startDestination = initialRoute,
+                        intent = intent,
+                    )
+                }
             }
         }
         LauncherPrefs.getPrefs(this).edit {
