@@ -113,7 +113,21 @@ object AppMenuItems {
             PackageManager.PERMISSION_GRANTED
         val usual = known.keys.filter { canPause || it != "paused_apps_drop_target_label" }
         val seen = prefs(c).getStringSet("seen:$screen", emptySet()).orEmpty()
-        return usual + (seen - known.keys).sorted()
+        val others = (seen - known.keys).filterNot { isSuggestion(c, it) }
+        val suggestions = if (screen == HOME) {
+            listOf(HOME, DRAWER)
+                .flatMap { prefs(c).getStringSet("seen:$it", emptySet()).orEmpty() }
+                .filter { isSuggestion(c, it) }
+                .distinct()
+        } else {
+            emptyList()
+        }
+        return usual + (others + suggestions).sorted()
+    }
+
+    /** "Don't suggest app" and "Pin prediction". */
+    private fun isSuggestion(c: Context, id: String) = listOf(id, name(c, id)).any {
+        it.contains("predict", ignoreCase = true) || it.contains("suggest", ignoreCase = true)
     }
 
     fun items(c: Context, screen: String): List<String> {
@@ -178,7 +192,7 @@ object AppMenuItems {
             .apply()
         val order = order(launcher, screen)
         val result = withIds
-            .filter { isOn(launcher, screen, it.first) }
+            .filter { isOn(launcher, if (isSuggestion(launcher, it.first)) HOME else screen, it.first) }
             .sortedBy { position(order, it.first) }
             .map { it.second }
         shortcuts.clear()

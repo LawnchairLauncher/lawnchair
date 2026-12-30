@@ -11,11 +11,14 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
+import androidx.core.view.OneShotPreDrawListener
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
+import app.lawnchair.theme.blur.GlassDrawable
 import app.lawnchair.ui.preferences.PreferenceActivity
 import app.lawnchair.ui.preferences.navigation.AppShortcuts
 import com.android.launcher3.AbstractFloatingView
@@ -104,7 +107,7 @@ object ShortcutEdits {
                 MotionEvent.ACTION_DOWN -> {
                     startY = event.rawY
                     row.requestDisallowInterceptTouchEvent(true)
-                    row.translationZ = 8f
+                    lift(row, true)
                 }
 
                 MotionEvent.ACTION_MOVE -> {
@@ -146,34 +149,65 @@ object ShortcutEdits {
                 i in to until from -> rows[i + 1].top - other.top
                 else -> 0
             }
-            other.animate().translationY(shift.toFloat()).setDuration(120).start()
+            other.animate().translationY(shift.toFloat()).setDuration(240)
+                .setInterpolator(OvershootInterpolator(if (GlassDrawable.isLiquidActive()) 2f else 0.6f))
+                .start()
         }
+    }
+
+    /** Raises the dragged row, stretching it like liquid when the glass is liquid. */
+    private fun lift(row: DeepShortcutView, up: Boolean) {
+        val liquid = GlassDrawable.isLiquidActive()
+        if (up) row.translationZ = 8f
+        row.animate()
+            .scaleX(if (!up) 1f else if (liquid) 0.97f else 1.03f)
+            .scaleY(if (!up) 1f else if (liquid) 1.1f else 1.03f)
+            .setDuration(280)
+            .setInterpolator(OvershootInterpolator(if (liquid) 4f else 1f))
+            .withEndAction { if (!up) row.translationZ = 0f }
+            .start()
+    }
+
+    /** Lets the row glide from where the finger left it into its place. */
+    private fun settle(row: DeepShortcutView, from: Float) {
+        row.translationY = from
+        row.animate()
+            .translationY(0f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .setDuration(320)
+            .setInterpolator(OvershootInterpolator(if (GlassDrawable.isLiquidActive()) 2f else 0.8f))
+            .withEndAction { row.translationZ = 0f }
+            .start()
     }
 
     private fun drop(row: DeepShortcutView, pkg: String, user: UserHandle) {
         val group = row.parent as ViewGroup
         val rows = deepRows(group)
         val from = rows.indexOf(row)
-        val target = slotFor(rows, row)
+        if (from < 0) return lift(row, false)
+        val to = slotFor(rows, row).coerceIn(0, rows.lastIndex)
+        val left = row.top + row.translationY
         rows.forEach {
             it.animate().cancel()
             if (it !== row) it.translationY = 0f
         }
-        row.translationY = 0f
-        row.translationZ = 0f
-        if (from < 0) return
-        val to = target.coerceIn(0, rows.lastIndex)
-        if (to == from) return
+        if (to == from) return settle(row, left - row.top)
 
         val slots = rows.map { group.indexOfChild(it) }
         val params = rows.map { it.layoutParams }
         val backgrounds = rows.map { it.background }
         val moved = rows.toMutableList().apply { add(to, removeAt(from)) }
         rows.forEach { group.removeView(it) }
+        // Take every background off first. Otherwise a row that lets go of its old
+        // one also cuts it off from its new row, and the glass disappears.
+        rows.forEach { it.background = null }
         moved.forEachIndexed { i, view ->
             view.background = backgrounds[i]
             group.addView(view, slots[i], params[i])
         }
+        row.translationY = 0f
+        OneShotPreDrawListener.add(group) { settle(row, left - row.top) }
 
         val c = row.context
         val all = ordered(
