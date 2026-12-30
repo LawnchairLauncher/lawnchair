@@ -200,6 +200,9 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                     BlurTokens.SearchBarBackground.resolve(context) as? GlassDrawable
                 }
 
+                // Read here, not only inside SideEffect, so every step of the fade redraws.
+                val glassFade = backgroundAlpha
+
                 // Ignore other theme attributes to preserve existing behavior
                 val style = buildQsbStyle(
                     context = context,
@@ -253,7 +256,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                         glassBackground.cornerRadius = style.cornerRadiusPx
                         // Fades out while typing, like the flat background did. The fade covers
                         // the blur, grain and Liquid layers too; the text and icons stay.
-                        glassBackground.setFade(backgroundAlpha / 100f)
+                        glassBackground.setFade(glassFade / 100f)
                         qsbShell.background = glassBackground
                     }
                 }
