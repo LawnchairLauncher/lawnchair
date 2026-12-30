@@ -189,6 +189,24 @@ class PinyinMatcherTest {
         )
         assertThat(withoutPinyin).isEqualTo(listOf("My Weixi", "Weixin"))
         assertThat(withPinyin).isEqualTo(listOf("My Weixi", "Weixin", "微信"))
+
+        // Literal Hanzi/mixed match must stay ahead of Pinyin-only match even if nativeScore < pinyinScore
+        val mixedTop1 = PinyinMatcher.mergeLegacyFuzzyMatches(
+            queryLower = "微xin",
+            nativeMatches = listOf("微xin" to 89),
+            candidates = listOf("微信", "微xin"),
+            maxResultsCount = 1,
+            titleOf = { it },
+        )
+        assertThat(mixedTop1).isEqualTo(listOf("微xin"))
+        val mixedTop2 = PinyinMatcher.mergeLegacyFuzzyMatches(
+            queryLower = "微xin",
+            nativeMatches = listOf("微xin" to 89),
+            candidates = listOf("微信", "微xin"),
+            maxResultsCount = 2,
+            titleOf = { it },
+        )
+        assertThat(mixedTop2).isEqualTo(listOf("微xin", "微信"))
     }
 
     @Test

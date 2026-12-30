@@ -115,32 +115,33 @@ internal object PinyinMatcher {
             return nativeMatches.take(maxResultsCount).map { it.first }
         }
 
-        // Keep native matches in their exact native order unless a CJK item scored strictly
-        // higher via Pinyin (in which case it moves to the Pinyin stream).
+        fun isLiteralPrefix(item: T): Boolean {
+            if (queryLower.isEmpty()) return false
+            val lower = titleOf(item)?.lowercase(locale) ?: return false
+            return lower == queryLower || lower.startsWith(queryLower)
+        }
+
+        // Keep native matches in their exact native order unless a non-prefix CJK item scored
+        // strictly higher via Pinyin (in which case it moves to the Pinyin stream).
         val nativeStream = ArrayList<Pair<T, Int>>(nativeMatches.size)
         val nativeSeen = HashSet<T>(nativeMatches.size * 2)
+        var lastLiteralPrefixIdx = -1
         for (pair in nativeMatches) {
             val (item, nativeScore) = pair
+            val literalPrefix = isLiteralPrefix(item)
             val pinyinScore = pinyinScores[item]
-            if (pinyinScore == null || nativeScore >= pinyinScore) {
+            if (literalPrefix || pinyinScore == null || nativeScore >= pinyinScore) {
                 nativeStream.add(pair)
                 nativeSeen.add(item)
+                if (literalPrefix) {
+                    lastLiteralPrefixIdx = nativeStream.lastIndex
+                }
             }
         }
 
         val pinyinStream = pinyinScores.entries
             .filter { it.key !in nativeSeen }
             .sortedByDescending { it.value }
-
-        var lastLiteralPrefixIdx = -1
-        if (queryLower.isNotEmpty()) {
-            for (i in nativeStream.indices) {
-                val lower = titleOf(nativeStream[i].first)?.lowercase(locale) ?: continue
-                if (lower == queryLower || lower.startsWith(queryLower)) {
-                    lastLiteralPrefixIdx = i
-                }
-            }
-        }
 
         val merged = ArrayList<T>(minOf(maxResultsCount, nativeStream.size + pinyinStream.size))
         var ni = 0
