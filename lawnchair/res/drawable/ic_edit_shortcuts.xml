@@ -5,9 +5,11 @@
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path android:strokeColor="?android:attr/textColorPrimary" android:strokeLineCap="butt" android:fillColor="#00000000" android:strokeWidth="1.5"
-        android:pathData="M17.2,5.8H4.3a2.95,2.95 0,0 0,0 5.9H19a2.95,2.95 0,0 0,2.4 -4.6" />
+        android:pathData="M17.2,5.8H4.3a2.95,2.95 0,0 0,0 5.9H19a2.95,2.95 0,0 0,2.75 -3.9" />
     <path android:strokeColor="?android:attr/textColorPrimary" android:strokeLineCap="butt" android:fillColor="#00000000" android:strokeWidth="1.5"
         android:pathData="M4.3,14.4H19.2a2.95,2.95 0,0 1,0 5.9H4.3a2.95,2.95 0,0 1,0 -5.9z" />
-    <path android:strokeColor="?android:attr/textColorPrimary" android:strokeLineCap="butt" android:fillColor="#00000000" android:strokeWidth="1.1" android:strokeLineJoin="round"
+    <group android:pivotX="21" android:pivotY="6.5" android:scaleX="1.3" android:scaleY="1.3">
+        <path android:strokeColor="?android:attr/textColorPrimary" android:strokeLineCap="butt" android:fillColor="#00000000" android:strokeWidth="1" android:strokeLineJoin="round"
         android:pathData="M17.1,9.4L17.8,7.2L21.2,3.7Q21.7,3.2 22.2,3.7L22.9,4.4Q23.4,4.9 22.9,5.4L19.3,8.7ZM20.2,4.7L21.9,6.4" />
+    </group>
 </vector>

@@ -194,7 +194,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                 }
 
                 val backgroundAlpha by animateIntAsState(
-                    if (isFocused || !queryEmpty) 0 else 100,
+                    100,
                 )
                 val glassBackground = remember(context) {
                     BlurTokens.SearchBarBackground.resolve(context) as? GlassDrawable
