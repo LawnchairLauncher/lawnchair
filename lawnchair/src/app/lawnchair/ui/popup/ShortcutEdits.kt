@@ -11,11 +11,14 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
+import androidx.core.view.OneShotPreDrawListener
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
+import app.lawnchair.theme.blur.GlassDrawable
 import app.lawnchair.ui.preferences.PreferenceActivity
 import app.lawnchair.ui.preferences.navigation.AppShortcuts
 import com.android.launcher3.AbstractFloatingView
@@ -104,7 +107,7 @@ object ShortcutEdits {
                 MotionEvent.ACTION_DOWN -> {
                     startY = event.rawY
                     row.requestDisallowInterceptTouchEvent(true)
-                    row.translationZ = 8f
+                    lift(row, true)
                 }
 
                 MotionEvent.ACTION_MOVE -> {
@@ -146,8 +149,39 @@ object ShortcutEdits {
                 i in to until from -> rows[i + 1].top - other.top
                 else -> 0
             }
-            other.animate().translationY(shift.toFloat()).setDuration(120).start()
+            val bounce = if (GlassDrawable.isLiquidActive()) 2f else 0f
+            other.animate().translationY(shift.toFloat()).setDuration(220)
+                .setInterpolator(OvershootInterpolator(bounce)).start()
         }
+    }
+
+    /** Raises the dragged row and, with liquid glass, stretches it like liquid. */
+    private fun lift(row: DeepShortcutView, up: Boolean) {
+        row.translationZ = if (up) 8f else 0f
+        if (!GlassDrawable.isLiquidActive()) return
+        row.animate()
+            .scaleX(if (up) 0.96f else 1f)
+            .scaleY(if (up) 1.12f else 1f)
+            .setDuration(300)
+            .setInterpolator(OvershootInterpolator(4f))
+            .start()
+    }
+
+    /** With liquid glass, the row wobbles from the finger into its place. */
+    private fun settle(row: DeepShortcutView, from: Float) {
+        if (!GlassDrawable.isLiquidActive()) {
+            row.translationZ = 0f
+            return
+        }
+        row.translationY = from
+        row.animate()
+            .translationY(0f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .setDuration(420)
+            .setInterpolator(OvershootInterpolator(2.5f))
+            .withEndAction { row.translationZ = 0f }
+            .start()
     }
 
     /** True while rows are being moved, which cancels their touch. */
@@ -159,15 +193,15 @@ object ShortcutEdits {
         val rows = deepRows(group)
         val from = rows.indexOf(row)
         val target = slotFor(rows, row)
+        val left = row.top + row.translationY
         rows.forEach {
             it.animate().cancel()
             if (it !== row) it.translationY = 0f
         }
         row.translationY = 0f
-        row.translationZ = 0f
-        if (from < 0) return
+        if (from < 0) return lift(row, false)
         val to = target.coerceIn(0, rows.lastIndex)
-        if (to == from) return
+        if (to == from) return settle(row, left - row.top)
 
         val slots = rows.map { group.indexOfChild(it) }
         val params = rows.map { it.layoutParams }
@@ -181,6 +215,8 @@ object ShortcutEdits {
             view.background = backgrounds[i]
             group.addView(view, slots[i], params[i])
         }
+
+        OneShotPreDrawListener.add(group) { settle(row, left - row.top) }
 
         val c = row.context
         val all = ordered(
