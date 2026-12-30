@@ -415,6 +415,11 @@ public class CellLayout extends ViewGroup {
                 mBorderSpace);
     }
 
+    /** Lawnchair: Sets the horizontal space between the cells. Call {@link #setCellDimensions} after it. */
+    public void setBorderSpaceX(int space) {
+        mBorderSpace.x = space;
+    }
+
     private void resetCellSizeInternal(DeviceProfile deviceProfile) {
         switch (mContainerType) {
             case FOLDER:

@@ -398,15 +398,18 @@ public class FolderPagedView extends PagedView<PageIndicatorDots> implements Cli
     private CellLayout createAndAddNewPage() {
         DeviceProfile grid = mFolder.mActivityContext.getDeviceProfile();
         CellLayout page = mViewCache.getView(R.layout.folder_page, getContext(), this);
+        int gutter = grid.folderCellLayoutBorderSpacePx.x;
         // Lawnchair: Find the correct folder size depending on which parent owned them
         if (mFolder.isInAppDrawer()) {
             AllAppsProfile allApps = grid.getAllAppsProfile();
-            // The cell width of the profile doesn't know the padding of the drawer. An icon has to fit in either way.
-            // The folder adds its gutter between the cells, the columns of the drawer have none.
-            int cellWidth = Math.min(allApps.getCellWidthPx(),
-                    grid.getAllAppsColumnWidthPx() - grid.folderCellLayoutBorderSpacePx.x);
-            page.setCellDimensions(Math.max(cellWidth, allApps.getIconSizePx()), allApps.getCellHeightPx());
+            // The cell width of the profile doesn't know the padding of the drawer. A cell and its gutter fit in a
+            // column of the drawer. The gutter gives way first, because an icon has to fit in a cell.
+            int columnWidth = grid.getAllAppsColumnWidthPx();
+            int cellWidth = Math.max(Math.min(allApps.getCellWidthPx(), columnWidth - gutter), allApps.getIconSizePx());
+            page.setBorderSpaceX(Math.max(0, Math.min(gutter, columnWidth - cellWidth)));
+            page.setCellDimensions(cellWidth, allApps.getCellHeightPx());
         } else {
+            page.setBorderSpaceX(gutter);
             page.setCellDimensions(grid.folderCellWidthPx, grid.folderCellHeightPx);
         }
         page.getShortcutsAndWidgets().setMotionEventSplittingEnabled(false);
