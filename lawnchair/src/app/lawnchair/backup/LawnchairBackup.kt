@@ -3,7 +3,6 @@ package app.lawnchair.backup
 import android.annotation.SuppressLint
 import android.app.WallpaperManager
 import android.content.Context
-import android.database.sqlite.SQLiteDatabase
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -21,7 +20,6 @@ import app.lawnchair.wallpaper.WallpaperManagerCompat
 import com.android.launcher3.BuildConfig
 import com.android.launcher3.LauncherAppState
 import com.android.launcher3.LauncherFiles
-import com.android.launcher3.LauncherSettings
 import com.android.launcher3.R
 import com.android.launcher3.model.DeviceGridState
 import com.android.launcher3.model.ModelDbController
@@ -190,12 +188,12 @@ class LawnchairBackup(
          * anything reads the launcher's settings or databases, then call [finishPendingRestore]
          * once the app is set up.
          *
-         * It's all or nothing. Nothing is replaced unless the staged layout database opens and
-         * every staged file was first copied next to its destination. The current files are then
-         * moved aside, the copies renamed into place, and the moved files deleted only once that
-         * is done and recorded. A failure puts the current files back; so does the next start
-         * after a process that ended part way (see [rollBackSwap]), which then applies the staged
-         * files again.
+         * It's all or nothing. Nothing is replaced unless the staged layout database passes
+         * validation and every staged file was first copied next to its destination. The current
+         * files are then moved aside, the copies renamed into place, and the moved files deleted
+         * only once that is done and recorded. A failure puts the current files back; so does the
+         * next start after a process that ended part way (see [rollBackSwap]), which then applies
+         * the staged files again.
          */
         fun applyPendingRestore(context: Context) {
             // Leave a staged restore for later while files from an earlier swap aren't all back.
@@ -212,16 +210,20 @@ class LawnchairBackup(
             try {
                 // Without the marker, the restore was interrupted while staging.
                 if (!File(stagingDir, PENDING_RESTORE_READY_FILE_NAME).exists()) return
+                val stagedLauncherDb = File(stagingDir, LAUNCHER_DB_FILE_NAME)
+                if (stagedLauncherDb.exists()) {
+                    try {
+                        BackupLayoutDatabase.validate(context, stagedLauncherDb)
+                    } catch (t: Throwable) {
+                        Log.e(TAG, "Not restoring the backup: its launcher database failed validation", t)
+                        showRestoreFailed(context)
+                        return
+                    }
+                }
                 // This restore replaces whatever an earlier one installed, so that one's finishing
                 // records must go first; otherwise they'd act on this one. Wait if they can't.
                 if (!clearFinishRecords(context)) {
                     Log.e(TAG, "Couldn't clear an earlier restore's records; trying again on the next start")
-                    return
-                }
-                val stagedLauncherDb = File(stagingDir, LAUNCHER_DB_FILE_NAME)
-                if (stagedLauncherDb.exists() && !opensAsLauncherDb(stagedLauncherDb)) {
-                    Log.e(TAG, "Not restoring the backup: its launcher database can't be read")
-                    showRestoreFailed(context)
                     return
                 }
                 val infoFile = File(stagingDir, INFO_FILE_NAME)
@@ -488,14 +490,6 @@ class LawnchairBackup(
             val started = File(pending.path + STARTED_SUFFIX)
             listOf(pending, started).forEach { it.delete() }
             return !pending.exists() && !started.exists()
-        }
-
-        private fun opensAsLauncherDb(file: File): Boolean = try {
-            SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
-                db.rawQuery("SELECT COUNT(*) FROM ${LauncherSettings.Favorites.TABLE_NAME}", null).use { it.moveToFirst() }
-            }
-        } catch (e: Exception) {
-            false
         }
 
         // Without a launcher database, the launcher creates one with its default layout.
