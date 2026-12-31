@@ -184,13 +184,9 @@ public class AllAppsState extends LauncherState {
     }
 
     private static boolean isWorkspaceVisible(Launcher launcher) {
-        // LC: On phones the workspace shows behind the drawer only to be blurred. Without the blur
-        // (not available right now, or Glass & blur's drawer surface off) its icons would show
-        // through sharp, so hide it.
-        return launcher.getDeviceProfile().getDeviceProperties().isTablet()
-                || (Flags.allAppsSheetForHandheld() && BlurTokens.isDepthBlurEnabled(launcher)
-                        && (launcher.isAllAppsBackgroundBlurEnabled()
-                                || isBlurredWithoutCompositor(launcher)));
+        // Home icons stay hidden behind the phone drawer: on some phones the blur is
+        // reported as working but isn't drawn, so they would show through sharp.
+        return launcher.getDeviceProfile().getDeviceProperties().isTablet();
     }
 
     /**
