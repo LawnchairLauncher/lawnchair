@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Process
 import android.os.UserHandle
 import app.lawnchair.icons.ClockMetadata
+import app.lawnchair.icons.CustomIconStorage
 import app.lawnchair.icons.picker.IconEntry
 import com.android.launcher3.dagger.ApplicationContext
 import com.android.launcher3.dagger.LauncherAppComponent
@@ -42,11 +43,15 @@ class IconPackProvider @Inject constructor(
     }
 
     fun getClockMetadata(iconEntry: IconEntry): ClockMetadata? {
+        if (iconEntry.type.isCustomImage) return null
         val iconPack = getIconPackOrSystem(iconEntry.packPackageName) ?: return null
         return iconPack.getClock(iconEntry)
     }
 
     fun getDrawable(iconEntry: IconEntry, iconDpi: Int, user: UserHandle): Drawable? {
+        if (iconEntry.type.isCustomImage) {
+            return CustomIconStorage.loadDrawable(context, iconEntry)
+        }
         val iconPack = getIconPackOrSystem(iconEntry.packPackageName) ?: return null
         iconPack.loadBlocking()
         val drawable = iconPack.getIcon(iconEntry, iconDpi) ?: return null

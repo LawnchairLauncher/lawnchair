@@ -42,6 +42,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import androidx.window.layout.DisplayFeature
 import app.lawnchair.ui.preferences.destinations.PreferencesDashboard
+import app.lawnchair.ui.preferences.navigation.CustomIconCrop
 import app.lawnchair.ui.preferences.navigation.General
 import app.lawnchair.ui.preferences.navigation.IconPicker
 import app.lawnchair.ui.preferences.navigation.PreferenceNavigation
@@ -66,6 +67,7 @@ val LocalPreferenceInteractor = staticCompositionLocalOf<PreferenceInteractor> {
 val LocalIsExpandedScreen = compositionLocalOf { false }
 
 val twoPaneBlacklist = setOf(
+    CustomIconCrop::class,
     IconPicker::class,
     SelectIcon::class,
 )

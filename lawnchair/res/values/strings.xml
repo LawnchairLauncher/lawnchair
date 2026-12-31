@@ -355,6 +355,17 @@
     <string name="icon_pack_external_picker">Open external picker</string>
     <string name="pick_icon_from_label">Pick icon from</string>
     <string name="icon_picker_load_failed">Couldn\'t load more icons</string>
+    <string name="custom_image_label">Custom image</string>
+    <string name="custom_icon_from_gallery">Gallery</string>
+    <string name="custom_icon_from_files">Files</string>
+    <string name="custom_icon_edit">Edit custom icon</string>
+    <string name="custom_icon_crop_title">Customize icon</string>
+    <string name="custom_icon_apply_shape">Apply icon shape</string>
+    <string name="custom_icon_apply_shape_description">Mask image to your current icon shape</string>
+    <string name="custom_icon_zoom_label">Zoom</string>
+    <string name="custom_icon_load_failed">Couldn\'t load image</string>
+    <string name="custom_icon_save_failed">Couldn\'t save custom icon</string>
+    <string name="custom_icon_picker_unavailable">No image picker app available</string>
 
     <!-- Icon shapes  -->
     <string name="icon_shape_system">System</string>
