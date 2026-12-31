@@ -5,13 +5,17 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.icu.text.DateFormat
 import android.icu.text.DateFormatSymbols
+import android.icu.text.DateTimePatternGenerator
 import android.icu.text.DisplayContext
 import android.icu.text.SimpleDateFormat
+import android.icu.util.ULocale
 import android.os.SystemClock
+import android.text.TextUtils
 import android.text.format.DateFormat.is24HourFormat
 import android.util.AttributeSet
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.smartspace.model.SmartspaceCalendar
+import app.lawnchair.smartspace.model.SmartspaceJewishLanguage
 import app.lawnchair.smartspace.model.SmartspaceTimeFormat
 import app.lawnchair.util.broadcastReceiverFlow
 import app.lawnchair.util.repeatOnAttached
@@ -38,6 +42,9 @@ private val PERSIAN_WEEKDAYS = arrayOf(
     "شنبه",
 )
 private val PERSIAN_AM_PM = arrayOf("ق.ظ", "ب.ظ")
+
+// Older Android versions use the former code "iw" for Hebrew.
+private val HEBREW_LANGUAGE_CODES = setOf("he", "iw")
 
 class IcuDateTextView @JvmOverloads constructor(
     context: Context,
@@ -84,6 +91,11 @@ class IcuDateTextView @JvmOverloads constructor(
     }
 
     private fun shouldAlignToTextEnd(): Boolean {
+        if (calendar == SmartspaceCalendar.Jewish) {
+            // The date can be in another language than the launcher. Keep it at the start of the line.
+            val textDirection = TextUtils.getLayoutDirectionFromLocale(dateTimeOptions.jewishLanguage.locale)
+            return dateTimeOptions.showDate && textDirection != resources.configuration.layoutDirection
+        }
         val is24HourFormatManual = dateTimeOptions.timeFormat is SmartspaceTimeFormat.TwentyFourHourFormat
         val is24HourFormatOnSystem = dateTimeOptions.timeFormat is SmartspaceTimeFormat.FollowSystem && is24HourFormat(context)
         val is24HourFormat = is24HourFormatManual || is24HourFormatOnSystem
@@ -103,6 +115,7 @@ class IcuDateTextView @JvmOverloads constructor(
         val formatter = when (calendar) {
             SmartspaceCalendar.Persian -> createPersianFormatter()
             SmartspaceCalendar.Lunar -> createLunarFormatter()
+            SmartspaceCalendar.Jewish -> createJewishFormatter()
             else -> createGregorianFormatter()
         }
         formatterFunction = formatter
@@ -164,6 +177,40 @@ class IcuDateTextView @JvmOverloads constructor(
         return { formatter.format(it) }
     }
 
+    private fun createJewishFormatter(): FormatterFunction {
+        var format: String
+        if (dateTimeOptions.showTime) {
+            format = context.getString(
+                when {
+                    dateTimeOptions.timeFormat is SmartspaceTimeFormat.TwelveHourFormat -> R.string.smartspace_icu_date_pattern_gregorian_time_12h
+                    dateTimeOptions.timeFormat is SmartspaceTimeFormat.TwentyFourHourFormat -> R.string.smartspace_icu_date_pattern_gregorian_time
+                    is24HourFormat(context) -> R.string.smartspace_icu_date_pattern_gregorian_time
+                    else -> R.string.smartspace_icu_date_pattern_gregorian_time_12h
+                },
+            )
+            if (dateTimeOptions.showDate) format += context.getString(R.string.smartspace_icu_date_pattern_jewish_date)
+        } else {
+            format = context.getString(R.string.smartspace_icu_date_pattern_gregorian_wday_month_day_no_year)
+        }
+
+        val jewishLocale = Locale.Builder()
+            .setLocale(dateTimeOptions.jewishLanguage.locale)
+            .setUnicodeLocaleKeyword("ca", "hebrew")
+            .build()
+        var pattern = DateTimePatternGenerator.getInstance(jewishLocale).getBestPattern(format)
+        var numberOverride: String? = null
+        if (jewishLocale.language in HEBREW_LANGUAGE_CODES) {
+            // The day of the month is written in letters, but the time is not.
+            numberOverride = "d=hebr"
+            // A left-to-right mark keeps "3:11 PM" in order inside the Hebrew text.
+            pattern = pattern.replace("h:mm", "\u200Eh:mm")
+        }
+
+        val formatter = SimpleDateFormat(pattern, numberOverride, ULocale.forLocale(jewishLocale))
+        formatter.setContext(DisplayContext.CAPITALIZATION_FOR_STANDALONE)
+        return { formatter.format(it) }
+    }
+
     private fun createGregorianFormatter(): FormatterFunction {
         var format: String
         if (dateTimeOptions.showTime) {
@@ -203,14 +250,16 @@ data class DateTimeOptions(
     val showDate: Boolean,
     val showTime: Boolean,
     val timeFormat: SmartspaceTimeFormat,
+    val jewishLanguage: SmartspaceJewishLanguage,
 ) {
     companion object {
         fun fromPrefs(prefs: PreferenceManager2) = combine(
             prefs.smartspaceShowDate.get(),
             prefs.smartspaceShowTime.get(),
             prefs.smartspaceTimeFormat.get(),
-        ) { showDate, showTime, timeFormat ->
-            DateTimeOptions(showDate, showTime, timeFormat)
+            prefs.smartspaceJewishLanguage.get(),
+        ) { showDate, showTime, timeFormat, jewishLanguage ->
+            DateTimeOptions(showDate, showTime, timeFormat, jewishLanguage)
         }
     }
 }

@@ -73,6 +73,9 @@
     <!-- Which calendar to use on smartspace by default -->
     <string name="config_default_smart_space_calendar" translatable="false">gregorian</string>
 
+    <!-- Which language to write Jewish calendar dates in on smartspace by default -->
+    <string name="config_default_smartspace_jewish_language" translatable="false">system</string>
+
     <!-- which accent color to use by default -->
     <string name="config_default_accent_color" translatable="false">no_default</string>
 

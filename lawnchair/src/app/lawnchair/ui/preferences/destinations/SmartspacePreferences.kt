@@ -42,6 +42,7 @@ import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.smartspace.SmartspaceViewContainer
 import app.lawnchair.smartspace.model.LawnchairSmartspace
 import app.lawnchair.smartspace.model.SmartspaceCalendar
+import app.lawnchair.smartspace.model.SmartspaceJewishLanguage
 import app.lawnchair.smartspace.model.SmartspaceMode
 import app.lawnchair.smartspace.model.SmartspaceTimeFormat
 import app.lawnchair.smartspace.model.Smartspacer
@@ -238,6 +239,9 @@ fun SmartspaceDateAndTimePreferences(
         ExpandAndShrink(visible = supportCustomizationFormat && showDateAdapter.state.value) {
             SmartspaceCalendarPreference()
         }
+        ExpandAndShrink(visible = showDateAdapter.state.value && calendar == SmartspaceCalendar.Jewish) {
+            SmartspaceJewishLanguagePreference()
+        }
         ExpandAndShrink(visible = supportCustomizationFormat) {
             SwitchPreference(
                 adapter = showTimeAdapter,
@@ -287,6 +291,26 @@ fun SmartspaceCalendarPreference(
         adapter = adapter,
         entries = entries,
         label = stringResource(id = R.string.smartspace_calendar),
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun SmartspaceJewishLanguagePreference(
+    modifier: Modifier = Modifier,
+) {
+    val entries = remember {
+        SmartspaceJewishLanguage.values().map { language ->
+            ListPreferenceEntry(language) { stringResource(id = language.nameResourceId) }
+        }
+    }
+
+    val adapter = preferenceManager2().smartspaceJewishLanguage.getAdapter()
+
+    ListPreference(
+        adapter = adapter,
+        entries = entries,
+        label = stringResource(id = R.string.smartspace_jewish_language),
         modifier = modifier,
     )
 }
