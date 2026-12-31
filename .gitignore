@@ -16,6 +16,7 @@ build
 .DS_Store
 keystore.properties
 *.jks
+*.keystore
 __pycache__
 .vscode
 .fleet
