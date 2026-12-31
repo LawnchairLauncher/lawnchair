@@ -87,12 +87,10 @@ public final class FeatureFlags {
     public static final BooleanFlag NOTIFY_CRASHES = getDebugFlag(270393108, "NOTIFY_CRASHES",
             DISABLED, "Sends a notification whenever launcher encounters an uncaught exception.");
 
-    // LC-Note: QuickSwitch, Note, when this is enabled, it can crash with type 2019 on 
-    // Android 15 QPR1 and under
+    // LC-Note: Avoid adding a second TYPE_NAVIGATION_BAR window when SystemUI owns it.
     public static final boolean ENABLE_TASKBAR_NAVBAR_UNIFICATION =
             Utilities.ATLEAST_V
-                && !CompatibilityKt.isAndroidVInitial()
-                && !CompatibilityKt.isAndroidVFirstQuarterlyRelease()
+                && !CompatibilityKt.requiresSeparateNavigationBar()
                 && enableTaskbarNavbarUnification()
                 && (!isPhone() || enableTaskbarOnPhones());
     private static boolean isPhone() {
