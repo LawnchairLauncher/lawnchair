@@ -81,7 +81,7 @@ public class GlassDrawable extends GradientDrawable {
 
     /** Whether the glass made last is liquid glass. */
     public static boolean isLiquidActive() {
-        return sLiquidActive;
+        return LiquidGlass.isOn();
     }
 
     private final GlassBlurConfig mConfig;

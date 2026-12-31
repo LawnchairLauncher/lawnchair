@@ -48,8 +48,8 @@ fun PreferenceTemplate(
     shapes: ListItemShapes = ListItemDefaults.shapes(),
     onClick: (() -> Unit)? = null,
     colors: ListItemColors = ListItemDefaults.segmentedColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = glassRowAlpha()),
-        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = glassRowAlpha()),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
         supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
     ),
     interactionSource: MutableInteractionSource? = null,
@@ -68,15 +68,12 @@ fun PreferenceTemplate(
         }
     }
 
-    val source = interactionSource ?: remember { MutableInteractionSource() }
-    val glass = contentModifier.liquidRow(shapes.shape, source)
-
     Column(modifier) {
         if (onClick == null) {
             SegmentedListItem(
                 content = titleContent,
                 shapes = shapes,
-                modifier = glass,
+                modifier = contentModifier,
                 enabled = enabled,
                 leadingContent = startWidget,
                 trailingContent = endWidget,
@@ -89,14 +86,14 @@ fun PreferenceTemplate(
                 onClick = onClick,
                 content = titleContent,
                 shapes = shapes,
-                modifier = glass,
+                modifier = contentModifier,
                 enabled = enabled,
                 leadingContent = startWidget,
                 trailingContent = endWidget,
                 supportingContent = descriptionContent,
                 verticalAlignment = verticalAlignment,
                 colors = colors,
-                interactionSource = source,
+                interactionSource = interactionSource,
             )
         }
     }

@@ -51,6 +51,7 @@ data class BlurDrawableToken(
 
     override fun resolve(context: Context, scheme: ColorScheme, uiColorMode: UiColorMode): GradientDrawable {
         val drawable = token.resolve(context, scheme, uiColorMode)
+        LiquidGlass.context = context.applicationContext
         val glass = PreferenceManager.getInstance(context).glassConfigFor(surface) ?: return drawable
         return GlassDrawable(glass, context.resources.displayMetrics.density).apply {
             copyShapeFrom(drawable)

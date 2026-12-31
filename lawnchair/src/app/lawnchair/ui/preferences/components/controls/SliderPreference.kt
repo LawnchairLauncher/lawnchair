@@ -16,7 +16,6 @@
 
 package app.lawnchair.ui.preferences.components.controls
 
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -115,7 +114,6 @@ fun SliderPreference(
     )
 }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun SliderPreference(
     label: String,
@@ -142,8 +140,6 @@ private fun SliderPreference(
         thresholdReached = null
         onDispose { }
     }
-
-    val sliderSource = remember { MutableInteractionSource() }
 
     PreferenceTemplate(
         title = {
@@ -221,8 +217,6 @@ private fun SliderPreference(
                     .padding(top = 2.dp, bottom = 8.dp)
                     .height(24.dp),
                 enabled = enabled,
-                interactionSource = sliderSource,
-                thumb = { GlassSliderThumb(sliderSource, enabled) },
             )
         },
     )

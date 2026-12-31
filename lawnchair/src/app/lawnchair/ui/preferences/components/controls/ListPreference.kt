@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -136,7 +137,7 @@ fun <T> ListPreference(
                                         }
                                     },
                                     startWidget = {
-                                        GlassRadio(
+                                        RadioButton(
                                             selected = item.value == value,
                                             onClick = null,
                                             enabled = item.enabled,
