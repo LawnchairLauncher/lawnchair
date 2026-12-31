@@ -2,6 +2,7 @@ package app.lawnchair.ui.preferences.components.reorderable
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,9 +21,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -72,6 +75,9 @@ fun ReorderableSwitchPreference(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     enabled: Boolean = true,
     description: String? = null,
+    // When set, tapping the row runs this (e.g. opens the item's settings) and only the switch,
+    // set apart by a divider, toggles it; like TwoTargetSwitchPreference.
+    onClick: (() -> Unit)? = null,
 ) {
     val mMSDLPlayerWrapper = MSDLPlayerWrapper.INSTANCE.get(LocalContext.current)
     val wrappedOnCheckedChange: (Boolean) -> Unit = { newValue ->
@@ -82,7 +88,12 @@ fun ReorderableSwitchPreference(
         modifier = modifier.clickable(
             enabled = enabled,
             onClick = {
-                wrappedOnCheckedChange(!checked)
+                if (onClick != null) {
+                    mMSDLPlayerWrapper.playToken(MSDLToken.TAP_MEDIUM_EMPHASIS)
+                    onClick()
+                } else {
+                    wrappedOnCheckedChange(!checked)
+                }
             },
             interactionSource = interactionSource,
             indication = ripple(),
@@ -95,29 +106,34 @@ fun ReorderableSwitchPreference(
             dragHandle()
         },
         endWidget = {
-            Switch(
-                modifier = Modifier
-                    .padding(start = 12.dp, top = 12.dp, bottom = 12.dp)
-                    .height(24.dp),
-                checked = checked,
-                onCheckedChange = wrappedOnCheckedChange,
-                enabled = enabled,
-                thumbContent = {
-                    if (checked) {
-                        Icon(
-                            imageVector = Icons.Filled.Check,
-                            contentDescription = null,
-                            modifier = Modifier.size(SwitchDefaults.IconSize),
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Filled.Close,
-                            contentDescription = null,
-                            modifier = Modifier.size(SwitchDefaults.IconSize),
-                        )
-                    }
-                },
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onClick != null) {
+                    VerticalDivider(modifier = Modifier.height(32.dp))
+                }
+                Switch(
+                    modifier = Modifier
+                        .padding(start = 12.dp, top = 12.dp, bottom = 12.dp)
+                        .height(24.dp),
+                    checked = checked,
+                    onCheckedChange = wrappedOnCheckedChange,
+                    enabled = enabled,
+                    thumbContent = {
+                        if (checked) {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(SwitchDefaults.IconSize),
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = null,
+                                modifier = Modifier.size(SwitchDefaults.IconSize),
+                            )
+                        }
+                    },
+                )
+            }
         },
         enabled = enabled,
         colors = ListItemDefaults.colors(

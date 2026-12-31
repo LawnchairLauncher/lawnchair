@@ -2,6 +2,7 @@ package app.lawnchair.smartspace.provider;
 
 import android.app.Notification;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.media.session.MediaSession;
@@ -36,6 +37,7 @@ public class MediaListener extends MediaController.Callback {
     private final Handler mHandler = new Handler();
     private final FlowCollector<List<StatusBarNotification>> mFlowCollector;
     private List<StatusBarNotification> mNotifications = Collections.emptyList();
+    private boolean mKeepPaused;
 
     public MediaListener(Context context, Consumer<MediaListener> onChange) {
         mContext = context;
@@ -50,14 +52,28 @@ public class MediaListener extends MediaController.Callback {
         );
     }
 
+    /**
+     * Keeps a paused track tracked, until its app removes the notification; otherwise only a
+     * playing one is. Set before {@link #onResume()}.
+     */
+    public void setKeepPaused(boolean keepPaused) {
+        mKeepPaused = keepPaused;
+    }
+
     public void onResume() {
         updateTracking();
         mFlowCollector.start();
     }
 
+    /**
+     * Stops listening: unregisters from every media session, so a paused listener gets no more
+     * playback callbacks and holds no controllers.
+     */
     public void onPause() {
-        updateTracking();
         mFlowCollector.stop();
+        updateControllers(Collections.emptyList());
+        mTracking = null;
+        mHandler.removeCallbacks(mOnChange);
     }
 
     public MediaNotificationController getTracking() {
@@ -79,6 +95,7 @@ public class MediaListener extends MediaController.Callback {
     }
 
     private void updateTracking() {
+        MediaSession.Token previous = mTracking != null ? mTracking.controller.getSessionToken() : null;
         updateControllers(getControllers());
 
         if (mTracking != null) {
@@ -97,6 +114,16 @@ public class MediaListener extends MediaController.Callback {
             if ((mTracking == null && mnc.isPlaying())
                     || (mTracking != null && mnc.isPlaying() && !mTracking.isPlaying())) {
                 mTracking = mnc;
+            }
+        }
+
+        // Nothing plays: stay on the paused track, or take any paused one.
+        if (mTracking == null && mKeepPaused) {
+            for (MediaNotificationController mnc : mControllers) {
+                if (mnc.isPaused() && (mTracking == null
+                        || mnc.controller.getSessionToken().equals(previous))) {
+                    mTracking = mnc;
+                }
             }
         }
 
@@ -164,6 +191,7 @@ public class MediaListener extends MediaController.Callback {
         private CharSequence title;
         private CharSequence artist;
         private CharSequence album;
+        private Bitmap art;
 
         public CharSequence getTitle() {
             return title;
@@ -175,6 +203,11 @@ public class MediaListener extends MediaController.Callback {
 
         public CharSequence getAlbum() {
             return album;
+        }
+
+        /** The album art from the session's metadata, if it has any. */
+        public Bitmap getArt() {
+            return art;
         }
 
         @Override
@@ -207,11 +240,49 @@ public class MediaListener extends MediaController.Callback {
             return info != null && info.title != null;
         }
 
-        private boolean isPlaying() {
+        public boolean isPlaying() {
             if (!hasTitle()) return false;
             PlaybackState playbackState = controller.getPlaybackState();
             if (playbackState == null) return false;
             return playbackState.getState() == PlaybackState.STATE_PLAYING;
+        }
+
+        private boolean isPaused() {
+            if (!hasTitle()) return false;
+            PlaybackState playbackState = controller.getPlaybackState();
+            return playbackState != null && playbackState.getState() == PlaybackState.STATE_PAUSED;
+        }
+
+        // Sessions that don't declare their actions get the buttons anyway.
+        private boolean supports(long action) {
+            PlaybackState playbackState = controller.getPlaybackState();
+            if (playbackState == null) return false;
+            long actions = playbackState.getActions();
+            return actions == 0 || (actions & action) != 0;
+        }
+
+        public boolean canSkipToPrevious() {
+            return supports(PlaybackState.ACTION_SKIP_TO_PREVIOUS);
+        }
+
+        public boolean canSkipToNext() {
+            return supports(PlaybackState.ACTION_SKIP_TO_NEXT);
+        }
+
+        public void playPause() {
+            if (isPlaying()) {
+                controller.getTransportControls().pause();
+            } else {
+                controller.getTransportControls().play();
+            }
+        }
+
+        public void skipToPrevious() {
+            controller.getTransportControls().skipToPrevious();
+        }
+
+        public void skipToNext() {
+            controller.getTransportControls().skipToNext();
         }
 
         private void pressButton(int keyCode) {
@@ -226,6 +297,9 @@ public class MediaListener extends MediaController.Callback {
                 info.title = metadata.getText(MediaMetadata.METADATA_KEY_TITLE);
                 info.artist = metadata.getText(MediaMetadata.METADATA_KEY_ARTIST);
                 info.album = metadata.getText(MediaMetadata.METADATA_KEY_ALBUM);
+                info.art = metadata.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
+                if (info.art == null) info.art = metadata.getBitmap(MediaMetadata.METADATA_KEY_ART);
+                if (info.art == null) info.art = metadata.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
             } else if (sbn != null) {
                 info = new MediaInfo();
                 info.title = sbn.getNotification().extras.getCharSequence(Notification.EXTRA_TITLE);
