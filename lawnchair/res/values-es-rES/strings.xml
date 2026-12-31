@@ -52,15 +52,33 @@
     <string name="changes_dialog_error">No se pudo buscar actualizaciones</string>
     <string name="changes_dialog_no_changes">No se encontraron cambios</string>
     <string name="changes_dialog_build_format">Compilar #%1$d → #%2$d</string>
-    <string name="changes_dialog_commit_info">por %1$s • %2$s • %3$s</string>
+    <string name="changes_dialog_commit_info">Por %1$s • %2$s • %3$s</string>
     <!-- Time ago strings -->
     <string name="time_just_now">Justo Ahora</string>
-    <string name="time_minutes_ago">%dmin</string>
-    <string name="time_hours_ago">%dh</string>
-    <string name="time_days_ago">%dd</string>
-    <string name="time_weeks_ago">%ds</string>
-    <string name="time_months_ago">%dmes</string>
-    <string name="time_years_ago">%daño</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="one">%dmin</item>
+        <item quantity="other">%dmin</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="one">%dh</item>
+        <item quantity="other">%dh</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="one">%dd</item>
+        <item quantity="other">%dd</item>
+    </plurals>
+    <plurals name="time_weeks_ago">
+        <item quantity="one">%ds</item>
+        <item quantity="other">%ds</item>
+    </plurals>
+    <plurals name="time_months_ago">
+        <item quantity="one">%dmes</item>
+        <item quantity="other">%dmes</item>
+    </plurals>
+    <plurals name="time_years_ago">
+        <item quantity="one">%daño</item>
+        <item quantity="other">%daño</item>
+    </plurals>
     <string name="managed_by_lawnchair">Gestionado por Lawnchair</string>
     <!-- When mentioning settings UI -->
     <string name="smartspace_preferences">Preferencias</string>
@@ -106,6 +124,9 @@
     <string name="app_drawer_folder_settings">Carpeta del cajón de aplicaciones</string>
     <string name="add_folder">Crear carpeta</string>
     <string name="edit_folder">Editar carpeta</string>
+    <string name="enable_cover_mode">Cover mode</string>
+    <string name="enable_cover_mode_description">Tap to open first app, swipe up to open folder</string>
+    <string name="launch_cover_app">Aplicación de portada abierta</string>
     <string name="add_label">Agregar</string>
     <string name="edit_label">Editar</string>
     <string name="apply_label">Aplicar</string>
@@ -113,7 +134,10 @@
     <string name="folder_list_note">Desliza hacia la izquierda para editar, hacia la derecha para eliminar, o pulsa para actualizar los elementos</string>
     <string name="apps_in_folder_label">Ocultar carpetas de apps</string>
     <string name="apps_in_folder_description">Las aplicaciones asignadas a carpetas están excluidas de la lista de aplicaciones</string>
+    <string name="hide_single_app_folders_label">Ocultar carpetas de aplicaciones individuales</string>
+    <string name="hide_single_app_folders_description">Las carpetas que contienen una sola aplicación no se muestran en el cajón de aplicaciones</string>
     <string name="folders_filter_duplicates">Mostrar solo aplicaciones únicas</string>
+    <string name="folder_manage_apps">Administrar aplicaciones</string>
     <string name="my_folder_label">Mi carpeta</string>
     <string name="sort_active_items_action">Ordenar elementos activos</string>
     <!-- A11y description -->
@@ -135,6 +159,8 @@
 
     -->
     <string name="settings">Ajustes</string>
+    <!-- Shown on large screens until a settings page is picked from the menu beside it. -->
+    <string name="settings_pick_a_page">Seleccione una configuración del menú.</string>
     <string name="general_label">General</string>
     <string name="general_description">Colores, paquetes de iconos y burbujas de notificación</string>
     <string name="home_screen_label">Pantalla de inició</string>
@@ -169,8 +195,10 @@
     <string name="smartspace_calendar_description">Permite que se muestren fechas de calendarios no gregorianos</string>
     <string name="workspace_increase_max_grid_size_label">Incrementar el tamaño máximo de la cuadrícula</string>
     <string name="workspace_increase_max_grid_size_description">Aumenta el tamaño máximo permitido de la cuadrícula de la pantalla de inicio de 10 &#xd7; 10 a 20 &#xd7; 20</string>
+    <string name="always_use_default_home_page_label">Utilice siempre la página de inicio predeterminada.</string>
+    <string name="always_use_default_home_page_description">Abrir la página de inicio predeterminada al iniciar la aplicación, al deslizar hacia arriba en una página de la pantalla de inicio y al regresar de otras aplicaciones.</string>
     <string name="always_reload_icons_label">Recargar siempre los iconos</string>
-    <string name="always_reload_icons_description">Evitar el uso de iconos en caché de paquetes de iconos</string>
+    <string name="always_reload_icons_description">Evite el almacenamiento en caché para recargar los iconos inmediatamente cuando Cambios de tema o color de acento</string>
     <string name="always_reload_icons_warning">Esto hará que los iconos se actualicen con regularidad y afectará el rendimiento. Desactívalo si el paquete de iconos no se actualiza con regularidad.</string>
     <string name="show_deck_layout">Diseño de colección</string>
     <string name="show_deck_layout_description">Mostrar una opción de diseño para ocultar el cajón de aplicaciones y agregar automáticamente nuevas aplicaciones a la pantalla de inicio</string>
@@ -239,9 +267,7 @@
     <string name="twoline_label">Usar varias líneas</string>
     <!-- Icon-related settings -->
     <string name="transparent_background_icons_label">Fondos de iconos transparentes</string>
-    <string name="transparent_background_icons_description">Para iconos temáticos e iconos auto-adaptativos</string>
     <string name="auto_adaptive_icons_label">Iconos adaptables</string>
-    <string name="auto_adaptive_icons_description">Para todos los iconos que no se adapten</string>
     <string name="shadow_bg_icons_label">Mostrar sombra tras los iconos</string>
     <string name="background_lightness_label">Luminosidad del fondo</string>
     <string name="adaptive_icon_background_description">Usar tono de fondo para sustituir el color blanco</string>
@@ -306,16 +332,24 @@
     <string name="icon_shape_clipboard_import_error">El portapapeles no contiene ninguna forma de icono conocida</string>
     <!-- Icon pack settings -->
     <string name="icon_pack">Paquete de iconos</string>
-    <string name="themed_icon_pack">Fuente de iconos temáticos</string>
-    <string name="themed_icon_pack_tint">Tinte con color de acento</string>
+    <string name="get_more_icon_packs">Obtén más iconos</string>
+    <string name="themed_icons_system">Iconos de aplicaciones compatibles</string>
+    <string name="themed_icons_source_title">Paquete de iconos temáticos</string>
+    <string name="what_to_apply_first">¿Qué aplicar primero?</string>
     <string name="system_icons">Iconos del sistema</string>
     <string name="force_monochrome_label">Forzar monocromo</string>
     <string name="force_monochrome_description">Vuelve a colorear las apps no compatibles con el color de acento actual.</string>
+    <string name="enforce_themed_icons_title">Aplicar iconos temáticos</string>
+    <string name="enforce_themed_icons_description">Modifica el estilo de las aplicaciones no compatibles para que coincidan con el icono del tema.</string>
     <string name="themed_icon_title">Iconos temáticos</string>
+    <string name="themed_icons_description">Los temas admiten iconos de aplicaciones para que coincidan con tu esquema de colores.</string>
     <string name="themed_icons_off_label">Desactivados</string>
     <string name="themed_icons_home_label">Pantalla principal</string>
     <string name="themed_icons_home_and_drawer_label">Pantalla de inicio y cajón de aplicaciones</string>
     <string name="lawnicons_not_installed_description">No hay ningún paquete de iconos compatible</string>
+    <string name="advanced_icon_settings_title">Configuración avanzada de iconos</string>
+    <string name="reshape_unthemed_icons_title">Remodelar iconos sin tema</string>
+    <string name="reshape_unthemed_icons_description">Al agregar un fondo de pantalla</string>
     <!-- Fonts -->
     <string name="pref_fonts_add_fonts">Añadir tipografías</string>
     <string name="pref_fonts_add_fonts_summary">Solo se permiten tipografías OTF y TTF</string>
@@ -553,6 +587,9 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">Girar pantalla de inicio</string>
     <string name="home_screen_rotation_description">Permite rotar la pantalla de inicio al girar el dispositivo</string>
+    <string name="pan_to_move_icon_label">Inclinar para cambiar de página</string>
+    <string name="pan_to_move_icon_description">Al mover artículos, inclinar hacia la izquierda para la página anterior o a la derecha para la siguiente página</string>
+    <string name="pan_to_move_sensitivity_label">Sensibilidad de inclinación</string>
     <string name="auto_updater_label">Buscar actualizaciones automáticamente</string>
     <string name="auto_updater_description">Busca actualizaciones Nightly al abrir la pantalla Acerca de</string>
     <string name="live_information_label">Información en vivo</string>
@@ -570,7 +607,7 @@
     <string name="feed_provider">Proveedor de contenido</string>
     <string name="wallpaper_scrolling_label">Desplazar fondo</string>
     <string name="wallpaper_depth_effect_label">Efecto de profundidad del fondo de pantalla</string>
-    <string name="wallpaper_depth_effect_description">Acerca y aleja el fondo de pantalla al cambiar entre áreas del lanzador</string>
+    <string name="wallpaper_depth_effect_description">Zoom and blur the wallpaper when moving between areas of the launcher, like the app drawer and recents</string>
     <string name="show_sys_ui_scrim">Sombra en el borde superior</string>
     <string name="infinite_scrolling_label">Desplazamiento Infinito</string>
     <string name="infinite_scrolling_description">Desliza para navegar entre la primera y la última página</string>
@@ -693,11 +730,15 @@
     <string name="folder_preview_bg_color_label">Color de fondo sin expandir</string>
     <string name="max_folder_columns">Columnas en carpeta</string>
     <string name="max_folder_rows">Filas en carpeta</string>
+    <string name="folder_animation_speed_label">Velocidad de animación de la carpeta</string>
+    <string name="folder_animation_speed_slow">Lento</string>
+    <string name="folder_animation_speed_default">Predeterminado</string>
+    <string name="folder_animation_speed_fast">Rápido </string>
     <!-- Quickstep settings -->
     <string name="quickswitch_ignored_warning">Estos ajustes se ignorarán porque Lawnchair no está configurado como proveedor de la pantalla de recientes</string>
     <string name="quickstep_incompatible">La integración del sistema es incompatible</string>
     <string name="quickstep_incompatible_description">Tu dispositivo está configurado para que los gestos del sistema, conocidos como Quickstep, los proporcione %1$s, pero esta versión de %1$s no es compatible con tu versión de Android. Para seguir usando tu dispositivo, desinstala las actualizaciones de %1$s o desactiva %1$s como proveedor de gestos del sistema.</string>
-    <string name="translucent_background">Fondo translúcido</string>
+    <string name="custom_translucent_background_alpha_label">Opacidad de fondo de pantalla personalizado</string>
     <string name="translucent_background_alpha">Opacidad del fondo</string>
     <string name="recents_actions_label">Acciones rápidas</string>
     <string name="action_share">Compartir</string>
@@ -818,5 +859,45 @@
     <string name="home_screen_all_views_removed_msg">Pantalla de inicio borrada</string>
     <string name="lawnchair_actions">Acciones</string>
     <string name="lawnchair_action_failed">No se pudo activar la acción</string>
+    <string name="more_options">Más opciones</string>
+    <string name="back">Volver</string>
     <string name="please_wait">Por favor, espere…</string>
+    <string name="glass_blur_label">Glass &amp; blur</string>
+    <string name="glass_blur_description">Liquid glass, blur, texture</string>
+    <string name="glass_blur_enable">Use glass &amp; blur</string>
+    <string name="glass_blur_unsupported">Glass &amp; blur needs Android 10 or newer. The default blur is used instead.</string>
+    <string name="glass_blur_style_label">Glass style</string>
+    <string name="glass_blur_style_standard">Standard blur</string>
+    <string name="glass_blur_style_liquid">Liquid glass</string>
+    <string name="glass_blur_style_liquid_note">Frosted glass with bright, lens-like edges</string>
+    <string name="glass_blur_radius">Blur radius</string>
+    <string name="glass_blur_max_opacity">Maximum opacity</string>
+    <string name="glass_blur_max_opacity_description">Each surface keeps its own color and opacity. Opaque ones are capped here so the blur shows through.</string>
+    <string name="glass_texture_enable">Advanced texture</string>
+    <string name="glass_texture_enable_description">Adds a fine grain over the glass</string>
+    <string name="glass_texture_intensity">Texture intensity</string>
+    <string name="glass_panels_label">Menus and panels</string>
+    <string name="glass_surface_sheets">Settings sheets and dialogs</string>
+    <string name="glass_surface_folders">Folders and folder icons</string>
+    <string name="glass_surface_dock">Dock background</string>
+    <string name="glass_surface_dock_description">Applies when Dock → Show background is on</string>
+    <string name="glass_surface_search">Search bars</string>
+    <string name="glass_surface_drawer">App drawer, recents and folders backdrop</string>
+    <string name="glass_surface_drawer_description">Off removes the blur behind them. The wallpaper zoom stays.</string>
+    <string name="glass_surface_popups">Popup menus and snackbars</string>
+    <string name="glass_surface_widgets">Widget picker</string>
+    <string name="glass_surface_wallpaper">Home screen wallpaper</string>
+    <string name="glass_surface_wallpaper_description">Keeps the wallpaper blurred behind icons and widgets</string>
+    <string name="glass_smoother_home_label">Smoother home screen blur</string>
+    <string name="glass_wallpaper_access_label">Allow wallpaper access</string>
+    <string name="glass_live_wallpaper_unsupported">This device can\'t blur behind the launcher, and a live wallpaper can\'t be copied to blur it without Shizuku. Turn on live wallpaper capture or choose a static wallpaper to use glass.</string>
+    <string name="glass_live_wallpaper_capture_label">Capture live wallpaper</string>
+    <string name="glass_live_wallpaper_capture_description">Uses Shizuku to copy the live wallpaper while the home screen is open, so glass can blur it. Uses more battery; a lower frame rate uses less.</string>
+    <string name="glass_live_wallpaper_fps_label">Live wallpaper frame rate</string>
+    <string name="glass_live_wallpaper_fps_display">Match display</string>
+    <string name="glass_live_wallpaper_fps_value">%1$d fps</string>
+    <string name="glass_live_wallpaper_capture_no_shizuku">Needs Shizuku. Install and start Shizuku, then come back.</string>
+    <string name="glass_wallpaper_access_required_description">This device can\'t blur behind the launcher, so Lawnchair blurs a copy of your wallpaper itself. Glass needs this access to blur. Live wallpapers can\'t be blurred</string>
+    <string name="glass_smoother_home_description">Allow wallpaper access so Lawnchair blurs your wallpaper once itself, instead of the system blurring it on every frame. Live wallpapers keep the system blur</string>
+    <string name="glass_blur_system_note">The home screen surfaces blur the wallpaper through the system compositor. Where it can\'t blur, Lawnchair blurs a copy of your wallpaper itself. Battery saver turns blur off; the surfaces then use a solid tint.</string>
 </resources>

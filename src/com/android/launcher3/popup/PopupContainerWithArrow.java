@@ -46,6 +46,7 @@ import android.widget.ImageView;
 
 import androidx.annotation.LayoutRes;
 
+import app.lawnchair.theme.drawable.DrawableTokens;
 import com.android.launcher3.AbstractFloatingView;
 import com.android.launcher3.BubbleTextView;
 import com.android.launcher3.DragSource;
@@ -465,6 +466,7 @@ public class PopupContainerWithArrow<T extends Context & ActivityContext>
         }
 
         mSystemShortcutContainer = inflateAndAdd(R.layout.system_shortcut_icons_container, this);
+        mSystemShortcutContainer.setBackground(DrawableTokens.PopupBackground.resolve(getContext()));
 
         for (int i = 0; i < systemShortcuts.size(); i++) {
             @LayoutRes int shortcutIconLayout = R.layout.system_shortcut_icon_only;
@@ -749,6 +751,9 @@ public class PopupContainerWithArrow<T extends Context & ActivityContext>
                     mContainer, itemInfo,
                     new ShortcutDragPreviewProvider(sv.getIconView(), iconShift),
                     new DragOptions());
+            // Lawnchair: No drag starts while the home screen is locked. The long click is still
+            // handled, so that letting go doesn't open the shortcut.
+            if (dv == null) return true;
             dv.animateShift(-iconShift.x, -iconShift.y);
 
             // TODO: support dragging from within folder without having to close it

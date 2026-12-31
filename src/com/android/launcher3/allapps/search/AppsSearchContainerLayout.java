@@ -40,6 +40,7 @@ import com.android.launcher3.allapps.ActivityAllAppsContainerView;
 import com.android.launcher3.allapps.AllAppsStore;
 import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem;
 import com.android.launcher3.allapps.SearchUiManager;
+import com.android.launcher3.search.SearchAlgorithm;
 import com.android.launcher3.search.SearchCallback;
 import com.android.launcher3.views.ActivityContext;
 
@@ -131,8 +132,13 @@ public class AppsSearchContainerLayout extends ExtendedEditText
     public void initializeSearch(ActivityAllAppsContainerView<?> appsView) {
         mAppsView = appsView;
         mSearchBarController.initialize(
-                new DefaultAppSearchAlgorithm(getContext(), true),
+                createSearchAlgorithm(),
                 this, mLauncher, this);
+    }
+
+    // LC-Note: Taskbar allapps search feature
+    protected SearchAlgorithm<AdapterItem> createSearchAlgorithm() {
+        return new DefaultAppSearchAlgorithm(getContext(), true);
     }
 
     @Override

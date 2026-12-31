@@ -55,12 +55,24 @@
     <string name="changes_dialog_commit_info">%1$s • %2$s • %3$s</string>
     <!-- Time ago strings -->
     <string name="time_just_now">방금</string>
-    <string name="time_minutes_ago">%d분</string>
-    <string name="time_hours_ago">%d시간</string>
-    <string name="time_days_ago">%d일</string>
-    <string name="time_weeks_ago">%d주</string>
-    <string name="time_months_ago">%d달</string>
-    <string name="time_years_ago">%d년</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="other">%d분</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="other">%d시간</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="other">%d일</item>
+    </plurals>
+    <plurals name="time_weeks_ago">
+        <item quantity="other">%d주</item>
+    </plurals>
+    <plurals name="time_months_ago">
+        <item quantity="other">%d달</item>
+    </plurals>
+    <plurals name="time_years_ago">
+        <item quantity="other">%d년</item>
+    </plurals>
     <string name="managed_by_lawnchair">Lawnchair에서 관리</string>
     <!-- When mentioning settings UI -->
     <string name="smartspace_preferences">설정</string>
@@ -106,6 +118,9 @@
     <string name="app_drawer_folder_settings">앱서랍 폴더</string>
     <string name="add_folder">폴더 만들기</string>
     <string name="edit_folder">폴더 편집</string>
+    <string name="enable_cover_mode">Cover mode</string>
+    <string name="enable_cover_mode_description">Tap to open first app, swipe up to open folder</string>
+    <string name="launch_cover_app">Open cover app</string>
     <string name="add_label">추가</string>
     <string name="edit_label">편집</string>
     <string name="apply_label">적용</string>
@@ -113,7 +128,10 @@
     <string name="folder_list_note">항목을 왼쪽으로 스와이프 하면 편집, 오른쪽으로 스와이프 해서 삭제를, 탭하여 업데이트할 수 있습니다</string>
     <string name="apps_in_folder_label">폴더 앱 숨기기</string>
     <string name="apps_in_folder_description">폴더에 지정한 앱을 앱 목록에서 제외</string>
+    <string name="hide_single_app_folders_label">Hide single-app folders</string>
+    <string name="hide_single_app_folders_description">Folders containing only one app are not shown in the app drawer</string>
     <string name="folders_filter_duplicates">중복 앱 숨기기</string>
+    <string name="folder_manage_apps">Manage apps</string>
     <string name="my_folder_label">내 폴더</string>
     <string name="sort_active_items_action">활성 항목 정렬</string>
     <!-- A11y description -->
@@ -135,6 +153,8 @@
 
     -->
     <string name="settings">설정</string>
+    <!-- Shown on large screens until a settings page is picked from the menu beside it. -->
+    <string name="settings_pick_a_page">Pick a setting from the menu</string>
     <string name="general_label">일반</string>
     <string name="general_description">색상, 아이콘 팩, 알림 배지</string>
     <string name="home_screen_label">홈 화면</string>
@@ -169,8 +189,10 @@
     <string name="smartspace_calendar_description">그레고리력을 사용하지 않는 달력 시스템에서 날짜 표시 허용</string>
     <string name="workspace_increase_max_grid_size_label">최대 그리드 크기 제한 늘리기</string>
     <string name="workspace_increase_max_grid_size_description">허용되는 최대 홈 화면 그리드 크기를 10 &#xd7; 10에서 20 &#xd7; 20으로 늘립니다</string>
+    <string name="always_use_default_home_page_label">Always use default home page</string>
+    <string name="always_use_default_home_page_description">Open the default home page on launch, when swiping up on a home screen page, and when returning from other apps</string>
     <string name="always_reload_icons_label">항상 아이콘 새로고침</string>
-    <string name="always_reload_icons_description">아이콘 팩에서 캐시된 아이콘 사용 안 함</string>
+    <string name="always_reload_icons_description">Avoid caching to reload icons immediately when theme or accent color changes</string>
     <string name="always_reload_icons_warning">아이콘을 정기적으로 갱신하여, 성능에 영향을 줍니다. 아이콘이 정기적으로 갱신되지 않는다면 끄세요.</string>
     <string name="show_deck_layout">독 레이아웃</string>
     <string name="show_deck_layout_description">앱 서랍을 가리고 홈 화면에 새 앱을 자동으로 추가하는 레이아웃 옵션을 표시합니다</string>
@@ -239,9 +261,7 @@
     <string name="twoline_label">여러 줄 사용</string>
     <!-- Icon-related settings -->
     <string name="transparent_background_icons_label">투명 아이콘 배경</string>
-    <string name="transparent_background_icons_description">테마 아이콘 및 적응형 아이콘용</string>
     <string name="auto_adaptive_icons_label">적응형 아이콘 자동 적용</string>
-    <string name="auto_adaptive_icons_description">적응형이 아닌 아이콘을 위한 기능입니다.</string>
     <string name="shadow_bg_icons_label">아이콘 뒤에 그림자 표시</string>
     <string name="background_lightness_label">아이콘 배경 밝기</string>
     <string name="adaptive_icon_background_description">배경 밝기를 100%로 설정하면 흰색이 됩니다.</string>
@@ -306,16 +326,24 @@
     <string name="icon_shape_clipboard_import_error">클립보드에 올바른 아이콘 모양이 없습니다.</string>
     <!-- Icon pack settings -->
     <string name="icon_pack">아이콘 팩</string>
-    <string name="themed_icon_pack">테마 아이콘 소스</string>
-    <string name="themed_icon_pack_tint">강조 색상으로 칠하기</string>
+    <string name="get_more_icon_packs">Get more icons</string>
+    <string name="themed_icons_system">Icons from supported apps</string>
+    <string name="themed_icons_source_title">Themed icon pack</string>
+    <string name="what_to_apply_first">What to apply first</string>
     <string name="system_icons">시스템 아이콘</string>
     <string name="force_monochrome_label">Material You 단색 아이콘 강제 적용</string>
     <string name="force_monochrome_description">지원하지 않는 앱을 현재 강조 색으로 다시 칠합니다.</string>
+    <string name="enforce_themed_icons_title">Enforce themed icons</string>
+    <string name="enforce_themed_icons_description">Restyle unsupported apps to match themed icons</string>
     <string name="themed_icon_title">테마 아이콘</string>
+    <string name="themed_icons_description">Themes supported app icons to match your color scheme</string>
     <string name="themed_icons_off_label">사용 안함</string>
     <string name="themed_icons_home_label">홈 화면</string>
     <string name="themed_icons_home_and_drawer_label">홈 화면과 앱 서랍</string>
     <string name="lawnicons_not_installed_description">지원되는 아이콘 팩이 없습니다.</string>
+    <string name="advanced_icon_settings_title">Advanced icon settings</string>
+    <string name="reshape_unthemed_icons_title">Reshape unthemed icons</string>
+    <string name="reshape_unthemed_icons_description">By adding a background</string>
     <!-- Fonts -->
     <string name="pref_fonts_add_fonts">글꼴 추가</string>
     <string name="pref_fonts_add_fonts_summary">OTF폰트와 TTF폰트를 지원합니다</string>
@@ -554,6 +582,9 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">홈 화면 회전</string>
     <string name="home_screen_rotation_description">기기 회전 때 홈 화면 회전 허용</string>
+    <string name="pan_to_move_icon_label">Tilt to switch pages</string>
+    <string name="pan_to_move_icon_description">When moving items, tilt left for the previous page or right for the next page</string>
+    <string name="pan_to_move_sensitivity_label">Tilt sensitivity</string>
     <string name="auto_updater_label">업데이트 자동 확인</string>
     <string name="auto_updater_description">정보 화면을 열 때 Nightly 업데이트 확인</string>
     <string name="live_information_label">실시간 정보</string>
@@ -571,7 +602,7 @@
     <string name="feed_provider">피드 제공자</string>
     <string name="wallpaper_scrolling_label">배경화면 움직이기</string>
     <string name="wallpaper_depth_effect_label">배경 화면 깊이 효과</string>
-    <string name="wallpaper_depth_effect_description">런처 영역 간 전환 시 배경화면 확대/축소</string>
+    <string name="wallpaper_depth_effect_description">Zoom and blur the wallpaper when moving between areas of the launcher, like the app drawer and recents</string>
     <string name="show_sys_ui_scrim">상태표시줄 그림자</string>
     <string name="infinite_scrolling_label">무한 스크롤</string>
     <string name="infinite_scrolling_description">첫 페이지와 마지막 페이지 사이를 루프로 스와이프하세요</string>
@@ -693,11 +724,15 @@
     <string name="folder_preview_bg_color_label">아이콘 배경색</string>
     <string name="max_folder_columns">최대 폴더 열</string>
     <string name="max_folder_rows">최대 폴더 행</string>
+    <string name="folder_animation_speed_label">Folder animation speed</string>
+    <string name="folder_animation_speed_slow">Slow</string>
+    <string name="folder_animation_speed_default">기본</string>
+    <string name="folder_animation_speed_fast">Fast</string>
     <!-- Quickstep settings -->
     <string name="quickswitch_ignored_warning">Lawnchair가 최근 앱 화면 제공자로 설정되지 않아 설정이 무시됩니다</string>
     <string name="quickstep_incompatible">호환되지 않는 시스템 통합</string>
     <string name="quickstep_incompatible_description">Quickstep으로 알려져 있는, 기기가 %1$s에서 제공하는 시스템 제스처가 설정되어 있지만, %1$s의 이 버전은 사용하고 계신 Android 버전과 호환되지 않습니다. 장치를 계속 사용하려면 %1$s 업데이트를 제거하거나 %1$s 시스템 제스처 공급자를 비활성화하십시오.</string>
-    <string name="translucent_background">반투명 배경</string>
+    <string name="custom_translucent_background_alpha_label">Custom background opacity</string>
     <string name="translucent_background_alpha">배경 투명도</string>
     <string name="recents_actions_label">빠른 바로가기</string>
     <string name="action_share">공유</string>
@@ -823,5 +858,45 @@
     <string name="home_screen_all_views_removed_msg">홈 화면 지우기 완료</string>
     <string name="lawnchair_actions">동작</string>
     <string name="lawnchair_action_failed">동작 트리거에 실패함</string>
+    <string name="more_options">더 많은 옵션</string>
+    <string name="back">뒤로</string>
     <string name="please_wait">기다려 주세요…</string>
+    <string name="glass_blur_label">Glass &amp; blur</string>
+    <string name="glass_blur_description">Liquid glass, blur, texture</string>
+    <string name="glass_blur_enable">Use glass &amp; blur</string>
+    <string name="glass_blur_unsupported">Glass &amp; blur needs Android 10 or newer. The default blur is used instead.</string>
+    <string name="glass_blur_style_label">Glass style</string>
+    <string name="glass_blur_style_standard">Standard blur</string>
+    <string name="glass_blur_style_liquid">Liquid glass</string>
+    <string name="glass_blur_style_liquid_note">Frosted glass with bright, lens-like edges</string>
+    <string name="glass_blur_radius">Blur radius</string>
+    <string name="glass_blur_max_opacity">Maximum opacity</string>
+    <string name="glass_blur_max_opacity_description">Each surface keeps its own color and opacity. Opaque ones are capped here so the blur shows through.</string>
+    <string name="glass_texture_enable">Advanced texture</string>
+    <string name="glass_texture_enable_description">Adds a fine grain over the glass</string>
+    <string name="glass_texture_intensity">Texture intensity</string>
+    <string name="glass_panels_label">Menus and panels</string>
+    <string name="glass_surface_sheets">Settings sheets and dialogs</string>
+    <string name="glass_surface_folders">Folders and folder icons</string>
+    <string name="glass_surface_dock">Dock background</string>
+    <string name="glass_surface_dock_description">Applies when Dock → Show background is on</string>
+    <string name="glass_surface_search">Search bars</string>
+    <string name="glass_surface_drawer">App drawer, recents and folders backdrop</string>
+    <string name="glass_surface_drawer_description">Off removes the blur behind them. The wallpaper zoom stays.</string>
+    <string name="glass_surface_popups">Popup menus and snackbars</string>
+    <string name="glass_surface_widgets">Widget picker</string>
+    <string name="glass_surface_wallpaper">Home screen wallpaper</string>
+    <string name="glass_surface_wallpaper_description">Keeps the wallpaper blurred behind icons and widgets</string>
+    <string name="glass_smoother_home_label">Smoother home screen blur</string>
+    <string name="glass_wallpaper_access_label">Allow wallpaper access</string>
+    <string name="glass_live_wallpaper_unsupported">This device can\'t blur behind the launcher, and a live wallpaper can\'t be copied to blur it without Shizuku. Turn on live wallpaper capture or choose a static wallpaper to use glass.</string>
+    <string name="glass_live_wallpaper_capture_label">Capture live wallpaper</string>
+    <string name="glass_live_wallpaper_capture_description">Uses Shizuku to copy the live wallpaper while the home screen is open, so glass can blur it. Uses more battery; a lower frame rate uses less.</string>
+    <string name="glass_live_wallpaper_fps_label">Live wallpaper frame rate</string>
+    <string name="glass_live_wallpaper_fps_display">Match display</string>
+    <string name="glass_live_wallpaper_fps_value">%1$d fps</string>
+    <string name="glass_live_wallpaper_capture_no_shizuku">Needs Shizuku. Install and start Shizuku, then come back.</string>
+    <string name="glass_wallpaper_access_required_description">This device can\'t blur behind the launcher, so Lawnchair blurs a copy of your wallpaper itself. Glass needs this access to blur. Live wallpapers can\'t be blurred</string>
+    <string name="glass_smoother_home_description">Allow wallpaper access so Lawnchair blurs your wallpaper once itself, instead of the system blurring it on every frame. Live wallpapers keep the system blur</string>
+    <string name="glass_blur_system_note">The home screen surfaces blur the wallpaper through the system compositor. Where it can\'t blur, Lawnchair blurs a copy of your wallpaper itself. Battery saver turns blur off; the surfaces then use a solid tint.</string>
 </resources>

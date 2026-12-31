@@ -45,13 +45,17 @@ import com.android.launcher3.util.MSDLPlayerWrapper;
 import com.android.launcher3.util.TouchController;
 import com.android.launcher3.util.VibratorWrapper;
 import com.android.quickstep.SystemUiProxy;
+import com.android.quickstep.util.CachedEventDispatcher;
 
 import com.android.systemui.Flags;
 import com.google.android.msdl.data.model.MSDLToken;
 import java.util.function.Supplier;
 import java.lang.reflect.InvocationTargetException;
 
+import app.lawnchair.LawnchairApp;
 import app.lawnchair.LawnchairAppKt;
+import app.lawnchair.LawnchairLauncher;
+import app.lawnchair.gestures.config.GestureHandlerConfig;
 import app.lawnchair.util.CompatibilityKt;
 
 /**
@@ -69,6 +73,8 @@ public class StatusBarTouchController implements TouchController {
     private int mLastAction;
     private final SparseArray<PointF> mDownEvents;
     private final Supplier<Boolean> mIsEnabledCheck;
+    // LC-Note: Android 17 (API 37) forwards the full touch stream to SystemUI instead of FLAG_SLIPPERY.
+    private final CachedEventDispatcher mEventDispatcher;
 
     /* If {@code false}, this controller should not handle the input {@link MotionEvent}.*/
     private boolean mCanIntercept;
@@ -84,6 +90,12 @@ public class StatusBarTouchController implements TouchController {
         mTouchSlop = 2 * ViewConfiguration.get(l).getScaledTouchSlop();
         mDownEvents = new SparseArray<>();
         mIsEnabledCheck = isEnabledCheck;
+        mEventDispatcher = new CachedEventDispatcher();
+    }
+
+    private void clearEventDispatcher() {
+        mEventDispatcher.setConsumer(ev -> { });
+        mEventDispatcher.clearConsumer();
     }
 
     @Override
@@ -95,10 +107,11 @@ public class StatusBarTouchController implements TouchController {
 
     private void dispatchTouchEvent(MotionEvent ev) {
         if (mSystemUiProxy.isActive()) {
+            // LC-Note: If a proxy is active, pass the motion over to the proxy
             mLastAction = ev.getActionMasked();
             mSystemUiProxy.onStatusBarTouchEvent(ev);
         } else if (!mExpanded) {
-            // LC-Note: For pulling down on notification panel (default gesture config)
+            // LC-Note: If not, call the notification panel via reflection (no animations)
             mExpanded = true;
             expand();
         }
@@ -110,19 +123,25 @@ public class StatusBarTouchController implements TouchController {
 
     @SuppressLint({"WrongConstant", "PrivateApi"})
     private void expand() {
-        // LC-Note: For pulling down on notification panel (default gesture config)
-        try {
-            Class.forName("android.app.StatusBarManager")
-                .getMethod("expandNotificationsPanel")
-                .invoke(mLauncher.getSystemService("statusbar"));
-        } catch (IllegalAccessException | InvocationTargetException | NoSuchMethodException | ClassNotFoundException e) {
-            e.printStackTrace();
+        // LC-Note: For pulling down on notification panel
+        if (mLauncher instanceof LawnchairLauncher launcher) {
+            launcher.getGestureController().handle(GestureHandlerConfig.OpenNotifications.INSTANCE);
+        } else {
+            // LC-Note: Fallback using older style for expanding the notifications panel
+            try {
+                Class.forName("android.app.StatusBarManager")
+                    .getMethod("expandNotificationsPanel")
+                    .invoke(mLauncher.getSystemService("statusbar"));
+            } catch (IllegalAccessException | InvocationTargetException | NoSuchMethodException | ClassNotFoundException e) {
+                e.printStackTrace();
+            }
         }
     }
 
     private void vibrate() {
         // LC-Note: For pulling down on notification panel (default gesture config)
-        if (!LawnchairAppKt.getLawnchairApp(mLauncher).isVibrateOnIconAnimation()) {
+        LawnchairApp app = LawnchairAppKt.getLawnchairApp(mLauncher);
+        if (app != null && !app.isVibrateOnIconAnimation()) {
             if (Flags.msdlFeedback()) {
                 MSDLPlayerWrapper.INSTANCE.get(mLauncher).playToken(MSDLToken.SWIPE_THRESHOLD_INDICATOR);
             } else {
@@ -139,21 +158,38 @@ public class StatusBarTouchController implements TouchController {
         if (action == ACTION_DOWN) {
             mCanIntercept = canInterceptTouch(ev);
             if (!mCanIntercept) {
+                if (Utilities.ATLEAST_CINNAMON_BUN) {
+                    clearEventDispatcher();
+                }
                 return false;
             }
             mDownEvents.clear();
             mExpanded = false;
             mVibrated = false;
             mDownEvents.put(pid, new PointF(ev.getX(), ev.getY()));
+            if (Utilities.ATLEAST_CINNAMON_BUN) {
+                clearEventDispatcher();
+            }
         } else if (ev.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN) {
             // Check!! should only set it only when threshold is not entered.
             mDownEvents.put(pid, new PointF(ev.getX(idx), ev.getY(idx)));
         }
         if (!mCanIntercept) {
+            if (Utilities.ATLEAST_CINNAMON_BUN) {
+                clearEventDispatcher();
+            }
             return false;
         }
         if (!Utilities.ATLEAST_R) {
             return false;
+        }
+        if (Utilities.ATLEAST_CINNAMON_BUN) {
+            if (action == ACTION_UP || action == ACTION_CANCEL) {
+                clearEventDispatcher();
+                return false;
+            }
+            // LC-Note: Cache the full pre-intercept touch stream (including pointer transitions).
+            mEventDispatcher.dispatchEvent(ev);
         }
         if (action == ACTION_MOVE && mDownEvents.contains(pid)) {
             float dy = ev.getY(idx) - mDownEvents.get(pid).y;
@@ -162,6 +198,13 @@ public class StatusBarTouchController implements TouchController {
             // one touch pointer. Hence, even if slope passed, only set the slippery flag
             // when there is single touch event. (context: InputDispatcher.cpp line 1445)
             if (dy > mTouchSlop && dy > Math.abs(dx) && ev.getPointerCount() == 1) {
+                if (Utilities.ATLEAST_CINNAMON_BUN) {
+                    // LC-Note: Android 17 (API 37) forwards the full touch stream instead of using FLAG_SLIPPERY.
+                    if (!mEventDispatcher.hasConsumer()) {
+                        mEventDispatcher.setConsumer(this::dispatchTouchEvent);
+                    }
+                    return true;
+                }
                 ev.setAction(ACTION_DOWN);
                 dispatchTouchEvent(ev);
                 setWindowSlippery(true);
@@ -169,6 +212,9 @@ public class StatusBarTouchController implements TouchController {
             }
             if (Math.abs(dx) > mTouchSlop) {
                 mCanIntercept = false;
+                if (Utilities.ATLEAST_CINNAMON_BUN) {
+                    clearEventDispatcher();
+                }
             }
         }
         return false;
@@ -177,6 +223,16 @@ public class StatusBarTouchController implements TouchController {
     @Override
     public final boolean onControllerTouchEvent(MotionEvent ev) {
         int action = ev.getAction();
+        if (Utilities.ATLEAST_CINNAMON_BUN) {
+            // LC-Note: Forward every event (including ACTION_MOVE) to SystemUI on Android 17.
+            mEventDispatcher.dispatchEvent(ev);
+            if (action == ACTION_UP || action == ACTION_CANCEL) {
+                mLauncher.getStatsLogManager().logger()
+                        .log(LAUNCHER_SWIPE_DOWN_WORKSPACE_NOTISHADE_OPEN);
+                clearEventDispatcher();
+            }
+            return true;
+        }
         if (action == ACTION_UP || action == ACTION_CANCEL) {
             dispatchTouchEvent(ev);
             mLauncher.getStatsLogManager().logger()
@@ -235,6 +291,7 @@ public class StatusBarTouchController implements TouchController {
             }
         }
         return true;
-        // LC-Ignored: return SystemUiProxy.INSTANCE.get(mLauncher).isActive();
+        // LC-Ignored: Always intercept downward swipes on all devices regardless if a proxy is active or not.
+        // return SystemUiProxy.INSTANCE.get(mLauncher).isActive();
     }
 }

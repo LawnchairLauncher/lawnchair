@@ -7,9 +7,7 @@ import android.os.Build
 import android.os.Process
 import android.os.UserHandle
 import app.lawnchair.icons.ClockMetadata
-import app.lawnchair.icons.CustomAdaptiveIconDrawable
 import app.lawnchair.icons.picker.IconEntry
-import app.lawnchair.icons.shouldTransparentBGIcons
 import com.android.launcher3.dagger.ApplicationContext
 import com.android.launcher3.dagger.LauncherAppComponent
 import com.android.launcher3.dagger.LauncherAppSingleton
@@ -56,19 +54,9 @@ class IconPackProvider @Inject constructor(
             if (user == Process.myUserHandle()) iconPack.getClock(iconEntry) else null
         try {
             if (clockMetadata != null) {
-                val clockDrawable: ClockDrawableWrapper =
-                    ClockDrawableWrapper.forMeta(Build.VERSION.SDK_INT, clockMetadata) {
-                        drawable
-                    }
-
-                return if (context.shouldTransparentBGIcons()) {
-                    clockDrawable.foreground
-                } else {
-                    CustomAdaptiveIconDrawable(
-                        clockDrawable.background,
-                        clockDrawable.foreground,
-                    )
-                }
+                return ClockDrawableWrapper.forMeta(Build.VERSION.SDK_INT, clockMetadata) {
+                    drawable
+                } ?: drawable
             }
         } catch (t: Throwable) {
             // Ignore

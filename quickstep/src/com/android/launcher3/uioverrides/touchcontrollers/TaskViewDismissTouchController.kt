@@ -55,6 +55,8 @@ import com.google.android.msdl.data.model.MSDLToken
 import kotlin.math.abs
 import kotlin.math.ceil
 
+import app.lawnchair.util.TaskUtilLockState
+
 /** Touch controller for handling task view card dismiss swipes */
 class TaskViewDismissTouchController<CONTAINER, T : BaseState<T>>(
     private val container: CONTAINER,
@@ -291,6 +293,10 @@ CONTAINER : StatefulContainer<T> {
      * at the exact threshold's displacement.
      */
     private fun playDismissThresholdHaptic(displacement: Float) {
+        // LC-Note: Task lock feature
+        if (taskBeingDragged?.let { TaskUtilLockState.isTaskViewLocked(recentsView.context, it) } == true) {
+            return
+        }
         val dismissThreshold = (DISMISS_THRESHOLD_FRACTION * dismissLength * verticalFactor)
         val inHapticRange =
             displacement >= (dismissThreshold - DISMISS_THRESHOLD_HAPTIC_RANGE) &&
@@ -316,8 +322,14 @@ CONTAINER : StatefulContainer<T> {
         val velocityIsGoingUp = recentsView.pagedOrientationHandler.isGoingUp(velocity, isRtl)
         val isFlingingTowardsDismiss = detector.isFling(velocity) && velocityIsGoingUp
         val isFlingingTowardsRestState = detector.isFling(velocity) && !velocityIsGoingUp
+
+        // LC-Note: Task lock feature
+        val isLocked = TaskUtilLockState.isTaskViewLocked(recentsView.context, taskBeingDragged)
+
         isDismissing =
-            isFlingingTowardsDismiss || (isBeyondDismissThreshold && !isFlingingTowardsRestState)
+            !isLocked &&
+                (isFlingingTowardsDismiss ||
+                    (isBeyondDismissThreshold && !isFlingingTowardsRestState))
         val dismissThreshold = (DISMISS_THRESHOLD_FRACTION * dismissLength * verticalFactor).toInt()
         val finalPosition = if (isDismissing) (dismissLength * verticalFactor).toFloat() else 0f
         springAnimation =

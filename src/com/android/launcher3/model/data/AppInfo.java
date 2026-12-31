@@ -76,6 +76,10 @@ public class AppInfo extends ItemInfoWithIcon implements WorkspaceItemFactory {
      */
     public int uid = -1;
 
+    // LC-Note: ApplicationInfo data for drawer categories, so they need no PackageManager call
+    public int appInfoFlags = 0;
+    public int appCategory = -1; // ApplicationInfo.CATEGORY_UNDEFINED
+
     public AppInfo() {
         itemType = LauncherSettings.Favorites.ITEM_TYPE_APPLICATION;
     }
@@ -115,6 +119,8 @@ public class AppInfo extends ItemInfoWithIcon implements WorkspaceItemFactory {
         title = Utilities.trim(info.title);
         intent = new Intent(info.intent);
         uid = info.uid;
+        appInfoFlags = info.appInfoFlags;
+        appCategory = info.appCategory;
     }
 
     @VisibleForTesting
@@ -210,6 +216,11 @@ public class AppInfo extends ItemInfoWithIcon implements WorkspaceItemFactory {
             }
         }
         info.runtimeStatusFlags |= appInfo.isSystem() ? FLAG_SYSTEM_YES : FLAG_SYSTEM_NO;
+        // LC-Note: keep what drawer categories need, read from the already loaded ApplicationInfo
+        if (info instanceof AppInfo) {
+            ((AppInfo) info).appInfoFlags = lai.getApplicationInfo().flags;
+            ((AppInfo) info).appCategory = lai.getApplicationInfo().category;
+        }
 
         if (Flags.privateSpaceRestrictAccessibilityDrag()) {
             if (userIconInfo.isPrivate()) {

@@ -55,12 +55,24 @@
     <string name="changes_dialog_commit_info">từ %1$s • %2$s • %3$s</string>
     <!-- Time ago strings -->
     <string name="time_just_now">chỉ bây giờ</string>
-    <string name="time_minutes_ago">%dph</string>
-    <string name="time_hours_ago">%dg</string>
-    <string name="time_days_ago">%dng</string>
-    <string name="time_weeks_ago">%dt</string>
-    <string name="time_months_ago">%dth</string>
-    <string name="time_years_ago">%dn</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="other">%dph</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="other">%dg</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="other">%dng</item>
+    </plurals>
+    <plurals name="time_weeks_ago">
+        <item quantity="other">%dt</item>
+    </plurals>
+    <plurals name="time_months_ago">
+        <item quantity="other">%dth</item>
+    </plurals>
+    <plurals name="time_years_ago">
+        <item quantity="other">%dn</item>
+    </plurals>
     <string name="managed_by_lawnchair">Quản lí bởi Lawnchair</string>
     <!-- When mentioning settings UI -->
     <string name="smartspace_preferences">Tùy chỉnh</string>
@@ -106,6 +118,9 @@
     <string name="app_drawer_folder_settings">Thư mục trong ngăn ứng dụng</string>
     <string name="add_folder">Tạo thư mục</string>
     <string name="edit_folder">Chỉnh sửa thư mục</string>
+    <string name="enable_cover_mode">Cover mode</string>
+    <string name="enable_cover_mode_description">Tap to open first app, swipe up to open folder</string>
+    <string name="launch_cover_app">Open cover app</string>
     <string name="add_label">Ứng dụng</string>
     <string name="edit_label">Chỉnh sửa</string>
     <string name="apply_label">Áp dụng</string>
@@ -113,7 +128,10 @@
     <string name="folder_list_note">Vuốt sang trái để chỉnh sửa, vuốt sang phải để xóa hoặc chạm để cập nhật mục</string>
     <string name="apps_in_folder_label">Ẩn ứng dụng trong thư mục</string>
     <string name="apps_in_folder_description">Các ứng dụng được gán vào thư mục sẽ bị loại khỏi danh sách ứng dụng</string>
+    <string name="hide_single_app_folders_label">Hide single-app folders</string>
+    <string name="hide_single_app_folders_description">Folders containing only one app are not shown in the app drawer</string>
     <string name="folders_filter_duplicates">Chỉ hiển thị các ứng dụng duy nhất</string>
+    <string name="folder_manage_apps">Manage apps</string>
     <string name="my_folder_label">Thư mục của tôi</string>
     <string name="sort_active_items_action">Sắp xếp các mục đang hoạt động</string>
     <!-- A11y description -->
@@ -135,6 +153,8 @@
 
     -->
     <string name="settings">Cài đặt</string>
+    <!-- Shown on large screens until a settings page is picked from the menu beside it. -->
+    <string name="settings_pick_a_page">Pick a setting from the menu</string>
     <string name="general_label">Chung</string>
     <string name="general_description">Màu sắc, gói biểu tượng, chấm thông báo</string>
     <string name="home_screen_label">Trang chủ</string>
@@ -169,8 +189,10 @@
     <string name="smartspace_calendar_description">Cho phép hiển thị ngày trong hệ thống lịch không phải lịch tây</string>
     <string name="workspace_increase_max_grid_size_label">Tăng độ lớn tối đa của lưới</string>
     <string name="workspace_increase_max_grid_size_description">Tăng kích thước lưới màn hình chính tối đa cho phép từ 10 &#xd7; 10 lên 20 &#xd7; 20</string>
+    <string name="always_use_default_home_page_label">Always use default home page</string>
+    <string name="always_use_default_home_page_description">Open the default home page on launch, when swiping up on a home screen page, and when returning from other apps</string>
     <string name="always_reload_icons_label">Luôn tải lại biểu tượng</string>
-    <string name="always_reload_icons_description">Tránh sử dụng các biểu tượng được lưu trong bộ nhớ đệm từ các gói biểu tượng</string>
+    <string name="always_reload_icons_description">Avoid caching to reload icons immediately when theme or accent color changes</string>
     <string name="always_reload_icons_warning">Việc này sẽ khiến các biểu tượng được làm mới thường xuyên, ảnh hưởng đến hiệu năng. Hãy tắt chức năng này nếu gói biểu tượng không được cập nhật thường xuyên.</string>
     <string name="show_deck_layout">Bố cục Cổ điển</string>
     <string name="show_deck_layout_description">Hiện một tùy chọn tắt ngăn chứa ứng dụng và tự động thêm ứng dụng mới vào màn hình chính</string>
@@ -239,9 +261,7 @@
     <string name="twoline_label">Dùng nhiều dòng</string>
     <!-- Icon-related settings -->
     <string name="transparent_background_icons_label">Nền biểu tượng trong suốt</string>
-    <string name="transparent_background_icons_description">Dành cho các biểu tượng theo chủ đề và biểu tượng tự thích ứng</string>
     <string name="auto_adaptive_icons_label">Biểu tượng tự động thích ứng</string>
-    <string name="auto_adaptive_icons_description">Đối với tất cả các biểu tượng không thích ứng</string>
     <string name="shadow_bg_icons_label">Hiển thị bóng đổ phía sau biểu tượng</string>
     <string name="background_lightness_label">Độ sáng của nền</string>
     <string name="adaptive_icon_background_description">Sử dụng màu trắng với độ sáng 100%</string>
@@ -306,16 +326,24 @@
     <string name="icon_shape_clipboard_import_error">Bảng nhớ tạm không chứa hình dạng biểu tượng hợp lệ</string>
     <!-- Icon pack settings -->
     <string name="icon_pack">Gói biểu tượng</string>
-    <string name="themed_icon_pack">Nguồn biểu tượng theo chủ đề</string>
-    <string name="themed_icon_pack_tint">Pha màu với màu nhấn</string>
+    <string name="get_more_icon_packs">Get more icons</string>
+    <string name="themed_icons_system">Icons from supported apps</string>
+    <string name="themed_icons_source_title">Themed icon pack</string>
+    <string name="what_to_apply_first">What to apply first</string>
     <string name="system_icons">Biểu tượng từ hệ thống</string>
     <string name="force_monochrome_label">Buộc đơn sắc</string>
     <string name="force_monochrome_description">Tô màu lại các ứng dụng không được hỗ trợ bằng màu nhấn hiện tại.</string>
+    <string name="enforce_themed_icons_title">Enforce themed icons</string>
+    <string name="enforce_themed_icons_description">Restyle unsupported apps to match themed icons</string>
     <string name="themed_icon_title">Biểu tượng theo chủ đề</string>
+    <string name="themed_icons_description">Themes supported app icons to match your color scheme</string>
     <string name="themed_icons_off_label">Tắt</string>
     <string name="themed_icons_home_label">Trang chủ</string>
     <string name="themed_icons_home_and_drawer_label">Màn hình chính và ngăn chứa ứng dụng</string>
     <string name="lawnicons_not_installed_description">Gói biểu tượng không tương thích hoặc không được hỗ trợ</string>
+    <string name="advanced_icon_settings_title">Advanced icon settings</string>
+    <string name="reshape_unthemed_icons_title">Reshape unthemed icons</string>
+    <string name="reshape_unthemed_icons_description">By adding a background</string>
     <!-- Fonts -->
     <string name="pref_fonts_add_fonts">Thêm phông chữ</string>
     <string name="pref_fonts_add_fonts_summary">Hỗ trợ font dạng OTF và TTF</string>
@@ -553,6 +581,9 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">Xoay màn hình chính</string>
     <string name="home_screen_rotation_description">Cho phép xoay màn hình chính khi thiết bị được xoay</string>
+    <string name="pan_to_move_icon_label">Tilt to switch pages</string>
+    <string name="pan_to_move_icon_description">When moving items, tilt left for the previous page or right for the next page</string>
+    <string name="pan_to_move_sensitivity_label">Tilt sensitivity</string>
     <string name="auto_updater_label">Tự động kiểm tra cập nhật</string>
     <string name="auto_updater_description">Kiểm tra các bản cập nhật hàng đêm khi mở màn hình Giới thiệu</string>
     <string name="live_information_label">Thông tin trực tiếp</string>
@@ -570,7 +601,7 @@
     <string name="feed_provider">Nguồn Trang tin tức</string>
     <string name="wallpaper_scrolling_label">Cuộn chuyển hình nền</string>
     <string name="wallpaper_depth_effect_label">Hiệu ứng chiều sâu của hình nền</string>
-    <string name="wallpaper_depth_effect_description">Phóng to và thu nhỏ hình nền khi chuyển đổi giữa các khu vực của trình chạy</string>
+    <string name="wallpaper_depth_effect_description">Zoom and blur the wallpaper when moving between areas of the launcher, like the app drawer and recents</string>
     <string name="show_sys_ui_scrim">Bóng trên cùng</string>
     <string name="infinite_scrolling_label">Cuộn không giới hạn</string>
     <string name="infinite_scrolling_description">Vuốt để chuyển đổi giữa trang đầu và trang cuối</string>
@@ -692,11 +723,15 @@
     <string name="folder_preview_bg_color_label">Màu nền biểu tượng</string>
     <string name="max_folder_columns">Số cột của thư mục tối đa</string>
     <string name="max_folder_rows">Số hàng thư mục tối đa</string>
+    <string name="folder_animation_speed_label">Folder animation speed</string>
+    <string name="folder_animation_speed_slow">Slow</string>
+    <string name="folder_animation_speed_default">Mặc định</string>
+    <string name="folder_animation_speed_fast">Fast</string>
     <!-- Quickstep settings -->
     <string name="quickswitch_ignored_warning">Các thiết lập này sẽ bị bỏ qua vì Lawnchair không được đặt làm nhà cung cấp màn hình Gần đây</string>
     <string name="quickstep_incompatible">Tích hợp hệ thống không tương thích</string>
     <string name="quickstep_incompatible_description">Thiết bị của bạn được cấu hình để sử dụng các cử chỉ hệ thống, được gọi là Quickstep, do cung cấp. %1$s, nhưng phiên bản này của %1$s Ứng dụng này không tương thích với phiên bản Android của bạn. Để tiếp tục sử dụng thiết bị, hãy gỡ cài đặt ứng dụng. %1$s cập nhật hoặc vô hiệu hóa %1$s với tư cách là nhà cung cấp cử chỉ hệ thống.</string>
-    <string name="translucent_background">Nền trong suốt</string>
+    <string name="custom_translucent_background_alpha_label">Custom background opacity</string>
     <string name="translucent_background_alpha">Độ mờ nền</string>
     <string name="recents_actions_label">Hành động nhanh chóng</string>
     <string name="action_share">Chia sẻ</string>
@@ -822,5 +857,45 @@
     <string name="home_screen_all_views_removed_msg">Màn hình chính đã được dọn dẹp</string>
     <string name="lawnchair_actions">Actions</string>
     <string name="lawnchair_action_failed"></string>
+    <string name="more_options">Nhiều tùy chọn hơn</string>
+    <string name="back">Quay lại</string>
     <string name="please_wait">Vui lòng đợi…</string>
+    <string name="glass_blur_label">Glass &amp; blur</string>
+    <string name="glass_blur_description">Liquid glass, blur, texture</string>
+    <string name="glass_blur_enable">Use glass &amp; blur</string>
+    <string name="glass_blur_unsupported">Glass &amp; blur needs Android 10 or newer. The default blur is used instead.</string>
+    <string name="glass_blur_style_label">Glass style</string>
+    <string name="glass_blur_style_standard">Standard blur</string>
+    <string name="glass_blur_style_liquid">Liquid glass</string>
+    <string name="glass_blur_style_liquid_note">Frosted glass with bright, lens-like edges</string>
+    <string name="glass_blur_radius">Blur radius</string>
+    <string name="glass_blur_max_opacity">Maximum opacity</string>
+    <string name="glass_blur_max_opacity_description">Each surface keeps its own color and opacity. Opaque ones are capped here so the blur shows through.</string>
+    <string name="glass_texture_enable">Advanced texture</string>
+    <string name="glass_texture_enable_description">Adds a fine grain over the glass</string>
+    <string name="glass_texture_intensity">Texture intensity</string>
+    <string name="glass_panels_label">Menus and panels</string>
+    <string name="glass_surface_sheets">Settings sheets and dialogs</string>
+    <string name="glass_surface_folders">Folders and folder icons</string>
+    <string name="glass_surface_dock">Dock background</string>
+    <string name="glass_surface_dock_description">Applies when Dock → Show background is on</string>
+    <string name="glass_surface_search">Search bars</string>
+    <string name="glass_surface_drawer">App drawer, recents and folders backdrop</string>
+    <string name="glass_surface_drawer_description">Off removes the blur behind them. The wallpaper zoom stays.</string>
+    <string name="glass_surface_popups">Popup menus and snackbars</string>
+    <string name="glass_surface_widgets">Widget picker</string>
+    <string name="glass_surface_wallpaper">Home screen wallpaper</string>
+    <string name="glass_surface_wallpaper_description">Keeps the wallpaper blurred behind icons and widgets</string>
+    <string name="glass_smoother_home_label">Smoother home screen blur</string>
+    <string name="glass_wallpaper_access_label">Allow wallpaper access</string>
+    <string name="glass_live_wallpaper_unsupported">This device can\'t blur behind the launcher, and a live wallpaper can\'t be copied to blur it without Shizuku. Turn on live wallpaper capture or choose a static wallpaper to use glass.</string>
+    <string name="glass_live_wallpaper_capture_label">Capture live wallpaper</string>
+    <string name="glass_live_wallpaper_capture_description">Uses Shizuku to copy the live wallpaper while the home screen is open, so glass can blur it. Uses more battery; a lower frame rate uses less.</string>
+    <string name="glass_live_wallpaper_fps_label">Live wallpaper frame rate</string>
+    <string name="glass_live_wallpaper_fps_display">Match display</string>
+    <string name="glass_live_wallpaper_fps_value">%1$d fps</string>
+    <string name="glass_live_wallpaper_capture_no_shizuku">Needs Shizuku. Install and start Shizuku, then come back.</string>
+    <string name="glass_wallpaper_access_required_description">This device can\'t blur behind the launcher, so Lawnchair blurs a copy of your wallpaper itself. Glass needs this access to blur. Live wallpapers can\'t be blurred</string>
+    <string name="glass_smoother_home_description">Allow wallpaper access so Lawnchair blurs your wallpaper once itself, instead of the system blurring it on every frame. Live wallpapers keep the system blur</string>
+    <string name="glass_blur_system_note">The home screen surfaces blur the wallpaper through the system compositor. Where it can\'t blur, Lawnchair blurs a copy of your wallpaper itself. Battery saver turns blur off; the surfaces then use a solid tint.</string>
 </resources>

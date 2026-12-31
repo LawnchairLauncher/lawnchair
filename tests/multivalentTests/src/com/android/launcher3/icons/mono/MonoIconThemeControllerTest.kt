@@ -17,6 +17,7 @@
 package com.android.launcher3.icons.mono
 
 import android.content.ComponentName
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.ColorDrawable
@@ -28,6 +29,8 @@ import android.platform.uiautomatorhelpers.DeviceHelpers.context
 import android.util.DisplayMetrics
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
+import app.lawnchair.icons.ExtendedBitmapDrawable
+import app.lawnchair.icons.prefs
 import com.android.launcher3.Flags
 import com.android.launcher3.icons.BaseIconFactory
 import com.android.launcher3.icons.BitmapInfo
@@ -40,6 +43,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
 import org.junit.Rule
 import org.junit.Test
@@ -66,6 +70,59 @@ class MonoIconThemeControllerTest {
             MonoIconThemeController().createThemedBitmap(icon, BitmapInfo.LOW_RES_INFO, iconFactory)
         )
     }
+
+    // LC-Note: start Lawnchair tests (even if this doesn't really do much as of now)
+    @Test
+    fun `createBadgedIconBitmap uses monochrome metadata from legacy drawable`() {
+        val themedFactory = object : BaseIconFactory(context, DisplayMetrics.DENSITY_MEDIUM, 30) {
+            init {
+                mThemeController = MonoIconThemeController()
+            }
+        }
+        val icon = ExtendedBitmapDrawable(
+            context.resources,
+            Bitmap.createBitmap(30, 30, Bitmap.Config.ARGB_8888),
+            true,
+        ).apply {
+            monochrome = ColorDrawable(Color.WHITE)
+        }
+
+        val info = themedFactory.createBadgedIconBitmap(icon)
+
+        assertNotNull(info.themedBitmap)
+        assertTrue(icon.isFromIconPack)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_FORCE_MONOCHROME_APP_ICONS)
+    fun `forced monochrome normalizes legacy system source when wrapping enabled`() {
+        withPreferences(forceMonochrome = true, wrapAdaptive = true) {
+            val factory = forcedMonochromeFactory()
+            val source = ColorDrawable(Color.BLACK)
+            val icon = ExtendedBitmapDrawable.withMonochromeSource(
+                legacyIcon(),
+                source,
+                true,
+            )
+
+            assertNotNull(factory.createBadgedIconBitmap(icon).themedBitmap)
+        }
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_FORCE_MONOCHROME_APP_ICONS)
+    fun `forced monochrome preserves legacy behavior when wrapping disabled`() {
+        withPreferences(forceMonochrome = true, wrapAdaptive = false) {
+            val icon = ExtendedBitmapDrawable.withMonochromeSource(
+                legacyIcon(),
+                ColorDrawable(Color.BLACK),
+                true,
+            )
+
+            assertNull(forcedMonochromeFactory().createBadgedIconBitmap(icon).themedBitmap)
+        }
+    }
+    // LC-Note: end Lawnchair tests
 
     @Test
     @DisableFlags(Flags.FLAG_FORCE_MONOCHROME_APP_ICONS)
@@ -145,6 +202,41 @@ class MonoIconThemeControllerTest {
     }
 
     companion object {
+
+        private fun forcedMonochromeFactory() =
+            object : BaseIconFactory(context, DisplayMetrics.DENSITY_MEDIUM, 30) {
+                init {
+                    mThemeController = MonoIconThemeController(shouldForceThemeIcon = true)
+                }
+            }
+
+        private fun legacyIcon() = ExtendedBitmapDrawable(
+            context.resources,
+            Bitmap.createBitmap(30, 30, Bitmap.Config.ARGB_8888),
+            true,
+        )
+
+        private fun withPreferences(
+            forceMonochrome: Boolean,
+            wrapAdaptive: Boolean,
+            block: () -> Unit,
+        ) {
+            val preferences = context.prefs
+            val oldForceMonochrome = preferences.getBoolean("pref_forceIconMonochrome", false)
+            val oldWrapAdaptive = preferences.getBoolean("prefs_wrapAdaptive", true)
+            preferences.edit()
+                .putBoolean("pref_forceIconMonochrome", forceMonochrome)
+                .putBoolean("prefs_wrapAdaptive", wrapAdaptive)
+                .commit()
+            try {
+                block()
+            } finally {
+                preferences.edit()
+                    .putBoolean("pref_forceIconMonochrome", oldForceMonochrome)
+                    .putBoolean("prefs_wrapAdaptive", oldWrapAdaptive)
+                    .apply()
+            }
+        }
 
         fun ensureBitmapSerializationSupported() {
             // Robolectric doesn't support serializing 8-bit bitmaps

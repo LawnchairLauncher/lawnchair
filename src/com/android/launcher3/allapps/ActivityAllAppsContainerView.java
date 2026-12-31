@@ -581,7 +581,16 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         }
         updateBackgroundVisibility(mActivityContext.getDeviceProfile());
         // Reset the base recycler view after transitioning home.
-        updateHeaderScroll(0);
+        int headerScrollOffset = mHeader != null
+                && PreferenceCacheExtensionsKt.firstCached(pref2.getRememberPosition())
+                ? mHeader.getCurrentRVScrollOffset() : 0;
+        if (mSearchUiManager.getEditText() != null && !isSearching()
+                && headerScrollOffset > 0 && headerScrollOffset <= mHeaderThreshold) {
+            float prog = Utilities.boundToRange(
+                    (float) headerScrollOffset / mHeaderThreshold, 0f, 1f);
+            mSearchUiManager.setBackgroundVisibility(true, 1 - prog);
+        }
+        updateHeaderScroll(headerScrollOffset);
         if (exitSearch) {
             // Reset the search bar and search RV after transitioning home.
             MAIN_EXECUTOR.getHandler().post(mSearchUiManager::resetSearch);
@@ -848,8 +857,6 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         mAdditionalHeaderRows.forEach(row -> mHeader.onPluginDisconnected(row));
 
         boolean hideSearchBar = isAppDrawerSearchBarHidden();
-        // Keep personal/work tabs visible when search is off; only hide the empty header shell.
-        mHeader.setVisibility((hideSearchBar && !mUsingTabs) ? View.GONE : View.VISIBLE);
         boolean tabsHidden = !mUsingTabs;
         mHeader.setup(
                 mAH.get(AdapterHolder.MAIN).mRecyclerView,
@@ -858,7 +865,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 getCurrentPage(),
                 tabsHidden);
 
-        int padding = (hideSearchBar && !mUsingTabs) ? 0 : mHeader.getMaxTranslation();
+        // Keep personal/work tabs or visible rows active; hide the empty header shell.
+        boolean hasHeaderContent = mUsingTabs || (!hideSearchBar && mHeader.hasVisibleContent());
+        mHeader.setVisibility(hasHeaderContent ? View.VISIBLE : View.GONE);
+
+        int padding = hasHeaderContent ? mHeader.getMaxTranslation() : 0;
         mAH.forEach(adapterHolder -> {
             adapterHolder.mPadding.top = padding;
             adapterHolder.applyPadding();
@@ -1450,9 +1461,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         } else {
             getSearchRecyclerView().setVisibility(GONE);
             getAppsRecyclerViewContainer().setVisibility(VISIBLE);
-            // Keep the empty header shell hidden when search is off and there are no tabs.
-            mHeader.setVisibility(
-                    (isAppDrawerSearchBarHidden() && !mUsingTabs) ? View.GONE : View.VISIBLE);
+            // Keep personal/work tabs or visible rows active; hide the empty header shell.
+            boolean hasHeaderContent = mUsingTabs
+                    || (!isAppDrawerSearchBarHidden() && mHeader.hasVisibleContent());
+            mHeader.setVisibility(hasHeaderContent ? View.VISIBLE : View.GONE);
         }
         if (mHeader.isSetUp()) {
             mHeader.setActiveRV(getCurrentPage());

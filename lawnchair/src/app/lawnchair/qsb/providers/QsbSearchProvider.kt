@@ -25,6 +25,7 @@ sealed class QsbSearchProvider(
     val packageName: String,
     val className: String? = null,
     val action: String? = null,
+    val dataUri: String? = null,
     val supportVoiceIntent: Boolean = false,
     val website: String,
     val type: QsbSearchProviderType = QsbSearchProviderType.APP_AND_WEBSITE,
@@ -55,6 +56,9 @@ sealed class QsbSearchProvider(
     fun createSearchIntent() = Intent(action)
         .addFlags(INTENT_FLAGS)
         .apply {
+            if (dataUri != null) {
+                data = Uri.parse(dataUri)
+            }
             if (className != null) {
                 setClassName(packageName, className)
             } else {

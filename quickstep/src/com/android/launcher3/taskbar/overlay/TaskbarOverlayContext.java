@@ -15,6 +15,8 @@
  */
 package com.android.launcher3.taskbar.overlay;
 
+import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_FOLDER_OPEN;
+
 import android.content.Context;
 import android.graphics.Point;
 import android.view.View;
@@ -25,6 +27,8 @@ import androidx.annotation.Nullable;
 import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.Flags;
 import com.android.launcher3.R;
+import com.android.launcher3.folder.Folder;
+import com.android.launcher3.folder.FolderIcon;
 import com.android.launcher3.popup.PopupDataProvider;
 import com.android.launcher3.taskbar.BaseTaskbarContext;
 import com.android.launcher3.taskbar.TaskbarActivityContext;
@@ -144,7 +148,23 @@ public class TaskbarOverlayContext extends BaseTaskbarContext {
 
     @Override
     public View.OnClickListener getItemOnClickListener() {
-        return mTaskbarContext.getItemOnClickListener();
+        return view -> {
+            if (view instanceof FolderIcon) {
+                // LC-Note: Make app inside drawer folder openable in taskbar allapps
+                Folder folder = ((FolderIcon) view).getFolder();
+                if (!folder.isOpen() && !folder.isDestroyed()) {
+                    folder.animateOpen();
+                    folder.mapOverItems((itemInfo, itemView) -> {
+                        itemView.setOnLongClickListener(getAllAppsItemLongClickListener());
+                        return false;
+                    });
+                    getStatsLogManager().logger().withItemInfo(folder.mInfo)
+                            .log(LAUNCHER_FOLDER_OPEN);
+                }
+            } else {
+                mTaskbarContext.getItemOnClickListener().onClick(view);
+            }
+        };
     }
 
     @Override

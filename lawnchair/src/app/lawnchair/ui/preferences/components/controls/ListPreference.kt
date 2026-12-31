@@ -73,6 +73,7 @@ fun <T> ListPreference(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     description: String? = null,
+    startWidget: (@Composable () -> Unit)? = null,
     endWidget: (@Composable () -> Unit)? = null,
 ) {
     val bottomSheetHandler = bottomSheetHandler
@@ -86,6 +87,7 @@ fun <T> ListPreference(
         modifier = modifier,
         enabled = enabled,
         description = currentDescription?.let { { Text(text = it) } },
+        startWidget = startWidget,
         endWidget = endWidget,
         onClick = if (enabled) {
             {

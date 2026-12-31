@@ -684,10 +684,17 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
 
         switch (state.ordinal) {
             case HINT_STATE_ORDINAL: {
+                // LC-Note: Always use default home page feature touch this place!
                 Workspace<?> workspace = getWorkspace();
                 getStateManager().goToState(NORMAL);
-                if (workspace.getNextPage() != Workspace.DEFAULT_PAGE) {
-                    workspace.post(workspace::moveToDefaultScreen);
+                int targetPage = workspace.isDefaultHomePageEverywhereEnabled()
+                        ? workspace.getDefaultPage()
+                        : Workspace.DEFAULT_PAGE;
+                if (workspace.getNextPage() != targetPage) {
+                    workspace.post(() -> workspace.moveToScreen(
+                        workspace.isDefaultHomePageEverywhereEnabled()
+                            ? workspace.getDefaultPage()
+                            : Workspace.DEFAULT_PAGE));
                 }
                 break;
             }
@@ -1052,7 +1059,11 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
             return false;
         }
 
-        if (Utilities.ATLEAST_U) getOnBackAnimationCallback().onBackInvoked();
+        if (!Utilities.ATLEAST_U) {
+            return false;
+        }
+
+        getOnBackAnimationCallback().onBackInvoked();
         return true;
     }
 
@@ -1335,6 +1346,7 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
         out.add(new RecentsViewStateController(this));
     }
 
+    @Override
     public DepthController getDepthController() {
         return mDepthController;
     }

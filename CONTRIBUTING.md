@@ -29,4 +29,4 @@ If you are ready to write code, refer to [our official developer guides](https:/
 
 * [Setup your build environment](https://docs.lawnchair.app/developers/introduction/get-started)
 * [Understand our development workflow](https://docs.lawnchair.app/developers/standards/development-workflow)
-* [Follow code standards](https://docs.lawnchair.app/developer-guide/standards/coding-standards)
+* [Follow code standards](https://docs.lawnchair.app/developers/standards/coding-standards)

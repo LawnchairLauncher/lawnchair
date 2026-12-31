@@ -1,14 +1,13 @@
 package app.lawnchair.allapps
 
+import android.app.Application
 import android.content.Context
 import android.util.Log
-import androidx.activity.ComponentActivity
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import app.lawnchair.data.folder.FolderEntry
 import app.lawnchair.data.folder.model.FolderViewModel
-import app.lawnchair.launcher
 import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.util.categorizeAppsWithSystemAndGoogle
@@ -42,17 +41,16 @@ class LawnchairAlphabeticalAppsList<T>(
     private val prefs2 = PreferenceManager2.getInstance(context)
     private val prefs = PreferenceManager.getInstance(context)
 
-    private val viewModel = FolderViewModel(
-        (context as? ComponentActivity)?.application ?: context.launcher.application,
-    )
+    private val viewModel = FolderViewModel(context.applicationContext as Application)
     private val folderList = mutableListOf<FolderEntry>()
     private val filteredList = mutableListOf<AppInfo>()
+    private val pendingKeyUpdates = mutableSetOf<String>()
 
     init {
-        context.launcher.deviceProfile.inv.addOnChangeListener(this)
-        (context as? LifecycleOwner)?.lifecycle?.addObserver(this)
+        context.deviceProfile.inv.addOnChangeListener(this)
+        context.lifecycle.addObserver(this)
         try {
-            prefs2.hiddenApps.onEach(launchIn = context.launcher.lifecycleScope) {
+            prefs2.hiddenApps.onEach(launchIn = context.lifecycleScope) {
                 hiddenApps = it
                 onAppsUpdated()
             }
@@ -63,14 +61,15 @@ class LawnchairAlphabeticalAppsList<T>(
     }
 
     override fun onDestroy(owner: LifecycleOwner) {
-        context.launcher.deviceProfile.inv.removeOnChangeListener(this)
+        context.deviceProfile.inv.removeOnChangeListener(this)
     }
 
     private fun observeFolders() {
-        viewModel.folders.observeOnce(context as LifecycleOwner) { folders ->
+        viewModel.folders.observeOnce(context) { folders ->
             if (folders != null) {
                 folderList.clear()
                 folderList.addAll(folders)
+                pendingKeyUpdates.clear()
                 updateAdapterItems()
             }
         }
@@ -114,10 +113,15 @@ class LawnchairAlphabeticalAppsList<T>(
             folderList.forEach { folderEntry ->
                 val resolvedApps = folderEntry.itemComponentKeys.mapNotNull { keyString ->
                     val componentKey = ComponentKey.fromString(keyString) ?: return@mapNotNull null
-                    appsStore.getApp(componentKey) as? AppInfo
-                }
+                    appsStore.getApp(componentKey) ?: findReplacement(componentKey)?.also { app ->
+                        if (pendingKeyUpdates.add("${folderEntry.id}/$keyString")) {
+                            viewModel.replaceStaleKey(folderEntry.id, keyString, app.toComponentKey().toString())
+                        }
+                    }
+                }.distinct()
 
-                if (resolvedApps.size > 1) {
+                val minFolderSize = if (prefs.hideSingleAppFolders.get()) 2 else 1
+                if (resolvedApps.size >= minFolderSize) {
                     val folderInfo = FolderInfo().apply {
                         id = folderEntry.id
                         title = folderEntry.title
@@ -136,6 +140,10 @@ class LawnchairAlphabeticalAppsList<T>(
         }
 
         return position
+    }
+
+    private fun findReplacement(key: ComponentKey): AppInfo? = appsStore.apps.singleOrNull {
+        it.user == key.user && it.componentName?.packageName == key.componentName.packageName
     }
 
     override fun onIdpChanged(modelPropertiesChanged: Boolean) {

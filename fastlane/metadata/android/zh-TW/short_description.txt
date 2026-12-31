@@ -1,1 +1,1 @@
-Homescreen based on Launcher3 from AOSP
+基於 AOSP 的 Launcher3 所打造的主畫面應用程式

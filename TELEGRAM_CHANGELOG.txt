@@ -1,20 +1,30 @@
-Lawnchair 15 Beta 3 is here!
+<b>Lawnchair 16 Beta 1 is here!</b>
 
-As many of you know, the Android launcher landscape is changing rapidly over the past few months. To welcome users looking for a new, open-source home, this release now <b>supports importing backups from Nova Launcher</b>!
+After months of development, this release brings a substantial overhaul to Lawnchair, including a redesign of the UI, the return of several long-requested features, and <em>experimental</em> QuickSwitch support for Android 15 and 16.
 
-What it imports
-• Home screen and dock grid layout
-• Widgets and folders
-• Selected icon pack
+Some highlights include:
 
-How to use it
-1. Open Lawnchair Settings
-2. Tap the three dots (⋮) in the top right corner
-3. Select "Restore Nova backup" and choose your file
+* Material 3 Expressive and blur (on supported A12+ devices);
+* Adaptive layouts for tablets and foldables;
+* Expanded dock customization that supports two rows and multiple pages;
+* App suggestions, faster search, and faster app drawer folder editing;
+* More icon shapes and improved themed icons;
+* Icon gestures and folder cover mode;
+* And many more!
 
-<b>Note:</b> Other Nova features not mentioned (like app drawer categories and icon swipe gestures) are not yet supported and won't be imported. You may need to do a little manual tweaking after the import.
+Alongside this, we've launched a new docs website to answer your common questions and make it easier to understand how Lawnchair works.
 
-While this is a major milestone for Lawnchair 15, our team is still working hard to improve and polish the Lawnchair 16 experience. Stay tuned for updates!
+We've also continued making progress with Lawnicons, which now features over 10,000 icons!
+
+Thanks to everyone who contributed code, tested builds, reported issues, donated to the project, worked on Lawnicons, or supported us in other ways. We wouldn't have made it this far without you.
+
+<b>Back up your layout before updating!</b> This is still a beta release, so you may encounter issues or incomplete functionality.
+
+Happy holidays, everyone, and enjoy Lawnchair 16!
+
+<a href="https://lawnchair.app/blog/lawnchair-16">Full announcement on our website</a>
+
+<a href="https://docs.lawnchair.app">Docs</a> &bull; <a href="https://github.com/LawnchairLauncher/lawnicons/releases/">Download Lawnicons</a>
 
 <a href="https://opencollective.com/lawnchair">Donate on Open Collective</a> &bull;
-<a href="https://github.com/LawnchairLauncher/lawnchair/releases/tag/v15.0.0-beta3">View full changelog on GitHub</a>
+<a href="https://github.com/LawnchairLauncher/lawnchair/releases/tag/v16.0.0-beta1.0">View full changelog on GitHub</a>

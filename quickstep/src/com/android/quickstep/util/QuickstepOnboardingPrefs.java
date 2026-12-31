@@ -105,8 +105,14 @@ public class QuickstepOnboardingPrefs {
                     if (toState == NORMAL) {
                         return;
                     }
+                    
+                    // LC-Note: Always use default home page feature touch this place!
+                    int targetPage = launcher.getWorkspace().isDefaultHomePageEverywhereEnabled()
+                            ? launcher.getWorkspace().getDefaultPage()
+                            : Workspace.DEFAULT_PAGE;
+                    
                     mShouldIncreaseCount = toState == HINT_STATE
-                            && launcher.getWorkspace().getNextPage() == Workspace.DEFAULT_PAGE
+                            && launcher.getWorkspace().getNextPage() == targetPage
                             && launcher.isCanShowAllAppsEducationView();
                 }
 

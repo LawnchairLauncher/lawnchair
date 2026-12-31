@@ -55,12 +55,24 @@
     <string name="changes_dialog_commit_info">by %1$s • %2$s • %3$s</string>
     <!-- Time ago strings -->
     <string name="time_just_now">たった今</string>
-    <string name="time_minutes_ago">%d分</string>
-    <string name="time_hours_ago">%d時間</string>
-    <string name="time_days_ago">%d日</string>
-    <string name="time_weeks_ago">%d週間</string>
-    <string name="time_months_ago">%d月</string>
-    <string name="time_years_ago">%d年</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="other">%d分</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="other">%d時間</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="other">%d日</item>
+    </plurals>
+    <plurals name="time_weeks_ago">
+        <item quantity="other">%d週間</item>
+    </plurals>
+    <plurals name="time_months_ago">
+        <item quantity="other">%d月</item>
+    </plurals>
+    <plurals name="time_years_ago">
+        <item quantity="other">%d年</item>
+    </plurals>
     <string name="managed_by_lawnchair">Lawnchair に管理されています</string>
     <!-- When mentioning settings UI -->
     <string name="smartspace_preferences">設定</string>
@@ -106,6 +118,9 @@
     <string name="app_drawer_folder_settings">アップドロワーのフォルダー</string>
     <string name="add_folder">フォルダーを作成する</string>
     <string name="edit_folder">フォルダーを編集する</string>
+    <string name="enable_cover_mode">Cover mode</string>
+    <string name="enable_cover_mode_description">Tap to open first app, swipe up to open folder</string>
+    <string name="launch_cover_app">Open cover app</string>
     <string name="add_label">追加</string>
     <string name="edit_label">編集</string>
     <string name="apply_label">適用</string>
@@ -113,7 +128,10 @@
     <string name="folder_list_note">左にスワイプして編集、右にスワイプして削除、またはタップしてアイテムを更新します</string>
     <string name="apps_in_folder_label">フォルダーアプリを隠す</string>
     <string name="apps_in_folder_description">フォルダーに割り当てられたアプリはアプリリストから除外されます</string>
+    <string name="hide_single_app_folders_label">Hide single-app folders</string>
+    <string name="hide_single_app_folders_description">Folders containing only one app are not shown in the app drawer</string>
     <string name="folders_filter_duplicates">固有のアプリのみ表示</string>
+    <string name="folder_manage_apps">Manage apps</string>
     <string name="my_folder_label">自分のフォルダー</string>
     <string name="sort_active_items_action">アクティブなアイテムを整理</string>
     <!-- A11y description -->
@@ -135,6 +153,8 @@
 
     -->
     <string name="settings">設定</string>
+    <!-- Shown on large screens until a settings page is picked from the menu beside it. -->
+    <string name="settings_pick_a_page">Pick a setting from the menu</string>
     <string name="general_label">一般設定</string>
     <string name="general_description">色、アイコンパック、通知ドット</string>
     <string name="home_screen_label">ホーム画面</string>
@@ -169,8 +189,10 @@
     <string name="smartspace_calendar_description">グレゴリオ暦以外の暦で日付を表示できるようにします</string>
     <string name="workspace_increase_max_grid_size_label">グリッドサイズ制限の上限を上げる</string>
     <string name="workspace_increase_max_grid_size_description">ホーム画面のグリッド数を10 &#xd7; 10から20 &#xd7; 20まで増やします</string>
+    <string name="always_use_default_home_page_label">Always use default home page</string>
+    <string name="always_use_default_home_page_description">Open the default home page on launch, when swiping up on a home screen page, and when returning from other apps</string>
     <string name="always_reload_icons_label">常にアイコンを再読み込みします</string>
-    <string name="always_reload_icons_description">アイコンパックからキャッシュされたアイコンを使用しないようにします</string>
+    <string name="always_reload_icons_description">Avoid caching to reload icons immediately when theme or accent color changes</string>
     <string name="always_reload_icons_warning">これはアイコンを定期的に更新するのでパフォーマンスに影響を与えます。アイコンパックが定期的に更新されない場合はオフにしてください。</string>
     <string name="show_deck_layout">ドックのレイアウト</string>
     <string name="show_deck_layout_description">アプリドロワーを非表示にし、自動的に新しいアプリをホーム画面に追加するためのレイアウトオプションを表示します</string>
@@ -239,9 +261,7 @@
     <string name="twoline_label">複数行を使用する</string>
     <!-- Icon-related settings -->
     <string name="transparent_background_icons_label">透過アイコンの背景</string>
-    <string name="transparent_background_icons_description">テーマアイコンと自動適用アイコン用</string>
     <string name="auto_adaptive_icons_label">自動アダプティブアイコン</string>
-    <string name="auto_adaptive_icons_description">すべての非アダプティブアイコンが対象</string>
     <string name="shadow_bg_icons_label">アイコンの影を表示</string>
     <string name="background_lightness_label">背景の明るさ</string>
     <string name="adaptive_icon_background_description">背景の明るさを100%に設定すると背景が白くなります</string>
@@ -306,16 +326,24 @@
     <string name="icon_shape_clipboard_import_error">クリップボードに有効なアイコン形状がありません</string>
     <!-- Icon pack settings -->
     <string name="icon_pack">アイコンパック</string>
-    <string name="themed_icon_pack">テーマアイコンのソース</string>
-    <string name="themed_icon_pack_tint">アクセントカラーで染色する</string>
+    <string name="get_more_icon_packs">Get more icons</string>
+    <string name="themed_icons_system">Icons from supported apps</string>
+    <string name="themed_icons_source_title">Themed icon pack</string>
+    <string name="what_to_apply_first">What to apply first</string>
     <string name="system_icons">システムアイコン</string>
     <string name="force_monochrome_label">モノクロを強制</string>
     <string name="force_monochrome_description">現在のアクセントカラーで未対応アプリのアイコンを再配色します。</string>
+    <string name="enforce_themed_icons_title">Enforce themed icons</string>
+    <string name="enforce_themed_icons_description">Restyle unsupported apps to match themed icons</string>
     <string name="themed_icon_title">テーマアイコン</string>
+    <string name="themed_icons_description">Themes supported app icons to match your color scheme</string>
     <string name="themed_icons_off_label">オフ</string>
     <string name="themed_icons_home_label">ホーム画面</string>
     <string name="themed_icons_home_and_drawer_label">ホーム画面とドロワー</string>
     <string name="lawnicons_not_installed_description">サポートされているアイコンパックがありません</string>
+    <string name="advanced_icon_settings_title">Advanced icon settings</string>
+    <string name="reshape_unthemed_icons_title">Reshape unthemed icons</string>
+    <string name="reshape_unthemed_icons_description">By adding a background</string>
     <!-- Fonts -->
     <string name="pref_fonts_add_fonts">フォントを追加</string>
     <string name="pref_fonts_add_fonts_summary">OTF および TTF フォントがサポートされています</string>
@@ -553,6 +581,9 @@
     <!-- General and home screen settings -->
     <string name="home_screen_rotation_label">ホーム画面の回転</string>
     <string name="home_screen_rotation_description">デバイスが回転したときホーム画面も回転することを許可する</string>
+    <string name="pan_to_move_icon_label">Tilt to switch pages</string>
+    <string name="pan_to_move_icon_description">When moving items, tilt left for the previous page or right for the next page</string>
+    <string name="pan_to_move_sensitivity_label">Tilt sensitivity</string>
     <string name="auto_updater_label">自動的にアップデートを確認</string>
     <string name="auto_updater_description">「このアプリについて」の画面を開くときNightlyのアップデートを確認します</string>
     <string name="live_information_label">ライブ情報</string>
@@ -570,7 +601,7 @@
     <string name="feed_provider">フィードのプロバイダー</string>
     <string name="wallpaper_scrolling_label">壁紙をスクロール</string>
     <string name="wallpaper_depth_effect_label">壁紙の深度エフェクト</string>
-    <string name="wallpaper_depth_effect_description">ランチャーのエリアを移動する際に背景がズームイン・ズームアウトします</string>
+    <string name="wallpaper_depth_effect_description">Zoom and blur the wallpaper when moving between areas of the launcher, like the app drawer and recents</string>
     <string name="show_sys_ui_scrim">上部の影</string>
     <string name="infinite_scrolling_label">無限スクロール</string>
     <string name="infinite_scrolling_description">最初と最後のページをループします</string>
@@ -692,11 +723,15 @@
     <string name="folder_preview_bg_color_label">アイコンの背景色</string>
     <string name="max_folder_columns">最大のフォルダー列数</string>
     <string name="max_folder_rows">フォルダーの行の最大値</string>
+    <string name="folder_animation_speed_label">Folder animation speed</string>
+    <string name="folder_animation_speed_slow">Slow</string>
+    <string name="folder_animation_speed_default">デフォルト</string>
+    <string name="folder_animation_speed_fast">Fast</string>
     <!-- Quickstep settings -->
     <string name="quickswitch_ignored_warning">Lawnchairが最近使ったアプリを表示するプロバイダーとして設定されていないため、これらの機能は無視されます</string>
     <string name="quickstep_incompatible">互換性のないシステム統合</string>
     <string name="quickstep_incompatible_description">お使いのデバイスは %1$s が提供する Quickstep として知られているシステムジェスチャーが設定されていますが、 %1$s のこのバージョンはお使いの Android のバージョンと互換性がありません。デバイスを引き続き使用するには、%1$s の更新をアンインストールするか、システムジェスチャープロバイダとして %1$s を無効にしてください。</string>
-    <string name="translucent_background">半透明の背景</string>
+    <string name="custom_translucent_background_alpha_label">Custom background opacity</string>
     <string name="translucent_background_alpha">背景の透明度</string>
     <string name="recents_actions_label">クイックアクション</string>
     <string name="action_share">共有する</string>
@@ -817,5 +852,45 @@
     <string name="home_screen_all_views_removed_msg">ホーム画面をクリアする</string>
     <string name="lawnchair_actions">アクション</string>
     <string name="lawnchair_action_failed">アクションのトリガーに失敗しました</string>
+    <string name="more_options">追加オプション</string>
+    <string name="back">戻る</string>
     <string name="please_wait">しばらくお待ちください…</string>
+    <string name="glass_blur_label">Glass &amp; blur</string>
+    <string name="glass_blur_description">Liquid glass, blur, texture</string>
+    <string name="glass_blur_enable">Use glass &amp; blur</string>
+    <string name="glass_blur_unsupported">Glass &amp; blur needs Android 10 or newer. The default blur is used instead.</string>
+    <string name="glass_blur_style_label">Glass style</string>
+    <string name="glass_blur_style_standard">Standard blur</string>
+    <string name="glass_blur_style_liquid">Liquid glass</string>
+    <string name="glass_blur_style_liquid_note">Frosted glass with bright, lens-like edges</string>
+    <string name="glass_blur_radius">Blur radius</string>
+    <string name="glass_blur_max_opacity">Maximum opacity</string>
+    <string name="glass_blur_max_opacity_description">Each surface keeps its own color and opacity. Opaque ones are capped here so the blur shows through.</string>
+    <string name="glass_texture_enable">Advanced texture</string>
+    <string name="glass_texture_enable_description">Adds a fine grain over the glass</string>
+    <string name="glass_texture_intensity">Texture intensity</string>
+    <string name="glass_panels_label">Menus and panels</string>
+    <string name="glass_surface_sheets">Settings sheets and dialogs</string>
+    <string name="glass_surface_folders">Folders and folder icons</string>
+    <string name="glass_surface_dock">Dock background</string>
+    <string name="glass_surface_dock_description">Applies when Dock → Show background is on</string>
+    <string name="glass_surface_search">Search bars</string>
+    <string name="glass_surface_drawer">App drawer, recents and folders backdrop</string>
+    <string name="glass_surface_drawer_description">Off removes the blur behind them. The wallpaper zoom stays.</string>
+    <string name="glass_surface_popups">Popup menus and snackbars</string>
+    <string name="glass_surface_widgets">Widget picker</string>
+    <string name="glass_surface_wallpaper">Home screen wallpaper</string>
+    <string name="glass_surface_wallpaper_description">Keeps the wallpaper blurred behind icons and widgets</string>
+    <string name="glass_smoother_home_label">Smoother home screen blur</string>
+    <string name="glass_wallpaper_access_label">Allow wallpaper access</string>
+    <string name="glass_live_wallpaper_unsupported">This device can\'t blur behind the launcher, and a live wallpaper can\'t be copied to blur it without Shizuku. Turn on live wallpaper capture or choose a static wallpaper to use glass.</string>
+    <string name="glass_live_wallpaper_capture_label">Capture live wallpaper</string>
+    <string name="glass_live_wallpaper_capture_description">Uses Shizuku to copy the live wallpaper while the home screen is open, so glass can blur it. Uses more battery; a lower frame rate uses less.</string>
+    <string name="glass_live_wallpaper_fps_label">Live wallpaper frame rate</string>
+    <string name="glass_live_wallpaper_fps_display">Match display</string>
+    <string name="glass_live_wallpaper_fps_value">%1$d fps</string>
+    <string name="glass_live_wallpaper_capture_no_shizuku">Needs Shizuku. Install and start Shizuku, then come back.</string>
+    <string name="glass_wallpaper_access_required_description">This device can\'t blur behind the launcher, so Lawnchair blurs a copy of your wallpaper itself. Glass needs this access to blur. Live wallpapers can\'t be blurred</string>
+    <string name="glass_smoother_home_description">Allow wallpaper access so Lawnchair blurs your wallpaper once itself, instead of the system blurring it on every frame. Live wallpapers keep the system blur</string>
+    <string name="glass_blur_system_note">The home screen surfaces blur the wallpaper through the system compositor. Where it can\'t blur, Lawnchair blurs a copy of your wallpaper itself. Battery saver turns blur off; the surfaces then use a solid tint.</string>
 </resources>
