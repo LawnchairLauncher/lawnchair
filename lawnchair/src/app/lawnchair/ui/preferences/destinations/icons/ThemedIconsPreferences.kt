@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -133,6 +134,7 @@ fun ThemedIconsPreferences(
     val drawerThemedIconsAdapter = prefs.drawerThemedIcons.getAdapter()
     val themedIconPackAdapter = prefs.themedIconPackPackage.getAdapter()
     val forceMonochromeAdapter = prefs.forceIconMonochrome.getAdapter()
+    val useAppThemedIcons = prefs.useAppThemedIcons.getAdapter()
     val prioritizeThemedIconSourceAdapter = prefs.prioritizeThemedIconSource.getAdapter()
 
     val currentState = ThemedIconsState.getForSettings(
@@ -211,6 +213,7 @@ fun ThemedIconsPreferences(
             if (themedIconsEnabled) {
                 Column {
                     val fallbackEnabled = !forceMonochromeAdapter.state.value
+                    val hasPack = themedIconPackAdapter.state.value.isNotEmpty()
                     ReorderablePreferenceGroup(
                         label = stringResource(R.string.what_to_apply_first),
                         items = themedIconSources,
@@ -229,6 +232,9 @@ fun ThemedIconsPreferences(
                         when (item) {
                             ThemedIconSource.SupportedApps -> {
                                 SystemThemedIconsSwitch(
+                                    checked = !hasPack || useAppThemedIcons.state.value,
+                                    onCheckedChange = useAppThemedIcons::onChange,
+                                    enabled = fallbackEnabled && hasPack,
                                     allowReorder = fallbackEnabled,
                                 )
                             }
@@ -264,23 +270,27 @@ fun ThemedIconsPreferences(
 
 @Composable
 private fun ReorderableListItemScope.SystemThemedIconsSwitch(
-    allowReorder: Boolean = true,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean,
+    allowReorder: Boolean,
 ) {
     PreferenceTemplate(
         contentModifier = Modifier
             .fillMaxHeight(),
         title = { Text(text = stringResource(R.string.themed_icons_system)) },
+        onClick = if (enabled) ({ onCheckedChange(!checked) }) else null,
         startWidget = {
             ReorderableDragHandle(this, isDraggable = allowReorder)
         },
         endWidget = {
             Switch(
-                checked = true,
-                onCheckedChange = {},
-                enabled = false,
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                enabled = enabled,
                 thumbContent = {
                     Icon(
-                        imageVector = Icons.Filled.Check,
+                        imageVector = if (checked) Icons.Filled.Check else Icons.Filled.Close,
                         contentDescription = null,
                         modifier = Modifier.size(SwitchDefaults.IconSize),
                     )

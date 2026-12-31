@@ -54,6 +54,7 @@ constructor(
         prefs1.coloredBackgroundLightness,
         prefs1.forceIconMonochrome,
         prefs1.prioritizeThemedIconSource,
+        prefs1.useAppThemedIcons,
         prefs1.launcherTheme,
     )
 

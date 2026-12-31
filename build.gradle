@@ -154,6 +154,7 @@ android {
          * Lawnchair Launcher 16.0 Beta 1.0
          * see https://docs.lawnchair.app/developers/standards/development-workflow#versioning-scheme
          */
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 16_00_02_01_00
         versionName = "${versionDisplayName}"
         buildConfigField "String", "VERSION_DISPLAY_NAME", "\"${versionDisplayName}\""
@@ -292,6 +293,9 @@ android {
     }
 
     sourceSets {
+        androidTest {
+            kotlin.directories.add('lawnchair/androidTest')
+        }
         main {
             res.srcDirs = ['res']
 
@@ -382,6 +386,9 @@ composeCompiler {
 addFrameworkJar('framework-16.jar')
 
 dependencies {
+    androidTestImplementation libs.androidx.test.runner
+    androidTestImplementation libs.androidx.junit
+
     implementation projects.iconloaderlib
     implementation projects.searchuilib
     implementation projects.animationlib
