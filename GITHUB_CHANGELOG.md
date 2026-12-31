@@ -6,6 +6,21 @@
 
 Lawnchair 16 Beta 1 is here! Based on Launcher3 from Android 16, this release brings a UI redesign, numerous long-requested features, and experimental QuickSwitch support on Android 15 to 16.
 
+## Release notes
+
+### Added features
+- Material 3 Expressive UI, adaptive layouts, and expanded dock customization
+- App suggestions, icon gestures, folder cover mode, and experimental QuickSwitch support
+- Additional icon shapes and improved themed icons
+
+### Bug fixes
+- Fixed a crash when editing icons of work profile apps
+- Improved app drawer search and folder performance
+- Restored icon badges in work profile and private space
+
+### Other changes
+- Performance improvements, updated translations, and miscellaneous additions
+
 This release includes the following improvements:
 
 * **Visual and layout changes**
