@@ -551,7 +551,8 @@ public class PrivateProfileManager extends UserProfileManager {
                 super.onAnimationEnd(animation);
                 if (scrollBar != null) {
                     scrollBar.setThumbOffsetY(-1);
-                    scrollBar.setVisibility(VISIBLE);
+                    // Lawnchair: The scrollbar can be hidden in the settings.
+                    scrollBar.setVisibility(mAllApps.showFastScroller ? VISIBLE : INVISIBLE);
                 }
             }
         });
