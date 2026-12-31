@@ -56,7 +56,6 @@ jobs:
         with:
           cache-encryption-key: Da25KUVSE5jbGds2zXmfXw==
       - name: Write sign info
-        if: github.repository_owner == 'LawnchairLauncher'
         env:
           KEYSTORE_PLAY: ${{ secrets.KEYSTORE_PLAY }}
           KEYSTORE_PASSWORD_PLAY: ${{ secrets.KEYSTORE_PASSWORD_PLAY }}
