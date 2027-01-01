@@ -69,6 +69,9 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
         private const val DAMPING_LAUNCHER_SCRIM = 0.98f
         private const val WALLPAPER_ZOOM = 0.125f
 
+        /** Opacity of the black scrim behind an open folder on the home screen. */
+        fun getScrimAlpha(context: Context): Float = if (isDarkTheme(context)) 0.32f else 0.2f
+
         /**
          * Factory method to take data calculated from [FolderAnimationSpringBuilderManager], and
          * create a [FolderSpringAnimatorSet] with [SpringAnimationBuilder].
@@ -426,7 +429,7 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
             val hotseat = launcher.hotseat
             val workspaceScale = WORKSPACE_SCALE_PROPERTY_FACTORY.get(SCALE_INDEX_FOLDER_ANIM)
             val hotseatScale = HOTSEAT_SCALE_PROPERTY_FACTORY.get(SCALE_INDEX_FOLDER_ANIM)
-            val finalScrimAlpha = if (isDarkTheme(context)) 0.32f else 0.2f
+            val finalScrimAlpha = getScrimAlpha(context)
             scrimView.setBackgroundColor(Color.BLACK)
             playSpringAnimation(
                 context = context,
