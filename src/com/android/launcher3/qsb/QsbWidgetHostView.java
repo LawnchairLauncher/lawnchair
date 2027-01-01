@@ -17,28 +17,76 @@
 package com.android.launcher3.qsb;
 
 import android.content.Context;
+import android.util.SparseIntArray;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewDebug;
 import android.view.ViewGroup;
 import android.widget.RemoteViews;
 
+import androidx.annotation.Nullable;
+
 import com.android.launcher3.Launcher;
 import com.android.launcher3.R;
+import com.android.launcher3.Utilities;
+import com.android.launcher3.util.Themes;
+import com.android.launcher3.widget.LocalColorExtractor;
 import com.android.launcher3.widget.NavigableAppWidgetHostView;
 
 /**
  * Appwidget host view with QSB specific logic.
  */
-public class QsbWidgetHostView extends NavigableAppWidgetHostView {
+public class QsbWidgetHostView extends NavigableAppWidgetHostView implements LocalColorExtractor.Listener {
 
     @ViewDebug.ExportedProperty(category = "launcher")
     private int mPreviousOrientation;
+    private final LocalColorExtractor mColorExtractor;
 
     public QsbWidgetHostView(Context context) {
         super(context);
         setFocusable(true);
         setBackgroundResource(R.drawable.qsb_host_view_focus_bg);
+        mColorExtractor = LocalColorExtractor.newInstance(getContext());
+        if (Themes.getAttrBoolean(context, R.attr.isWorkspaceDarkText)) {
+            setOnLightBackground(true);
+        }
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        mColorExtractor.setListener(this);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        mColorExtractor.setListener(null);
+    }
+
+    @Override
+    public void onColorsChanged(SparseIntArray colors) {
+        post(() -> setColorResources(colors));
+    }
+
+    @Override
+    public void setColorResources(@Nullable SparseIntArray colors) {
+        if (colors == null || colors.size() == 0) {
+            resetColorResources();
+            return;
+        }
+
+        if (Utilities.ATLEAST_U) {
+            RemoteViews.ColorResources colorResources =
+                    RemoteViews.ColorResources.create(getContext(), colors);
+            if (colorResources == null) {
+                resetColorResources();
+                return;
+            }
+            super.setColorResources(colorResources);
+        } else {
+            super.setColorResources(colors);
+        }
     }
 
     @Override

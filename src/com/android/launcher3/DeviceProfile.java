@@ -2031,9 +2031,9 @@ public class DeviceProfile {
                 + additionalQsbSpace;
     }
 
-    /** LC-Note: For ID'ing tablet/foldable mode */
+    /** LC-Note: Keep QSB above hotseat only when taskbar is present, not just on two-panel foldables */
     private boolean isQsbOnTop() {
-        return isTaskbarPresent || mDeviceProperties.isTwoPanels();
+        return isTaskbarPresent;
     }
 
     /**
