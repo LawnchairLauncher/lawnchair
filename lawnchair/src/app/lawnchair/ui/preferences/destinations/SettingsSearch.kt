@@ -61,6 +61,7 @@ private class Page(
 fun SettingsSearch(
     onNavigate: (PreferenceRootRoute) -> Unit,
     showAppDrawer: Boolean,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -85,7 +86,7 @@ fun SettingsSearch(
         Page(stringResource(R.string.about_label), "version update licenses credits", R.drawable.ic_about, About),
     )
 
-    Column {
+    Column(modifier) {
         TextField(
             value = query,
             onValueChange = { query = it },
