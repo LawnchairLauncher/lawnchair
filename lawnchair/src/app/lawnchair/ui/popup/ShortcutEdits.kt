@@ -320,8 +320,23 @@ object ShortcutEdits {
             emptyList<ShortcutInfo>()
         }
         return found.filter {
-            it.isEnabled && (app == null || it.activity == null || it.activity == app)
+            it.isEnabled && (app == null || belongsTo(c, it, app))
         }
+    }
+
+    private fun belongsTo(c: Context, s: ShortcutInfo, app: ComponentName): Boolean = if (isHomeScreenOnly(s)) {
+        owner(c, s) == app
+    } else {
+        s.activity == null || s.activity == app
+    }
+
+    /** The app icon a shortcut is listed under. */
+    fun owner(c: Context, s: ShortcutInfo): ComponentName? {
+        if (!isHomeScreenOnly(s)) return s.activity
+        val icons = c.getSystemService(LauncherApps::class.java)
+            .getActivityList(s.`package`, s.userHandle)
+            .map { it.componentName }
+        return s.activity?.takeIf { it in icons } ?: icons.firstOrNull()
     }
 
     /** A shortcut the app placed on the home screen, not one it lists for the popup. */
