@@ -2,7 +2,9 @@ package app.lawnchair.data.iconoverride
 
 import android.content.Context
 import android.os.UserHandle
+import android.util.Log
 import app.lawnchair.data.AppDatabase
+import app.lawnchair.icons.iconpack.LocalIconPack
 import app.lawnchair.icons.picker.IconPickerItem
 import com.android.launcher3.LauncherAppState
 import com.android.launcher3.dagger.ApplicationContext
@@ -11,6 +13,7 @@ import com.android.launcher3.dagger.LauncherAppSingleton
 import com.android.launcher3.util.ComponentKey
 import com.android.launcher3.util.DaggerSingletonObject
 import com.android.launcher3.util.SafeCloseable
+import java.io.File
 import java.util.concurrent.ConcurrentLinkedQueue
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineName
@@ -19,6 +22,7 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
+import kotlinx.coroutines.withContext
 
 @LauncherAppSingleton
 class IconOverrideRepository @Inject constructor(
@@ -47,22 +51,67 @@ class IconOverrideRepository @Inject constructor(
                         val target = updatePackageQueue.poll() ?: continue
                         updatePackageIcons(target)
                     }
+                    cleanupOrphanedFiles(overrides)
                 }
         }
     }
 
+    private fun cleanupOrphanedFiles(overrides: List<IconOverride>) {
+        val referenced = buildSet {
+            overrides.forEach { override ->
+                val item = override.iconPickerItem
+                if (item.packPackageName == LocalIconPack.PACKAGE_NAME) {
+                    add(item.drawableName)
+                    add("${LocalIconPack.SOURCE_PREFIX}${item.drawableName}")
+                }
+            }
+        }
+        scope.launch(Dispatchers.IO) {
+            try {
+                val customIconsDir = File(context.filesDir, LocalIconPack.CUSTOM_ICONS_DIR)
+                if (!customIconsDir.isDirectory) return@launch
+                val cutoffMs = System.currentTimeMillis() - ORPHAN_CLEANUP_GRACE_MS
+                customIconsDir.listFiles().orEmpty().forEach { file ->
+                    if (file.isFile && file.name !in referenced && file.lastModified() < cutoffMs) {
+                        if (!file.delete()) {
+                            Log.w(TAG, "Failed to delete orphaned icon file ${file.name}")
+                        }
+                    }
+                }
+            } catch (t: Throwable) {
+                Log.w(TAG, "Failed to clean up orphaned custom icons", t)
+            }
+        }
+    }
+
     suspend fun setOverride(target: ComponentKey, item: IconPickerItem) {
+        val existing = _overridesMap[target]
         dao.insert(IconOverride(target, item))
         // Keep the in-memory map in sync before any icon reload. The Room Flow update is
         // async and can race with onAppIconChanged / forceReload, leaving stale icons cached.
         _overridesMap = _overridesMap + (target to item)
         updatePackageQueue.offer(target)
+        if (existing?.packPackageName == LocalIconPack.PACKAGE_NAME && existing.drawableName != item.drawableName) {
+            withContext(Dispatchers.IO) {
+                if (!LocalIconPack.deleteIconFiles(context, existing.drawableName)) {
+                    Log.w(TAG, "Could not delete replaced icon files for ${existing.drawableName}; cleanup will retry")
+                }
+            }
+        }
     }
 
     suspend fun deleteOverride(target: ComponentKey) {
+        val existing = _overridesMap[target]
         dao.delete(target)
         _overridesMap = _overridesMap - target
         updatePackageQueue.offer(target)
+        if (existing?.packPackageName == LocalIconPack.PACKAGE_NAME) {
+            withContext(Dispatchers.IO) {
+                if (!LocalIconPack.deleteIconFiles(context, existing.drawableName)) {
+                    Log.w(TAG, "Could not delete icon files for ${existing.drawableName}; cleanup will retry")
+                }
+            }
+        }
     }
 
     fun observeTarget(target: ComponentKey) = dao.observeTarget(target)
@@ -86,6 +135,16 @@ class IconOverrideRepository @Inject constructor(
 
     suspend fun deleteAll() {
         dao.deleteAll()
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val customIconsDir = File(context.filesDir, LocalIconPack.CUSTOM_ICONS_DIR)
+                if (customIconsDir.exists() && !customIconsDir.deleteRecursively()) {
+                    Log.w(TAG, "Could not fully clear custom_icons directory; cleanup will retry")
+                }
+            }.onFailure {
+                Log.w(TAG, "Failed to clear custom_icons directory", it)
+            }
+        }
         _overridesMap = emptyMap()
         LauncherAppState.getInstance(context).model.reloadIfActive()
     }
@@ -101,6 +160,9 @@ class IconOverrideRepository @Inject constructor(
     }
 
     companion object {
+        private const val TAG = "IconOverrideRepository"
+        private const val ORPHAN_CLEANUP_GRACE_MS = 60_000L
+
         @JvmField
         val INSTANCE = DaggerSingletonObject(LauncherAppComponent::getIconOverrideRepository)
     }
