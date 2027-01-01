@@ -17,12 +17,17 @@
 package com.android.launcher3.widget.util
 
 import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT
+import android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH
+import android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT
+import android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH
 import android.appwidget.AppWidgetManager.OPTION_APPWIDGET_SIZES
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
 import android.os.Bundle
 import android.util.Log
 import android.util.SizeF
+import com.android.launcher3.Utilities
 import com.android.launcher3.dagger.ApplicationContext
 import com.android.launcher3.util.Executors
 import javax.inject.Inject
@@ -53,10 +58,7 @@ open class WidgetSizeHandler @Inject constructor(@ApplicationContext private val
 
                 val currentOptions = widgetManager.getAppWidgetOptions(widgetId)
 
-                if (
-                    sizeOptions.getWidgetSizeList() !=
-                        currentOptions?.getWidgetSizeList()
-                )
+                if (!sizeOptions.hasSameSizes(currentOptions))
                     widgetManager.updateAppWidgetOptions(widgetId, sizeOptions)
             } catch (e: Exception) {
                 // LC-Note: Ignore widget options update errors (e.g., invalid or stale widget id)
@@ -68,5 +70,20 @@ open class WidgetSizeHandler @Inject constructor(@ApplicationContext private val
     companion object {
 
         fun Bundle.getWidgetSizeList() = getParcelableArrayList<SizeF>(OPTION_APPWIDGET_SIZES)
+
+        // LC-Note: below Android 12 the options carry no size list, so comparing only the lists
+        // always found them equal and the size was never reported. Compare min/max there.
+        private fun Bundle.hasSameSizes(other: Bundle?): Boolean {
+            if (other == null) return false
+            if (Utilities.ATLEAST_S) return getWidgetSizeList() == other.getWidgetSizeList()
+            return MIN_MAX_KEYS.all { getInt(it) == other.getInt(it) }
+        }
+
+        private val MIN_MAX_KEYS = listOf(
+            OPTION_APPWIDGET_MIN_WIDTH,
+            OPTION_APPWIDGET_MIN_HEIGHT,
+            OPTION_APPWIDGET_MAX_WIDTH,
+            OPTION_APPWIDGET_MAX_HEIGHT,
+        )
     }
 }
