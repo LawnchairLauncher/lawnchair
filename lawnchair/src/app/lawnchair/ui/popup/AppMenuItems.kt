@@ -83,7 +83,7 @@ object AppMenuItems {
         else -> DRAWER
     }
 
-    fun isOn(c: Context, screen: String, id: String) = prefs(c).getBoolean("$screen:$id", true)
+    fun isOn(c: Context, screen: String, id: String) = prefs(c).getBoolean("$screen:$id", id != "action_edit_shortcuts")
 
     fun setOn(c: Context, screen: String, id: String, on: Boolean) = prefs(c).edit().putBoolean("$screen:$id", on).apply()
 
@@ -280,11 +280,11 @@ fun AppMenuPreferences(screen: String, modifier: Modifier = Modifier) {
         PreferenceGroup {
             ClickablePreference(
                 label = "Reset to default",
-                confirmationText = "Turn every item on and restore the original order?",
+                confirmationText = "Restore the default items and order?",
                 onClick = {
                     AppMenuItems.reset(context, screen)
                     order = AppMenuItems.items(context, screen)
-                    order.forEach { enabled[it] = true }
+                    order.forEach { enabled[it] = AppMenuItems.isOn(context, screen, it) }
                     resets++
                 },
             )
