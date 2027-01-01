@@ -105,12 +105,11 @@ class DynamicSystemIcons(private val context: Context) {
     }
 
     /** Changes daily so that a cached icon is not reused on a later day. */
-    fun state(packageName: String): String =
-        if (packageName in xiaomiCalendars || dailyIcons(packageName) != 0) {
-            today().toString()
-        } else {
-            ""
-        }
+    fun state(packageName: String): String = if (packageName in xiaomiCalendars || dailyIcons(packageName) != 0) {
+        today().toString()
+    } else {
+        ""
+    }
 
     fun register(handler: Handler, onChanged: (String, UserHandle) -> Unit): SafeCloseable {
         fun refresh() {
