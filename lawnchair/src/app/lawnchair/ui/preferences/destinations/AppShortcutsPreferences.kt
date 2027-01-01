@@ -105,7 +105,7 @@ private fun AppList() {
     val rows = remember {
         val apps = context.getSystemService(LauncherApps::class.java)
         apps.profiles.flatMap { user ->
-            ShortcutEdits.allShortcuts(context, user).groupBy { it.activity }
+            ShortcutEdits.allShortcuts(context, user).groupBy { ShortcutEdits.owner(context, it) }
                 .mapNotNull { (cn, list) ->
                     if (cn == null) return@mapNotNull null
                     val info = apps.getActivityList(cn.packageName, user)
@@ -208,6 +208,20 @@ private fun AppDetail(app: ComponentName, user: UserHandle, onReset: () -> Unit)
             ClickablePreference(
                 label = remember(changes, shortcut.id) { ShortcutEdits.name(context, shortcut) },
                 onClick = { renaming = shortcut },
+            )
+        }
+    }
+
+    PreferenceGroup(heading = "Disable") {
+        order.mapNotNull { byId[it] }.forEach { shortcut ->
+            val shown = remember(changes, shortcut.id) { ShortcutEdits.isShown(context, shortcut) }
+            val name = remember(changes, shortcut.id) { ShortcutEdits.name(context, shortcut) }
+            ClickablePreference(
+                label = if (shown) "Disable $name" else "Enable $name",
+                onClick = {
+                    ShortcutEdits.setShown(context, shortcut, !shown)
+                    changes++
+                },
             )
         }
     }
