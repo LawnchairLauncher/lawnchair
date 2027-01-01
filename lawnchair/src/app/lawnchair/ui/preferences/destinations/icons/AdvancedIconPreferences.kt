@@ -60,6 +60,27 @@ fun AdvancedIconPreferences(
             )
         }
 
+        PreferenceGroup {
+            val makeAdaptive = prefs.makeAdaptiveIcons.getAdapter()
+            SwitchPreference(
+                adapter = makeAdaptive,
+                label = "Make adaptive",
+                description = "Reshape old-style icons like Lawnchair 2.0",
+            )
+            ExpandAndShrink(visible = makeAdaptive.state.value) {
+                SwitchPreference(
+                    adapter = prefs.coloredBackgrounds.getAdapter(),
+                    label = "Colored backgrounds",
+                )
+            }
+            ExpandAndShrink(visible = makeAdaptive.state.value) {
+                SwitchPreference(
+                    adapter = prefs.replaceWhiteBackgrounds.getAdapter(),
+                    label = "Replace white backgrounds",
+                )
+            }
+        }
+
         PreferenceGroup(
             heading = stringResource(R.string.auto_adaptive_icons_label),
             description = stringResource(id = (R.string.adaptive_icon_background_description)),
@@ -70,13 +91,6 @@ fun AdvancedIconPreferences(
                 label = stringResource(id = R.string.reshape_unthemed_icons_title),
                 description = stringResource(id = R.string.reshape_unthemed_icons_description),
             )
-            ExpandAndShrink(visible = wrapAdaptiveIcons.state.value) {
-                SwitchPreference(
-                    adapter = prefs.makeAdaptiveIcons.getAdapter(),
-                    label = "Make adaptive",
-                    description = "Reshape old-style icons like Lawnchair 2.0",
-                )
-            }
             ExpandAndShrink(visible = wrapAdaptiveIcons.state.value) {
                 SliderPreference(
                     label = stringResource(id = R.string.background_lightness_label),
