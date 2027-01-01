@@ -65,6 +65,7 @@ class LawnchairIconProvider @Inject constructor(
 
     private val iconPackProvider = IconPackProvider.INSTANCE.get(context)
     private val overrideRepo = IconOverrideRepository.INSTANCE.get(context)
+    private val dynamicIcons = DynamicSystemIcons(context)
 
     private val iconPack
         get() = iconPackProvider.getIconPack(iconPackPref.get())?.apply { loadBlocking() }
@@ -156,6 +157,9 @@ class LawnchairIconProvider @Inject constructor(
         }
 
         val iconPackIcon = iconPackEntry?.let { iconPackProvider.getDrawable(it, iconDpi, user) }
+        if (iconPackIcon == null) {
+            dynamicIcons.getIcon(packageName)?.let { return it }
+        }
         val systemIcon = super.getIcon(info, appInfo, iconDpi)
         val baseIcon = iconPackIcon ?: systemIcon
 
@@ -242,7 +246,8 @@ class LawnchairIconProvider @Inject constructor(
             "dti=${prefs.drawerThemedIcons.get()}," +
             "fm=${prefs.forceIconMonochrome.get()}," +
             "ptis=$prioritizeThemedIconSource," +
-            "ov=$overrideState"
+            "ov=$overrideState," +
+            "dd=${info?.let { dynamicIcons.state(it.packageName) }.orEmpty()}"
     }
 
     override fun getThemeDataForPackage(packageName: String?): ThemeData? {
@@ -313,6 +318,7 @@ class LawnchairIconProvider @Inject constructor(
             add(super.registerIconChangeListener(callback, handler))
             add(IconPackChangeReceiver(context, handler, callback))
             add(LawniconsChangeReceiver(context, handler))
+            add(dynamicIcons.register(handler) { pkg, user -> callback.onAppIconChanged(pkg, user) })
         }
     }
 
