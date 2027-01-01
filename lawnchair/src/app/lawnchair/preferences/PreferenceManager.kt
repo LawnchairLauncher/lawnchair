@@ -84,6 +84,9 @@ class PreferenceManager @Inject constructor(
     /** Controls how far a motion reading must move toward the gesture threshold. */
     val panToMoveSensitivity = FloatPref("pref_panToMoveSensitivity", 0.5f)
     val wrapAdaptiveIcons = BoolPref("prefs_wrapAdaptive", true)
+
+    /** Style apps the icon pack has no icon for with the pack's own artwork (see IconPack.getFallbackIcon). */
+    val iconPackFallback = BoolPref("pref_iconPackFallback", false)
     val transparentIconBackground = BoolPref("prefs_transparentIconBackground", false)
     val shadowBGIcons = BoolPref("pref_shadowBGIcons", true)
     val addIconToHome = BoolPref("pref_add_icon_to_home", true)

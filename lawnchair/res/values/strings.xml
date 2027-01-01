@@ -339,6 +339,9 @@
     <string name="transparent_background_icons_label">Transparent icon backgrounds</string>
 
     <string name="auto_adaptive_icons_label">Auto-adaptive icons</string>
+    <string name="icon_pack_fallback_label">Use icon pack for all apps</string>
+    <string name="icon_pack_fallback_description">Restyle apps your icon pack doesn\'t cover, using its icon for another part of the same app, or its own background and mask</string>
+    <string name="icon_pack_fallback_unavailable">Not available with themed icons</string>
     <string name="shadow_bg_icons_label">Show shadow behind icons</string>
     <string name="background_lightness_label">Background lightness</string>
     <string name="adaptive_icon_background_description">Use 100% background lightness for white</string>

@@ -7,8 +7,16 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Resources
 import android.content.res.XmlResourceParser
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.drawable.Drawable
+import android.util.DisplayMetrics
 import android.util.Xml
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.drawable.toBitmap
+import androidx.core.graphics.withTranslation
 import app.lawnchair.icons.ClockMetadata
 import app.lawnchair.icons.ExtendedBitmapDrawable
 import app.lawnchair.icons.picker.IconEntry
@@ -17,6 +25,8 @@ import app.lawnchair.icons.picker.IconPickerItem
 import app.lawnchair.icons.picker.IconType
 import com.android.launcher3.R
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -33,7 +43,19 @@ class CustomIconPack(context: Context, packPackageName: String) : IconPack(conte
     private val clockMap = mutableMapOf<ComponentName, IconEntry>()
     private val clockMetas = mutableMapOf<IconEntry, ClockMetadata>()
 
-    private val idCache = mutableMapOf<String, Int>()
+    // One icon per app package, for apps whose exact launcher component the pack doesn't list.
+    // A package whose components use different icons maps to null: there's no telling which applies.
+    private val packageMap = mutableMapOf<String, IconEntry?>()
+
+    // Fallback artwork for apps the pack has no icon for (appfilter's iconback / iconmask /
+    // iconupon / scale).
+    private var fallbackBack: String? = null
+    private var fallbackMask: String? = null
+    private var fallbackUpon: String? = null
+    private var fallbackScale = 1f
+
+    // Read from the model and icon cache threads as well as the icon picker.
+    private val idCache = ConcurrentHashMap<String, Int>()
 
     override val label = context.packageManager.let { pm ->
         pm.getApplicationInfo(packPackageName, 0).loadLabel(pm).toString()
@@ -46,6 +68,8 @@ class CustomIconPack(context: Context, packPackageName: String) : IconPack(conte
     override fun getIcon(componentName: ComponentName) = componentMap[componentName]
     override fun getCalendar(componentName: ComponentName) = calendarMap[componentName]
     override fun getClock(entry: IconEntry) = clockMetas[entry]
+    override fun getIconForPackage(packageName: String) = packageMap[packageName]
+    override val hasFallbackArtwork get() = fallbackBack != null || fallbackMask != null || fallbackUpon != null
 
     override fun getCalendars(): MutableSet<ComponentName> = calendarMap.keys
     override fun getClocks(): MutableSet<ComponentName> = clockMap.keys
@@ -62,6 +86,62 @@ class CustomIconPack(context: Context, packPackageName: String) : IconPack(conte
         } catch (_: Resources.NotFoundException) {
             null
         }
+    }
+
+    override fun getFallbackIcon(icon: Drawable, iconDpi: Int): Drawable? {
+        val back = fallbackBack?.let { getFallbackDrawable(it, iconDpi) }
+        val mask = fallbackMask?.let { getFallbackDrawable(it, iconDpi) }
+        val upon = fallbackUpon?.let { getFallbackDrawable(it, iconDpi) }
+        val layers = listOfNotNull(back, mask, upon)
+        if (layers.isEmpty()) return null
+        // The pack's artwork size, capped so an oversized backplate can't blow up memory; packs
+        // with only shape/colour drawables (no intrinsic size) get a size for the icon's density.
+        val size = (
+            layers.maxOf { maxOf(it.intrinsicWidth, it.intrinsicHeight) }.takeIf { it > 0 }
+                ?: (FALLBACK_ICON_SIZE_DP * iconDpi / DisplayMetrics.DENSITY_DEFAULT)
+            )
+            .coerceIn(MIN_FALLBACK_ICON_SIZE, MAX_FALLBACK_ICON_SIZE)
+
+        val bitmap = createBitmap(size, size)
+        val canvas = Canvas(bitmap)
+        back?.drawFullSize(canvas, size)
+
+        // The app's own icon, scaled down, with the mask cut out of it. In appfilter's convention
+        // the mask's opaque pixels mark what to remove (as in ADW, Nova and Lawnchair v2).
+        val iconLayer = createBitmap(size, size)
+        val iconCanvas = Canvas(iconLayer)
+        val iconSize = (size * fallbackScale).roundToInt()
+        val inset = (size - iconSize) / 2
+        // Bounds at 0,0 plus a translation: framework adaptive icons draw wrongly with offset bounds.
+        icon.setBounds(0, 0, iconSize, iconSize)
+        iconCanvas.withTranslation(inset.toFloat(), inset.toFloat()) { icon.draw(this) }
+        if (mask != null) {
+            val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT)
+            }
+            iconCanvas.drawBitmap(mask.toBitmap(size, size), 0f, 0f, maskPaint)
+        }
+        canvas.drawBitmap(iconLayer, 0f, 0f, null)
+        iconLayer.recycle()
+
+        upon?.drawFullSize(canvas, size)
+        // Flagged as an icon pack icon, so it's sized and left unshaped exactly like the pack's own.
+        return ExtendedBitmapDrawable(packResources, bitmap, true)
+    }
+
+    private fun getFallbackDrawable(name: String, iconDpi: Int): Drawable? {
+        val id = getDrawableId(name)
+        if (id == 0) return null
+        return try {
+            packResources.getDrawableForDensity(id, iconDpi, null)
+        } catch (_: Resources.NotFoundException) {
+            null
+        }
+    }
+
+    private fun Drawable.drawFullSize(canvas: Canvas, size: Int) {
+        setBounds(0, 0, size, size)
+        draw(canvas)
     }
 
     fun createFromExternalPicker(icon: Intent.ShortcutIconResource): IconPickerItem? {
@@ -96,10 +176,21 @@ class CustomIconPack(context: Context, packPackageName: String) : IconPack(conte
                                 if (isCalendar) {
                                     calendarMap[parsed] = IconEntry(packPackageName, drawableName, IconType.Calendar)
                                 } else {
-                                    componentMap[parsed] = IconEntry(packPackageName, drawableName, IconType.Normal)
+                                    val entry = IconEntry(packPackageName, drawableName, IconType.Normal)
+                                    componentMap[parsed] = entry
                                 }
                             }
                         }
+                    }
+
+                    "iconback" -> fallbackBack = parseXml["img1"] ?: fallbackBack
+
+                    "iconmask" -> fallbackMask = parseXml["img1"] ?: fallbackMask
+
+                    "iconupon" -> fallbackUpon = parseXml["img1"] ?: fallbackUpon
+
+                    "scale" -> parseXml["factor"]?.toFloatOrNull()?.takeIf { it.isFinite() }?.let {
+                        fallbackScale = it.coerceIn(0.1f, 1f)
                     }
 
                     "dynamic-clock" -> {
@@ -124,6 +215,14 @@ class CustomIconPack(context: Context, packPackageName: String) : IconPack(conte
                     clockMap[componentName] = iconEntry
                 }
             }
+            // Index the final mappings by app: an app whose listed activities all use one icon gets
+            // it for any activity; one with different icons is ambiguous (null).
+            componentMap.entries
+                .groupBy({ it.key.packageName }, { it.value })
+                .forEach { (packageName, entries) ->
+                    val first = entries.first()
+                    packageMap[packageName] = first.takeIf { entries.all { it.name == first.name } }
+                }
         } catch (e: PackageManager.NameNotFoundException) {
             e.printStackTrace()
         } catch (e: XmlPullParserException) {
@@ -203,3 +302,10 @@ class CustomIconPack(context: Context, packPackageName: String) : IconPack(conte
 }
 
 private operator fun XmlPullParser.get(key: String): String? = this.getAttributeValue(null, key)
+
+/** Fallback icon size (dp) when the pack's fallback artwork has no intrinsic size. */
+private const val FALLBACK_ICON_SIZE_DP = 64
+
+/** Bounds for the fallback icon bitmap size, in pixels. */
+private const val MIN_FALLBACK_ICON_SIZE = 48
+private const val MAX_FALLBACK_ICON_SIZE = 512
