@@ -8,9 +8,11 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.text.layoutDirection
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
+import androidx.core.view.updatePaddingRelative
 import app.lawnchair.smartspace.model.SmartspaceAction
 import app.lawnchair.smartspace.model.SmartspaceTarget
 import app.lawnchair.smartspace.model.hasIntent
@@ -31,24 +33,56 @@ class BcSmartspaceCard @JvmOverloads constructor(
     private var iconTintColor = 0
     private var nextAlarmImageView: ImageView? = null
     private var nextAlarmTextView: TextView? = null
+    private var subtitleGroup: ViewGroup? = null
     private var subtitleTextView: TextView? = null
     private lateinit var target: SmartspaceTarget
     private var titleTextView: TextView? = null
     private var topPadding = 0
+    private var topPaddingSpace: View? = null
+    private var usesCardTopPadding = false
     private var usePageIndicatorUi = false
 
     override fun onFinishInflate() {
         super.onFinishInflate()
         dateView = findViewById(R.id.date)
         titleTextView = findViewById(R.id.title_text)
+        subtitleGroup = findViewById(R.id.smartspace_subtitle_group)
         subtitleTextView = findViewById(R.id.subtitle_text)
         baseActionIconSubtitleView = findViewById(R.id.base_action_icon_subtitle)
         extrasGroup = findViewById(R.id.smartspace_extras_group)
         topPadding = paddingTop
+        usesCardTopPadding = paddingTop > 0
+        topPaddingSpace = findViewById(R.id.top_padding)
         extrasGroup?.let {
             dndImageView = it.findViewById(R.id.dnd_icon)
             nextAlarmImageView = it.findViewById(R.id.alarm_icon)
             nextAlarmTextView = it.findViewById(R.id.alarm_text)
+        }
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        syncSpacingDimensions()
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    private fun syncSpacingDimensions() {
+        // Launcher handles orientation changes without re-inflating smartspace cards, so refresh
+        // orientation-specific padding and margins from the active resources.
+        val res = context.resources
+        val topPaddingPx = res.getDimensionPixelSize(R.dimen.enhanced_smartspace_padding_top)
+        if (usesCardTopPadding && paddingTop != topPaddingPx) {
+            topPadding = topPaddingPx
+            updatePaddingRelative(top = topPaddingPx)
+        }
+        val spaceLp = topPaddingSpace?.layoutParams as? ConstraintLayout.LayoutParams
+        if (spaceLp != null && spaceLp.matchConstraintMaxHeight != topPaddingPx) {
+            spaceLp.matchConstraintMaxHeight = topPaddingPx
+        }
+        val subtitleMarginPx =
+            res.getDimensionPixelSize(R.dimen.enhanced_smartspace_subtitle_margin_top)
+        val subtitleLp = subtitleGroup?.layoutParams as? MarginLayoutParams
+        if (subtitleLp != null && subtitleLp.topMargin != subtitleMarginPx) {
+            subtitleLp.topMargin = subtitleMarginPx
         }
     }
 

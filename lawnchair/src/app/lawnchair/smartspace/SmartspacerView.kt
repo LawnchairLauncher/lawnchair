@@ -2,10 +2,14 @@ package app.lawnchair.smartspace
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Rect
 import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.View
+import android.view.View.MeasureSpec.EXACTLY
+import android.view.View.MeasureSpec.makeMeasureSpec
+import androidx.core.view.updatePaddingRelative
 import androidx.viewpager.widget.ViewPager
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.launcher
@@ -18,16 +22,19 @@ import com.android.launcher3.logging.StatsLogManager
 import com.android.launcher3.views.OptionsPopupView
 import com.kieronquinn.app.smartspacer.sdk.client.R as SmartspacerR
 import com.kieronquinn.app.smartspacer.sdk.client.views.BcSmartspaceView
+import com.kieronquinn.app.smartspacer.sdk.client.views.PageIndicator
 import com.kieronquinn.app.smartspacer.sdk.client.views.popup.Popup
 import com.kieronquinn.app.smartspacer.sdk.client.views.popup.PopupFactory
 import com.kieronquinn.app.smartspacer.sdk.model.SmartspaceConfig
 import com.kieronquinn.app.smartspacer.sdk.model.SmartspaceTarget
 import com.kieronquinn.app.smartspacer.sdk.model.UiSurface
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 
 class SmartspacerView(context: Context, attrs: AttributeSet?) : BcSmartspaceView(context, attrs) {
     private lateinit var viewPager: ViewPager
+    private lateinit var indicator: PageIndicator
     private val prefs2 = PreferenceManager2.getInstance(context)
     private val coroutineScope = CoroutineScope(Dispatchers.Default)
     private var targetCount = 5
@@ -73,7 +80,69 @@ class SmartspacerView(context: Context, attrs: AttributeSet?) : BcSmartspaceView
     override fun onFinishInflate() {
         super.onFinishInflate()
         viewPager = findViewById<ViewPager>(SmartspacerR.id.smartspace_card_pager)!!
-        viewPager.setLayoutParams(LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.UNSPECIFIED_GRAVITY))
+        indicator = findViewById<PageIndicator>(SmartspacerR.id.smartspace_page_indicator)!!
+        val smartspaceHeight = resources.getDimensionPixelSize(R.dimen.smartspace_height)
+        viewPager.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, smartspaceHeight)
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val baseHeight = resources.getDimensionPixelSize(R.dimen.smartspace_height)
+        val smartspaceHeight = resolveSmartspaceHeight(baseHeight)
+        syncChildDimensions(smartspaceHeight)
+        val availableHeight = MeasureSpec.getSize(heightMeasureSpec)
+        if (smartspaceHeight > baseHeight && availableHeight in 1 until smartspaceHeight) {
+            val scale = availableHeight.toFloat() / smartspaceHeight.toFloat()
+            val width = (MeasureSpec.getSize(widthMeasureSpec).toFloat() / scale).roundToInt()
+            // Measure at >= baseHeight so the SDK's onMeasure takes its unscaled branch before
+            // applying the font-scale-adjusted downscale here.
+            super.onMeasure(
+                makeMeasureSpec(width, EXACTLY),
+                makeMeasureSpec(smartspaceHeight, EXACTLY),
+            )
+            scaleX = scale
+            scaleY = scale
+            pivotX = 0f
+            pivotY = smartspaceHeight.toFloat() / 2f
+            return
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    private fun resolveSmartspaceHeight(baseHeight: Int): Int {
+        val config = resources.configuration
+        if (config.orientation != Configuration.ORIENTATION_LANDSCAPE ||
+            config.smallestScreenWidthDp >= 600 ||
+            config.fontScale <= 1f
+        ) {
+            return baseHeight
+        }
+        return (baseHeight * config.fontScale).roundToInt()
+    }
+
+    private fun syncChildDimensions(smartspaceHeight: Int) {
+        if (::viewPager.isInitialized) {
+            if (viewPager.layoutParams.height != smartspaceHeight) {
+                viewPager.layoutParams.height = smartspaceHeight
+            }
+            val subtitleMargin = resources.getDimensionPixelSize(R.dimen.smartspace_page_space)
+            for (i in 0 until viewPager.childCount) {
+                val page = viewPager.getChildAt(i)
+                val subtitle = page.findViewById<View>(SmartspacerR.id.smartspace_page_template_basic_subtitle)
+                    ?: page.findViewById<View>(SmartspacerR.id.smartspace_page_subtitle_and_action)
+                    ?: continue
+                val subtitleLp = subtitle.layoutParams as? MarginLayoutParams
+                if (subtitleLp != null && subtitleLp.topMargin != subtitleMargin) {
+                    subtitleLp.topMargin = subtitleMargin
+                }
+            }
+        }
+        if (::indicator.isInitialized) {
+            val indicatorPadding =
+                resources.getDimensionPixelSize(R.dimen.page_indicator_padding_top_bottom)
+            if (indicator.paddingTop != indicatorPadding || indicator.paddingBottom != indicatorPadding) {
+                indicator.updatePaddingRelative(top = indicatorPadding, bottom = indicatorPadding)
+            }
+        }
     }
 
     override val config = SmartspaceConfig(

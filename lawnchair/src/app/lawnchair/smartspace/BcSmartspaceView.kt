@@ -5,12 +5,14 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
 import android.content.Context
+import android.content.res.Configuration
 import android.util.AttributeSet
 import android.view.View
 import android.view.View.MeasureSpec.EXACTLY
 import android.view.View.MeasureSpec.makeMeasureSpec
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.core.view.updatePaddingRelative
 import androidx.viewpager.widget.ViewPager
 import app.lawnchair.smartspace.model.SmartspaceTarget
 import app.lawnchair.smartspace.provider.SmartspaceProvider
@@ -75,8 +77,8 @@ class BcSmartspaceView @JvmOverloads constructor(
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val height = MeasureSpec.getSize(heightMeasureSpec)
-        val smartspaceHeight =
-            context.resources.getDimensionPixelSize(R.dimen.enhanced_smartspace_height)
+        val smartspaceHeight = resolveSmartspaceHeight()
+        syncChildDimensions(smartspaceHeight)
         if (height <= 0 || height >= smartspaceHeight) {
             super.onMeasure(widthMeasureSpec, heightMeasureSpec)
             scaleX = 1f
@@ -94,6 +96,34 @@ class BcSmartspaceView @JvmOverloads constructor(
         scaleY = scale
         pivotX = 0f
         pivotY = smartspaceHeight.toFloat() / 2f
+    }
+
+    private fun resolveSmartspaceHeight(): Int {
+        val res = context.resources
+        val baseHeight = res.getDimensionPixelSize(R.dimen.enhanced_smartspace_height)
+        val config = res.configuration
+        if (config.orientation != Configuration.ORIENTATION_LANDSCAPE ||
+            config.smallestScreenWidthDp >= 600 ||
+            config.fontScale <= 1f
+        ) {
+            return baseHeight
+        }
+        // Compact landscape height is specified in dp, so scale it with fontScale when accessibility
+        // font scaling enlarges text beyond the baseline layout.
+        return (baseHeight * config.fontScale).roundToInt()
+    }
+
+    private fun syncChildDimensions(smartspaceHeight: Int) {
+        if (::viewPager.isInitialized && viewPager.layoutParams.height != smartspaceHeight) {
+            viewPager.layoutParams.height = smartspaceHeight
+        }
+        if (::indicator.isInitialized) {
+            val indicatorPadding =
+                context.resources.getDimensionPixelSize(R.dimen.page_indicator_padding_top_bottom)
+            if (indicator.paddingTop != indicatorPadding || indicator.paddingBottom != indicatorPadding) {
+                indicator.updatePaddingRelative(top = indicatorPadding, bottom = indicatorPadding)
+            }
+        }
     }
 
     override fun setOnLongClickListener(l: OnLongClickListener?) {
