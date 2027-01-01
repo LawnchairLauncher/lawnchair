@@ -131,6 +131,7 @@ fun PreferencesDashboard(
         }
 
         val deckLayout = prefs2.deckLayout.getAdapter()
+        SettingsSearch(onNavigate, showAppDrawer = !deckLayout.state.value) {
         PreferenceGroup {
             PreferenceCategory(
                 label = stringResource(R.string.general_label),
@@ -243,6 +244,7 @@ fun PreferencesDashboard(
                 onNavigate = { onNavigate(About) },
                 isSelected = currentRoute is About,
             )
+        }
         }
     }
 }
