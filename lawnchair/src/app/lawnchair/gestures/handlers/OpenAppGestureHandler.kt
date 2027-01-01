@@ -37,7 +37,22 @@ class OpenAppGestureHandler(
                 }
             }
 
-            is OpenAppTarget.Shortcut -> Unit
+            is OpenAppTarget.Shortcut -> {
+                // LC: start the chosen app shortcut (e.g. a specific chat). Only the
+                // default launcher may do this, which Lawnchair is while a gesture fires.
+                try {
+                    launcher.getSystemService<LauncherApps>()?.startShortcut(
+                        target.packageName,
+                        target.id,
+                        null,
+                        null,
+                        target.user,
+                    )
+                } catch (e: Exception) {
+                    Log.w("OpenAppGestureHandler", "Could not start shortcut ${target.id}", e)
+                    Toast.makeText(launcher, R.string.gesture_shortcut_unavailable, Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 }
