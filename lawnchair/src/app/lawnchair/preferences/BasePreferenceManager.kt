@@ -22,6 +22,7 @@ import androidx.core.content.edit
 import app.lawnchair.font.FontCache
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.LauncherPrefs
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArraySet
 import org.json.JSONObject
 
@@ -337,7 +338,7 @@ sealed class BasePreferenceManager(private val context: Context) : SharedPrefere
     ) : BasePref<Map<K, V>>(key, primaryListener) {
 
         override val defaultValue = mapOf<K, V>()
-        private val valueMap = mutableMapOf<K, V>()
+        private val valueMap = ConcurrentHashMap<K, V>()
 
         init {
             val obj = JSONObject(sp.getString(key, "{}")!!)
