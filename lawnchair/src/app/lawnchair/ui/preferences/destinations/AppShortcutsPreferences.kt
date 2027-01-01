@@ -6,10 +6,14 @@ import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
 import android.os.Process
 import android.os.UserHandle
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -35,7 +39,6 @@ import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
 import app.lawnchair.ui.preferences.components.layout.PreferenceTemplate
 import app.lawnchair.ui.preferences.components.reorderable.ReorderableDragHandle
 import app.lawnchair.ui.preferences.components.reorderable.ReorderablePreferenceGroup
-import app.lawnchair.ui.preferences.components.reorderable.ReorderableSwitchPreference
 import app.lawnchair.ui.preferences.navigation.AppShortcuts
 
 @Composable
@@ -170,58 +173,49 @@ private fun AppDetail(app: ComponentName, user: UserHandle, onReset: () -> Unit)
         )
     }
 
-    key(home) {
+    key(home, changes) {
         ReorderablePreferenceGroup(
             label = "Hold a handle and drag to reorder",
-            items = order,
+            items = order.filter { id -> byId[id]?.let { ShortcutEdits.isShown(context, it) } == true },
             defaultList = defaults,
             onOrderChange = { new ->
-                order = new
-                ShortcutEdits.saveOrder(context, new.mapNotNull { byId[it] })
+                order = new + order.filterNot { it in new }
+                ShortcutEdits.saveOrder(context, order.mapNotNull { byId[it] })
             },
         ) { id, _, _ ->
             val shortcut = byId[id] ?: return@ReorderablePreferenceGroup
             val interactionSource = remember { MutableInteractionSource() }
-            ReorderableSwitchPreference(
-                label = remember(changes, id) { ShortcutEdits.name(context, shortcut) },
-                description = null,
-                checked = remember(changes, id) { ShortcutEdits.isShown(context, shortcut) },
-                onCheckedChange = {
-                    ShortcutEdits.setShown(context, shortcut, it)
-                    changes++
-                },
-                dragHandle = {
+            PreferenceTemplate(
+                title = { Text(remember(changes, id) { ShortcutEdits.name(context, shortcut) }) },
+                startWidget = {
                     ReorderableDragHandle(
                         scope = this,
                         interactionSource = interactionSource,
                         isDraggable = true,
                     )
                 },
-                enabled = on,
-                interactionSource = interactionSource,
+                endWidget = {
+                    TextButton(
+                        onClick = {
+                            ShortcutEdits.setShown(context, shortcut, false)
+                            changes++
+                        },
+                        enabled = on,
+                        shape = CircleShape,
+                        border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
+                        contentPadding = PaddingValues(0.dp),
+                        modifier = Modifier.size(28.dp),
+                    ) { Text("\u2212") }
+                },
             )
         }
     }
 
     PreferenceGroup(heading = "Rename") {
-        order.mapNotNull { byId[it] }.forEach { shortcut ->
+        order.mapNotNull { byId[it] }.filter { ShortcutEdits.isShown(context, it) }.forEach { shortcut ->
             ClickablePreference(
                 label = remember(changes, shortcut.id) { ShortcutEdits.name(context, shortcut) },
                 onClick = { renaming = shortcut },
-            )
-        }
-    }
-
-    PreferenceGroup(heading = "Disable") {
-        order.mapNotNull { byId[it] }.forEach { shortcut ->
-            val shown = remember(changes, shortcut.id) { ShortcutEdits.isShown(context, shortcut) }
-            val name = remember(changes, shortcut.id) { ShortcutEdits.name(context, shortcut) }
-            ClickablePreference(
-                label = if (shown) "Disable $name" else "Enable $name",
-                onClick = {
-                    ShortcutEdits.setShown(context, shortcut, !shown)
-                    changes++
-                },
             )
         }
     }
