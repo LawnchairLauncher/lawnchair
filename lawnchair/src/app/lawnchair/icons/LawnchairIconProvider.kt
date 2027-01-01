@@ -157,7 +157,7 @@ class LawnchairIconProvider @Inject constructor(
         }
 
         val iconPackIcon = iconPackEntry?.let { iconPackProvider.getDrawable(it, iconDpi, user) }
-        if (iconPackIcon == null) {
+        if (iconPackIcon == null && packageName != mCalendar.packageName) {
             dynamicIcons.getIcon(packageName)?.let { return it }
         }
         val systemIcon = super.getIcon(info, appInfo, iconDpi)

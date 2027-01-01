@@ -5,17 +5,27 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.UserHandle
 import android.os.UserManager
 import com.android.launcher3.util.SafeCloseable
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 /**
- * Live date icons for any app that ships one image per day and declares them
- * with the "<package>.dynamic_icons" manifest entry. Only the app's own artwork
- * is used; every other app keeps its normal icon.
+ * Draws live Xiaomi Clock and Calendar icons, and shows the daily artwork of any
+ * app that declares it with the "<package>.dynamic_icons" manifest entry.
  */
 class DynamicSystemIcons(private val context: Context) {
 
@@ -31,7 +41,56 @@ class DynamicSystemIcons(private val context: Context) {
 
     private fun today() = Calendar.getInstance().get(Calendar.DAY_OF_MONTH)
 
+    private val xiaomiClock = "com.android.deskclock"
+    private val xiaomiCalendars = setOf("com.xiaomi.calendar", "com.android.calendar")
+
+    private fun draw(background: Int, block: Canvas.(Paint) -> Unit): Drawable {
+        val bitmap = Bitmap.createBitmap(432, 432, Bitmap.Config.ARGB_8888)
+        Canvas(bitmap).block(Paint(Paint.ANTI_ALIAS_FLAG))
+        return AdaptiveIconDrawable(
+            ColorDrawable(background),
+            BitmapDrawable(context.resources, bitmap),
+        )
+    }
+
+    // Matches the still icon shipped in Xiaomi's Clock: dark dial, white and red hands.
+    private fun xiaomiClockIcon() = draw(Color.rgb(236, 236, 236)) { paint ->
+        paint.color = Color.rgb(35, 35, 35)
+        drawCircle(216f, 216f, 108f, paint)
+        paint.color = Color.rgb(53, 53, 53)
+        drawCircle(216f, 216f, 97f, paint)
+        paint.strokeCap = Paint.Cap.ROUND
+
+        fun hand(degrees: Float, length: Float, width: Float, color: Int) {
+            save()
+            rotate(degrees, 216f, 216f)
+            paint.color = color
+            paint.strokeWidth = width
+            drawLine(216f, 216f, 216f, 216f - length, paint)
+            restore()
+        }
+
+        val now = Calendar.getInstance()
+        val minute = now.get(Calendar.MINUTE)
+        hand((now.get(Calendar.HOUR) + minute / 60f) * 30f, 58f, 8f, Color.WHITE)
+        hand(minute * 6f, 78f, 4f, Color.rgb(240, 70, 70))
+    }
+
+    private fun xiaomiCalendarIcon() = draw(Color.WHITE) { paint ->
+        paint.textAlign = Paint.Align.CENTER
+        paint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        val now = Date()
+        paint.color = Color.rgb(240, 70, 70)
+        paint.textSize = 54f
+        drawText(SimpleDateFormat("EEE", Locale.getDefault()).format(now), 216f, 160f, paint)
+        paint.color = Color.rgb(35, 35, 35)
+        paint.textSize = 150f
+        drawText(SimpleDateFormat("d", Locale.getDefault()).format(now), 216f, 302f, paint)
+    }
+
     fun getIcon(packageName: String): Drawable? {
+        if (packageName == xiaomiClock) return xiaomiClockIcon()
+        if (packageName in xiaomiCalendars) return xiaomiCalendarIcon()
         val arrayId = dailyIcons(packageName)
         if (arrayId == 0) return null
         return try {
@@ -46,7 +105,12 @@ class DynamicSystemIcons(private val context: Context) {
     }
 
     /** Changes daily so that a cached icon is not reused on a later day. */
-    fun state(packageName: String): String = if (dailyIcons(packageName) != 0) today().toString() else ""
+    fun state(packageName: String): String =
+        if (packageName in xiaomiCalendars || dailyIcons(packageName) != 0) {
+            today().toString()
+        } else {
+            ""
+        }
 
     fun register(handler: Handler, onChanged: (String, UserHandle) -> Unit): SafeCloseable {
         fun refresh() {
@@ -54,17 +118,26 @@ class DynamicSystemIcons(private val context: Context) {
             val packages = packageManager.queryIntentActivities(launcherIntent, 0)
                 .map { it.activityInfo.packageName }
                 .distinct()
-                .filter { dailyIcons(it) != 0 }
+                .filter { it == xiaomiClock || it in xiaomiCalendars || dailyIcons(it) != 0 }
             context.getSystemService(UserManager::class.java).userProfiles.forEach { user ->
                 packages.forEach { onChanged(it, user) }
             }
         }
 
         val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) = refresh()
+            override fun onReceive(context: Context, intent: Intent) {
+                if (intent.action != Intent.ACTION_TIME_TICK) {
+                    refresh()
+                    return
+                }
+                context.getSystemService(UserManager::class.java).userProfiles.forEach {
+                    onChanged(xiaomiClock, it)
+                }
+            }
         }
         val filter = IntentFilter(Intent.ACTION_DATE_CHANGED).apply {
             addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIME_TICK)
             addAction(Intent.ACTION_TIMEZONE_CHANGED)
         }
         context.registerReceiver(receiver, filter, null, handler)
