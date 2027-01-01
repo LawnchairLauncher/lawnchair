@@ -1,0 +1,49 @@
+name: Apply changes
+
+on:
+  push:
+    branches: [Shortcut-edit]
+    paths: [.github/workflows/apply-changes.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Turn Edit shortcuts off by default
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+
+          path = pathlib.Path("lawnchair/src/app/lawnchair/ui/popup/AppMenuItems.kt")
+          text = path.read_text()
+
+          def swap(pattern, new, done):
+              global text
+              if done in text:
+                  return
+              text, count = re.subn(pattern, lambda m: new, text)
+              if count != 1:
+                  raise SystemExit(f"Expected one match for {pattern!r}, found {count}")
+
+          swap(r'getBoolean\("\$screen:\$id",\s*true\)',
+               'getBoolean("$screen:$id", id != "action_edit_shortcuts")',
+               'id != "action_edit_shortcuts"')
+          swap(r'order\.forEach \{ enabled\[it\] = true \}',
+               'order.forEach { enabled[it] = AppMenuItems.isOn(context, screen, it) }',
+               'enabled[it] = AppMenuItems.isOn(')
+          swap(r'Turn every item on and restore the original order\?',
+               'Restore the default items and order?',
+               'Restore the default items and order?')
+          path.write_text(text)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add lawnchair/src/app/lawnchair/ui/popup/AppMenuItems.kt
+          git diff --cached --quiet && exit 0
+          git commit -m "Turn Edit shortcuts off by default"
+          git pull --rebase
+          git push
