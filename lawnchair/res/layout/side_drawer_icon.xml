@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An app's icon in a side drawer row: a launcher icon, so a long-press shows the app's options
+     and drags it like the app drawer does. Its own label is hidden; the row shows the name. -->
+<com.android.launcher3.BubbleTextView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:launcher="http://schemas.android.com/apk/res-auto"
+    style="@style/BaseIcon"
+    android:layout_width="@dimen/side_drawer_icon_size"
+    android:layout_height="@dimen/side_drawer_icon_size"
+    android:importantForAccessibility="no"
+    launcher:iconDisplay="search_result_small"
+    launcher:iconSizeOverride="@dimen/side_drawer_icon_size"
+    launcher:layoutHorizontal="true" />

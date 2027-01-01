@@ -74,6 +74,9 @@ class LawnchairShortcutActivity : ComponentActivity() {
                             @Suppress("DEPRECATION")
                             val resultReceiver = intent.getParcelableExtra<ResultReceiver>(EXTRA_RESULT_RECEIVER)
                             CreateActionsScreen(
+                                // With a result receiver, an action is picked for an app icon
+                                // gesture rather than for a new shortcut.
+                                forShortcut = resultReceiver == null,
                                 onSelect = {
                                     if (resultReceiver != null) {
                                         val bundle = Bundle().apply {

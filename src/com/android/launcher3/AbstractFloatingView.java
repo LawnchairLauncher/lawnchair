@@ -79,6 +79,7 @@ public abstract class AbstractFloatingView extends LinearLayout implements Touch
             TYPE_PIN_IME_POPUP,
             TYPE_ONE_GRID_MIGRATION_EDU,
             TYPE_NUDGE,
+            TYPE_SIDE_DRAWER,
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface FloatingViewType {}
@@ -113,6 +114,9 @@ public abstract class AbstractFloatingView extends LinearLayout implements Touch
     // Custom compose popups
     public static final int TYPE_COMPOSE_VIEW = 1 << 25;
 
+    // Lawnchair: the side drawer, an app list opened by an edge swipe (app.lawnchair.sidedrawer.SideDrawer)
+    public static final int TYPE_SIDE_DRAWER = 1 << 26;
+
     public static final int TYPE_ALL = TYPE_FOLDER | TYPE_ACTION_POPUP
             | TYPE_WIDGETS_BOTTOM_SHEET | TYPE_WIDGET_RESIZE_FRAME | TYPE_WIDGETS_FULL_SHEET
             | TYPE_ON_BOARD_POPUP | TYPE_DISCOVERY_BOUNCE | TYPE_TASK_MENU
@@ -121,7 +125,7 @@ public abstract class AbstractFloatingView extends LinearLayout implements Touch
             | TYPE_TASKBAR_EDUCATION_DIALOG | TYPE_TASKBAR_ALL_APPS | TYPE_OPTIONS_POPUP_DIALOG
             | TYPE_ADD_TO_HOME_CONFIRMATION | TYPE_TASKBAR_OVERLAY_PROXY
             | TYPE_TASKBAR_PINNING_POPUP | TYPE_PIN_IME_POPUP | TYPE_ONE_GRID_MIGRATION_EDU
-            | TYPE_NUDGE | TYPE_COMPOSE_VIEW;
+            | TYPE_NUDGE | TYPE_COMPOSE_VIEW | TYPE_SIDE_DRAWER;
 
     // Type of popups which should be kept open during launcher rebind
     public static final int TYPE_REBIND_SAFE = TYPE_WIDGETS_FULL_SHEET
@@ -139,7 +143,8 @@ public abstract class AbstractFloatingView extends LinearLayout implements Touch
     // These view all have particular operation associated with swipe down interaction.
     public static final int TYPE_STATUS_BAR_SWIPE_DOWN_DISALLOW = TYPE_WIDGETS_BOTTOM_SHEET |
             TYPE_WIDGETS_FULL_SHEET | TYPE_WIDGET_RESIZE_FRAME | TYPE_ON_BOARD_POPUP |
-            TYPE_DISCOVERY_BOUNCE | TYPE_TASK_MENU | TYPE_DRAG_DROP_POPUP | TYPE_COMPOSE_VIEW;
+            TYPE_DISCOVERY_BOUNCE | TYPE_TASK_MENU | TYPE_DRAG_DROP_POPUP | TYPE_COMPOSE_VIEW
+            | TYPE_SIDE_DRAWER;
 
     // Floating views that are exclusive to the taskbar overlay window.
     public static final int TYPE_TASKBAR_OVERLAYS =
