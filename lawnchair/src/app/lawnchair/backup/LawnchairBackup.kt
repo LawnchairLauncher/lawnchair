@@ -625,15 +625,16 @@ class LawnchairBackup(
                                 wallpaperBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
                             }
                         }
+                        // The layout database and settings only go into a backup that includes them, so a
+                        // wallpaper-only backup holds just the wallpaper.
                         if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
                             out.putNextEntry(ZipEntry(SCREENSHOT_FILE_NAME))
                             screenshotBitmap.compress(Bitmap.CompressFormat.PNG, 85, out)
-                        }
-
-                        getFiles(context, forRestore = false).entries.forEach {
-                            if (!it.value.exists()) return@forEach
-                            out.putNextEntry(ZipEntry(it.key))
-                            it.value.inputStream().use { input -> input.copyTo(out) }
+                            getFiles(context, forRestore = false).entries.forEach {
+                                if (!it.value.exists()) return@forEach
+                                out.putNextEntry(ZipEntry(it.key))
+                                it.value.inputStream().use { input -> input.copyTo(out) }
+                            }
                         }
                     }
                 }
