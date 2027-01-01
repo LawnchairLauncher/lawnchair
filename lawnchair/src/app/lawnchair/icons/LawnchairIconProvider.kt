@@ -161,7 +161,11 @@ class LawnchairIconProvider @Inject constructor(
             dynamicIcons.getIcon(packageName)?.let { return it }
         }
         val systemIcon = super.getIcon(info, appInfo, iconDpi)
-        val baseIcon = iconPackIcon ?: LegacyIconWrapper.wrap(context, systemIcon)
+        val baseIcon = iconPackIcon ?: if (prefs.wrapAdaptiveIcons.get() && prefs.makeAdaptiveIcons.get()) {
+            LegacyIconWrapper.wrap(context, systemIcon)
+        } else {
+            systemIcon
+        }
 
         if (prefs.forceIconMonochrome.get() && baseIcon !is ClockDrawableWrapper) {
             return iconPackIcon?.let {
@@ -247,7 +251,7 @@ class LawnchairIconProvider @Inject constructor(
             "fm=${prefs.forceIconMonochrome.get()}," +
             "ptis=$prioritizeThemedIconSource," +
             "ov=$overrideState," +
-            "dd=${info?.let { dynamicIcons.state(it.packageName) }.orEmpty()},lw=1"
+            "dd=${info?.let { dynamicIcons.state(it.packageName) }.orEmpty()},mk=${prefs.makeAdaptiveIcons.get()}"
     }
 
     override fun getThemeDataForPackage(packageName: String?): ThemeData? {

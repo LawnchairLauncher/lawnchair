@@ -71,6 +71,13 @@ fun AdvancedIconPreferences(
                 description = stringResource(id = R.string.reshape_unthemed_icons_description),
             )
             ExpandAndShrink(visible = wrapAdaptiveIcons.state.value) {
+                SwitchPreference(
+                    adapter = prefs.makeAdaptiveIcons.getAdapter(),
+                    label = "Make adaptive",
+                    description = "Reshape old-style icons like Lawnchair 2.0",
+                )
+            }
+            ExpandAndShrink(visible = wrapAdaptiveIcons.state.value) {
                 SliderPreference(
                     label = stringResource(id = R.string.background_lightness_label),
                     adapter = prefs.coloredBackgroundLightness.getAdapter(),
