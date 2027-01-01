@@ -11,7 +11,7 @@ data object Iceraven : QsbSearchProvider(
     themedIcon = R.drawable.ic_iceraven_tinted,
     themingMethod = ThemingMethod.TINT,
     packageName = "io.github.forkmaintainers.iceraven",
-    action = "org.mozilla.fenix.OPEN_TAB",
+    action = Intent.ACTION_MAIN,
     className = "org.mozilla.fenix.IntentReceiverActivity",
     website = "https://github.com/fork-maintainers/iceraven-browser/releases/latest",
     type = QsbSearchProviderType.APP,

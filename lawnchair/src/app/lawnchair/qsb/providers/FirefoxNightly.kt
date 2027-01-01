@@ -11,7 +11,7 @@ data object FirefoxNightly : QsbSearchProvider(
     themedIcon = R.drawable.ic_firefox_tinted,
     themingMethod = ThemingMethod.TINT,
     packageName = "org.mozilla.fenix",
-    action = "org.mozilla.fenix.OPEN_TAB",
+    action = Intent.ACTION_MAIN,
     className = "org.mozilla.fenix.IntentReceiverActivity",
     website = "https://play.google.com/store/apps/details?id=org.mozilla.fenix",
     type = QsbSearchProviderType.APP,
