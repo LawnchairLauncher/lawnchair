@@ -333,11 +333,16 @@ sealed class IconShape {
         1f,
     )
 
-    object Teardrop : SimpleCornerBased(
-        key = "teardrop",
-        IconCornerShape.arc,
-        .3f,
-    )
+    object Teardrop :
+        CornerBased(
+            key = "teardrop",
+            IconCornerShape.arc,
+            IconCornerShape.arc,
+            IconCornerShape.arc,
+            IconCornerShape.arc,
+            1f, 1f, 1f, .3f,
+        ),
+        DefaultShapes
 
     object Cylinder : SimpleCornerBased(
         key = "cylinder",
