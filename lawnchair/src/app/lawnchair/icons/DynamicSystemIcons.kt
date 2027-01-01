@@ -36,12 +36,11 @@ class DynamicSystemIcons(private val context: Context) {
     }
     private val clocks by lazy { systemPackages(Intent(AlarmClock.ACTION_SHOW_ALARMS)) }
 
-    private fun systemPackages(intent: Intent): Set<String> =
-        context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
-            .map { it.activityInfo }
-            .filter { it.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0 }
-            .map { it.packageName }
-            .toSet() - google
+    private fun systemPackages(intent: Intent): Set<String> = context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+        .map { it.activityInfo }
+        .filter { it.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0 }
+        .map { it.packageName }
+        .toSet() - google
 
     fun getIcon(packageName: String): Drawable? = when (packageName) {
         in calendars -> drawCalendar()
