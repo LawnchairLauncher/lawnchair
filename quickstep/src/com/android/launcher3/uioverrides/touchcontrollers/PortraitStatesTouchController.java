@@ -58,8 +58,10 @@ public class PortraitStatesTouchController extends AbstractStateChangeTouchContr
 
     @Override
     protected boolean canInterceptTouch(MotionEvent ev) {
-        // Lawnchair: Icon Swipe Gestures (For vertical up gestures)
-        if (mLauncher.getWorkspace() != null && mLauncher.getDragLayer() != null) {
+        // Lawnchair: Icon Swipe Gestures (For vertical up gestures). Only on the home screen: the
+        // icons are still in place behind the app drawer, where they must not block its swipes.
+        if (mLauncher.isInState(NORMAL) && mLauncher.getWorkspace() != null
+                && mLauncher.getDragLayer() != null) {
             float[] coord = new float[]{ev.getX(), ev.getY()};
             mLauncher.getDragLayer().mapCoordInSelfToDescendant(mLauncher.getWorkspace(), coord);
                 if (mLauncher.getWorkspace()
@@ -69,7 +71,7 @@ public class PortraitStatesTouchController extends AbstractStateChangeTouchContr
         }
         // Lawnchair: same as above, but for icons docked in the hotseat (e.g. a cover-mode
         // folder), which isn't a Workspace descendant.
-        if (mLauncher.getHotseat() != null
+        if (mLauncher.isInState(NORMAL) && mLauncher.getHotseat() != null
                 && mLauncher.getHotseat().isTouchOnIconWithSwipeGesture(ev.getX(), ev.getY(), true)) {
             return false;
         }
