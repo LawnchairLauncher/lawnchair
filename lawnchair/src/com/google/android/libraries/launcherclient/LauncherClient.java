@@ -9,6 +9,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Point;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Handler.Callback;
@@ -22,6 +23,7 @@ import android.view.WindowManager;
 import android.view.WindowManager.LayoutParams;
 
 import androidx.annotation.NonNull;
+import androidx.core.os.BundleCompat;
 
 import app.lawnchair.FeedBridge;
 import app.lawnchair.FeedBridge.BridgeInfo;
@@ -39,6 +41,10 @@ public class LauncherClient {
     public final BroadcastReceiver googleInstallListener = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
+            if (intent != null && intent.getData() != null) {
+                FeedBridge.refreshSignature(context, intent.getData().getSchemeSpecificPart());
+            }
+            loadApiVersion(context);
             reconnect();
         }
     };
@@ -83,6 +89,32 @@ public class LauncherClient {
             Message.obtain(mUIHandler, 4, i, 0).sendToTarget();
         }
 
+        /**
+         * {@link FeedRelay} handling for patched providers (Android 17 QPR2). Parsing only; policy
+         * lives in the scroll callback's {@link ILaunchIntentRelayCallback} implementation.
+         */
+        @Override
+        public boolean onTransact(int code, android.os.Parcel data, android.os.Parcel reply, int flags)
+                throws android.os.RemoteException {
+            if (code == FeedRelay.TRANSACTION_LAUNCH_INTENT_RELAY) {
+                data.enforceInterface(ILauncherOverlayCallback.DESCRIPTOR);
+                Bundle payload = data.readBundle(getClass().getClassLoader());
+                Intent intent = payload != null
+                        ? BundleCompat.getParcelable(payload, FeedRelay.KEY_INTENT, Intent.class)
+                        : null;
+                LauncherClient client = mClient;
+                boolean launched = intent != null && client != null
+                        && client.mScrollCallback instanceof ILaunchIntentRelayCallback
+                        && ((ILaunchIntentRelayCallback) client.mScrollCallback).onLaunchIntentRelay(intent);
+                if (reply != null) {
+                    reply.writeNoException();
+                    reply.writeInt(launched ? 1 : 0);
+                }
+                return true;
+            }
+            return super.onTransact(code, data, reply, flags);
+        }
+
         @Override
         public boolean handleMessage(@NonNull Message message) {
             if (mClient == null) {
@@ -122,7 +154,8 @@ public class LauncherClient {
     public LauncherClient(Activity activity, IScrollCallback scrollCallback, StaticInteger flags) {
         mActivity = activity;
         mScrollCallback = scrollCallback;
-        mBaseService = new BaseClientService(activity, Context.BIND_AUTO_CREATE | Context.BIND_IMPORTANT);
+        mBaseService = new BaseClientService(activity, Context.BIND_AUTO_CREATE | Context.BIND_IMPORTANT
+                | (Build.VERSION.SDK_INT >= 34 ? Context.BIND_ALLOW_ACTIVITY_STARTS : 0));
         mFlags = flags.mData;
 
         mLauncherService = LauncherClientService.getInstance(activity);
@@ -130,9 +163,16 @@ public class LauncherClient {
         mOverlay = mLauncherService.mOverlay;
 
         IntentFilter intentFilter = new IntentFilter(Intent.ACTION_PACKAGE_ADDED);
+        intentFilter.addAction(Intent.ACTION_PACKAGE_REPLACED);
         intentFilter.addDataScheme("package");
         intentFilter.addDataSchemeSpecificPart("com.google.android.googlequicksearchbox", 0);
+        for (String pkg : FeedBridge.dynamicWhitelistPackages) {
+            intentFilter.addDataSchemeSpecificPart(pkg, 0);
+        }
         mActivity.registerReceiver(googleInstallListener, intentFilter);
+        // The signature cache outlives this activity's install receiver, so a provider reinstalled
+        // with a new key would stay trusted under its old certificate for this client.
+        FeedBridge.refreshSignatures(activity);
 
         if (apiVersion <= 0) {
             loadApiVersion(activity);
@@ -199,9 +239,7 @@ public class LauncherClient {
     }
 
     public final void onStart() {
-        Log.i("FEED", "1");
         if (!mDestroyed) {
-            Log.i("FEED", "2");
             mLauncherService.setStopped(false);
             connect();
             mActivityState |= 1;
@@ -434,9 +472,23 @@ public class LauncherClient {
     }
 
     private static void loadApiVersion(Context context) {
-        ResolveInfo resolveService = context.getPackageManager().resolveService(getIntent(context, false), PackageManager.GET_META_DATA);
-        apiVersion = resolveService == null || resolveService.serviceInfo.metaData == null ?
-                1 :
-                resolveService.serviceInfo.metaData.getInt("service.api.version", 1);
+        boolean useBridge = FeedBridge.useBridge(context);
+        int version = readApiVersion(context, getIntent(context, useBridge), 0);
+        if (useBridge && version == 0) {
+            // Transparent bridges declare no service.api.version and forward to the stock overlay;
+            // keep reading the backend's, or API-gated calls silently take the legacy path. Direct
+            // providers such as ReVanced GSA declare their own metadata.
+            version = readApiVersion(context, getIntent(context, false), 1);
+        }
+        apiVersion = version == 0 ? 1 : version;
+    }
+
+    private static int readApiVersion(Context context, Intent intent, int defaultValue) {
+        ResolveInfo resolveService = context.getPackageManager()
+                .resolveService(intent, PackageManager.GET_META_DATA);
+        if (resolveService == null || resolveService.serviceInfo.metaData == null) {
+            return defaultValue;
+        }
+        return resolveService.serviceInfo.metaData.getInt("service.api.version", defaultValue);
     }
 }
