@@ -509,6 +509,10 @@
     <string name="smartspace_calendar_gregorian">Gregorian</string>
     <string name="smartspace_calendar_persian">Persian</string>
     <string name="smartspace_calendar_lunar">Lunar</string>
+    <string name="smartspace_calendar_jewish">Jewish</string>
+    <string name="smartspace_jewish_language">Jewish calendar language</string>
+    <string name="smartspace_jewish_language_english">English</string>
+    <string name="smartspace_jewish_language_hebrew">Hebrew</string>
 
     <string name="generic_smartspace_concatenated_desc">%1$s, %2$s</string>
     <string name="smartspace_icu_date_pattern_gregorian_wday_month_day_no_year" translatable="false">EEEMMMd</string>
@@ -519,6 +523,7 @@
     <string name="smartspace_icu_date_pattern_persian_time" translatable="false">HH:mm</string>
     <string name="smartspace_icu_date_pattern_persian_time_12h" translatable="false">h:mm a</string>
     <string name="smartspace_icu_date_pattern_persian_date" translatable="false">"d MMMM، "</string>
+    <string name="smartspace_icu_date_pattern_jewish_date" translatable="false">" d MMMM"</string>
 
     <!-- Battery labels -->
     <string name="smartspace_battery_fast_charging">Fast charging</string>
