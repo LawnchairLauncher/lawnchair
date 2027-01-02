@@ -43,8 +43,7 @@ object LegacyIconWrapper {
         source.getPixels(pixels, 0, width, 0, 0, width, height)
         val main = mainColor(pixels)
         var background = main?.takeIf { colored } ?: Color.WHITE
-        // Slightly oversized so that soft edges and rounded corners are cropped away.
-        var scale = if (tile) 1.14f else 0.72f
+        var fill = tile
         if (tile && main != null) background = main
 
         val whiteTile = tile && isWhite(source.getPixel(x, height / 2))
@@ -52,13 +51,19 @@ object LegacyIconWrapper {
             background = lighten(main)
             if (whiteTile) {
                 source = clearWhite(source)
-                scale = 0.9f
+                fill = false
             }
         } else if (whiteTile) {
             background = Color.WHITE
         }
 
-        val scaled = VISIBLE * scale / maxOf(source.width, source.height)
+        // Values from Lawnchair 2.0: a tile fills the visible area (0.4667 * 1.44 of the
+        // canvas), other icons are sized by their area and shrunk to 0.4667 of the canvas.
+        val scaled = if (fill) {
+            VISIBLE * 1.008f / minOf(source.width, source.height)
+        } else {
+            VISIBLE * 0.7f * areaScale(source) / maxOf(source.width, source.height)
+        }
         val w = source.width * scaled
         val h = source.height * scaled
         val foreground = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
@@ -69,6 +74,16 @@ object LegacyIconWrapper {
             ColorDrawable(background),
             BitmapDrawable(context.resources, foreground),
         )
+    }
+
+    /** Approximates Launcher3's IconNormalizer: denser shapes are drawn a little smaller. */
+    private fun areaScale(bitmap: Bitmap): Float {
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        val side = maxOf(bitmap.width, bitmap.height).toFloat()
+        val area = pixels.count { Color.alpha(it) > 40 } / (side * side)
+        if (area <= 0f) return 1f
+        return kotlin.math.sqrt(0.655f / area).coerceAtMost(1f)
     }
 
     private fun draw(drawable: Drawable, bitmap: Bitmap) {

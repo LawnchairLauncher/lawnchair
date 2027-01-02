@@ -256,7 +256,7 @@ class LawnchairIconProvider @Inject constructor(
             "fm=${prefs.forceIconMonochrome.get()}," +
             "ptis=$prioritizeThemedIconSource," +
             "ov=$overrideState," +
-            "dd=${info?.let { dynamicIcons.state(it.packageName) }.orEmpty()},mk=${prefs.makeAdaptiveIcons.get()},cb=${prefs.coloredBackgrounds.get()},rw=${prefs.replaceWhiteBackgrounds.get()},v=2"
+            "dd=${info?.let { dynamicIcons.state(it.packageName) }.orEmpty()},mk=${prefs.makeAdaptiveIcons.get()},cb=${prefs.coloredBackgrounds.get()},rw=${prefs.replaceWhiteBackgrounds.get()},v=3"
     }
 
     override fun getThemeDataForPackage(packageName: String?): ThemeData? {
