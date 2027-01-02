@@ -52,6 +52,7 @@ import app.lawnchair.root.RootNotAvailableException
 import app.lawnchair.theme.ThemeProvider
 import app.lawnchair.theme.blur.ContentBackdrop
 import app.lawnchair.theme.blur.HomeBackdrop
+import app.lawnchair.theme.color.ColorMode
 import app.lawnchair.ui.popup.LauncherOptionsPopup
 import app.lawnchair.ui.popup.LawnchairShortcut
 import app.lawnchair.util.FileAccessManager
@@ -266,8 +267,13 @@ class LawnchairLauncher : QuickstepLauncher() {
             QuickStepContract.sCustomCornerRadius = it.toFloat()
         }
         val isWorkspaceDarkText = Themes.getAttrBoolean(this, R.attr.isWorkspaceDarkText)
-        preferenceManager2.darkStatusBar.onEach(launchIn = lifecycleScope) { darkStatusBar ->
-            systemUiController?.updateUiState(UI_STATE_BASE_WINDOW, isWorkspaceDarkText || darkStatusBar)
+        preferenceManager2.statusBarIconMode.onEach(launchIn = lifecycleScope) { mode ->
+            val useDarkIcons = when (mode) {
+                ColorMode.LIGHT -> false
+                ColorMode.DARK -> true
+                ColorMode.AUTO -> isWorkspaceDarkText
+            }
+            systemUiController?.updateUiState(UI_STATE_BASE_WINDOW, useDarkIcons)
         }
         preferenceManager2.backPressGestureHandler.onEach(launchIn = lifecycleScope) { handler ->
             hasBackGesture = handler !is GestureHandlerConfig.NoOp
