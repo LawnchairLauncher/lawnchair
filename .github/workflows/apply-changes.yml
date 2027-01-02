@@ -1,0 +1,124 @@
+name: Apply changes
+
+on:
+  push:
+    branches: [Shortcut-edit]
+    paths: [.github/workflows/apply-changes.yml]
+
+permissions: {}
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Commit changes one by one
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 - <<'PY'
+          import base64, pathlib, re, subprocess
+          R = pathlib.Path("lawnchair/src/app/lawnchair")
+          cache = pathlib.Path("src/com/android/launcher3/icons/CacheableShortcutInfo.kt")
+          provider = R / "icons/LawnchairIconProvider.kt"
+          edits = R / "ui/popup/ShortcutEdits.kt"
+          screen = R / "ui/preferences/destinations/AppShortcutsPreferences.kt"
+
+          def code(data):
+              return base64.b64decode(data).decode()
+
+          def between(text, start, end, new):
+              a = text.find(start)
+              z = text.find(end, a + 1) if end else len(text)
+              if a < 0 or z < 0:
+                  raise SystemExit(f"Could not find {start!r}")
+              return text[:a] + new + text[z:]
+
+          def commit(message, *paths):
+              subprocess.run(["git", "add", *map(str, paths)], check=True)
+              if subprocess.run(["git", "diff", "--cached", "--quiet"]).returncode:
+                  subprocess.run(["git", "commit", "-m", message], check=True)
+
+          # 1. Shortcut icons
+          text = cache.read_text()
+          if "LegacyIconWrapper" not in text:
+              text, n = re.subn(r"\?\.let \{ d ->\n(\s*)li\.createBadgedIconBitmap\(\n(\s*)d,",
+                  lambda m: "?.let { raw ->\n" + m[1] + "val prefs = PreferenceManager.getInstance(context)\n"
+                  + m[1] + "val d = if (prefs.makeAdaptiveIcons.get()) {\n"
+                  + m[1] + "    LegacyIconWrapper.wrap(\n"
+                  + m[1] + "        context,\n" + m[1] + "        raw,\n"
+                  + m[1] + "        prefs.coloredBackgrounds.get(),\n"
+                  + m[1] + "        prefs.replaceWhiteBackgrounds.get(),\n"
+                  + m[1] + "    )\n" + m[1] + "} else {\n" + m[1] + "    raw\n" + m[1] + "}\n"
+                  + m[1] + "li.createBadgedIconBitmap(\n" + m[2] + "d,", text)
+              if n != 1:
+                  raise SystemExit("Shortcut icon code not found")
+              ours = "import app.lawnchair.icons.LegacyIconWrapper\nimport app.lawnchair.preferences.PreferenceManager\n"
+              first = re.search(r"^import com\.", text, re.M)
+              if not first:
+                  raise SystemExit("Import block not found")
+              text = text[:first.start()] + ours + text[first.start():]
+              cache.write_text(text)
+              text = provider.read_text()
+              text, n = re.subn(r",v=(\d+)", lambda m: ",v=" + str(int(m[1]) + 1), text)
+              if n != 1:
+                  raise SystemExit("Cache marker not found")
+              provider.write_text(text)
+          commit("Reshape shortcut icons too", cache, provider)
+
+          # 2. App shortcuts keep their slots
+          text = edits.read_text()
+          if "val (extra, own)" not in text:
+              text = between(text, "        if (shown.none { position(c, it)", "    /** Applies the user's order. */", code("ICAgICAgICB2YWwgY3VzdG9tID0gc2hvd24uYW55IHsgcG9zaXRpb24oYywgaXQpICE9IEludC5NQVhfVkFMVUUgfQogICAgICAgIHZhbCBzb3J0ZWQgPSBpZiAoY3VzdG9tKSBvcmRlcmVkKGMsIHNob3duLnNvcnRlZEJ5IHsgaXQucmFuayB9KSBlbHNlIHNob3duCiAgICAgICAgdmFsIChleHRyYSwgb3duKSA9IHNvcnRlZC5wYXJ0aXRpb24geyBpc0hvbWVTY3JlZW5Pbmx5KGl0KSB9CiAgICAgICAgaWYgKCFjdXN0b20gJiYgZXh0cmEuaXNFbXB0eSgpKSByZXR1cm4gc2hvd24KICAgICAgICAvLyBUaGUgYXBwJ3Mgb3duIHNob3J0Y3V0cyB0YWtlIHRoZSBzbG90cyBmaXJzdDsgaG9tZSBzY3JlZW4gb25lcyBvbmx5IGZpbGwgd2hhdCBpcyBsZWZ0LgogICAgICAgIHZhbCBkZWZhdWx0cyA9IGlmIChjdXN0b20pIG93bi50YWtlKFNMT1RTKSBlbHNlIG93bgogICAgICAgIHZhbCBrZWVwID0gZGVmYXVsdHMgKyBleHRyYS50YWtlKChTTE9UUyAtIGRlZmF1bHRzLnNpemUpLmNvZXJjZUF0TGVhc3QoMCkpCiAgICAgICAgcmV0dXJuIGlmIChjdXN0b20pIG9yZGVyZWQoYywga2VlcCkgZWxzZSBrZWVwCiAgICB9Cgo="))
+              edits.write_text(text)
+          commit("Keep app shortcuts ahead of home screen ones", edits)
+
+          # 3. Hold to drag in the popup
+          text = edits.read_text()
+          if "val arm = Runnable" not in text:
+              text = between(text, "        var startY = 0f\n", "    /** The slot under the dragged row", code("ICAgICAgICB2YXIgc3RhcnRZID0gMGYKICAgICAgICB2YXIgcmVhZHkgPSBmYWxzZQogICAgICAgIHZhbCBhcm0gPSBSdW5uYWJsZSB7CiAgICAgICAgICAgIHJlYWR5ID0gdHJ1ZQogICAgICAgICAgICBoYW5kbGUucGVyZm9ybUhhcHRpY0ZlZWRiYWNrKGFuZHJvaWQudmlldy5IYXB0aWNGZWVkYmFja0NvbnN0YW50cy5MT05HX1BSRVNTKQogICAgICAgICAgICByb3cucmVxdWVzdERpc2FsbG93SW50ZXJjZXB0VG91Y2hFdmVudCh0cnVlKQogICAgICAgICAgICBsaWZ0KHJvdywgdHJ1ZSkKICAgICAgICB9CiAgICAgICAgaGFuZGxlLnNldE9uVG91Y2hMaXN0ZW5lciB7IF8sIGV2ZW50IC0+CiAgICAgICAgICAgIHdoZW4gKGV2ZW50LmFjdGlvbk1hc2tlZCkgewogICAgICAgICAgICAgICAgTW90aW9uRXZlbnQuQUNUSU9OX0RPV04gLT4gewogICAgICAgICAgICAgICAgICAgIHN0YXJ0WSA9IGV2ZW50LnJhd1kKICAgICAgICAgICAgICAgICAgICByZWFkeSA9IGZhbHNlCiAgICAgICAgICAgICAgICAgICAgaGFuZGxlLnBvc3REZWxheWVkKGFybSwgYW5kcm9pZC52aWV3LlZpZXdDb25maWd1cmF0aW9uLmdldExvbmdQcmVzc1RpbWVvdXQoKS50b0xvbmcoKSkKICAgICAgICAgICAgICAgIH0KCiAgICAgICAgICAgICAgICBNb3Rpb25FdmVudC5BQ1RJT05fTU9WRSAtPiBpZiAocmVhZHkpIHsKICAgICAgICAgICAgICAgICAgICAvLyBTdG9wcyBhdCB0aGUgZmlyc3QgYW5kIGxhc3Qgcm93cyBzbyBpdCBjYW4ndCBsZWF2ZSB0aGUgcG9wdXAuCiAgICAgICAgICAgICAgICAgICAgdmFsIHRvcHMgPSBkZWVwUm93cyhyb3cucGFyZW50IGFzIFZpZXdHcm91cCkubWFwIHsgaXQudG9wIH0KICAgICAgICAgICAgICAgICAgICByb3cudHJhbnNsYXRpb25ZID0gKGV2ZW50LnJhd1kgLSBzdGFydFkpLmNvZXJjZUluKAogICAgICAgICAgICAgICAgICAgICAgICAoKHRvcHMubWluT3JOdWxsKCkgPzogcm93LnRvcCkgLSByb3cudG9wKS50b0Zsb2F0KCksCiAgICAgICAgICAgICAgICAgICAgICAgICgodG9wcy5tYXhPck51bGwoKSA/OiByb3cudG9wKSAtIHJvdy50b3ApLnRvRmxvYXQoKSwKICAgICAgICAgICAgICAgICAgICApCiAgICAgICAgICAgICAgICAgICAgbWFrZVJvb20ocm93KQogICAgICAgICAgICAgICAgfSBlbHNlIGlmIChrb3RsaW4ubWF0aC5hYnMoZXZlbnQucmF3WSAtIHN0YXJ0WSkgPiA4ICogZHApIHsKICAgICAgICAgICAgICAgICAgICBoYW5kbGUucmVtb3ZlQ2FsbGJhY2tzKGFybSkKICAgICAgICAgICAgICAgIH0KCiAgICAgICAgICAgICAgICBNb3Rpb25FdmVudC5BQ1RJT05fVVAsIE1vdGlvbkV2ZW50LkFDVElPTl9DQU5DRUwgLT4gewogICAgICAgICAgICAgICAgICAgIGhhbmRsZS5yZW1vdmVDYWxsYmFja3MoYXJtKQogICAgICAgICAgICAgICAgICAgIGlmIChyZWFkeSkgZHJvcChyb3csIGluZm8uYHBhY2thZ2VgLCBpbmZvLnVzZXJIYW5kbGUpCiAgICAgICAgICAgICAgICAgICAgcmVhZHkgPSBmYWxzZQogICAgICAgICAgICAgICAgfQogICAgICAgICAgICB9CiAgICAgICAgICAgIHRydWUKICAgICAgICB9CiAgICB9Cgo="))
+              edits.write_text(text)
+          commit("Hold the handle with haptic feedback before reordering", edits)
+
+          # 4. Toggles and preview
+          text = screen.read_text()
+          if "ShortcutPreview" not in text:
+              text = between(text, "@Composable\nprivate fun AppDetail(", None, code("QENvbXBvc2FibGUKcHJpdmF0ZSBmdW4gQXBwRGV0YWlsKGFwcDogQ29tcG9uZW50TmFtZSwgdXNlcjogVXNlckhhbmRsZSwgb25SZXNldDogKCkgLT4gVW5pdCkgewogICAgdmFsIGNvbnRleHQgPSBMb2NhbENvbnRleHQuY3VycmVudAogICAgdmFyIGhvbWUgYnkgcmVtZW1iZXIgeyBtdXRhYmxlU3RhdGVPZihTaG9ydGN1dEVkaXRzLmlzSG9tZVNjcmVlbk9uKGNvbnRleHQsIGFwcCwgdXNlcikpIH0KICAgIHZhbCBieUlkID0gcmVtZW1iZXIoaG9tZSkgewogICAgICAgIFNob3J0Y3V0RWRpdHMuc2hvcnRjdXRzKGNvbnRleHQsIGFwcCwgdXNlcikuYXNzb2NpYXRlQnkgeyBpdC5pZCB9CiAgICB9CiAgICB2YXIgb3JkZXIgYnkgcmVtZW1iZXIoaG9tZSkgeyBtdXRhYmxlU3RhdGVPZihieUlkLmtleXMudG9MaXN0KCkpIH0KICAgIHZhbCBkZWZhdWx0cyA9IHJlbWVtYmVyKGhvbWUpIHsgYnlJZC52YWx1ZXMuc29ydGVkQnkgeyBpdC5yYW5rIH0ubWFwIHsgaXQuaWQgfSB9CiAgICB2YXIgb24gYnkgcmVtZW1iZXIgeyBtdXRhYmxlU3RhdGVPZihTaG9ydGN1dEVkaXRzLmlzQXBwT24oY29udGV4dCwgYXBwLCB1c2VyKSkgfQogICAgdmFyIGNoYW5nZXMgYnkgcmVtZW1iZXIgeyBtdXRhYmxlSW50U3RhdGVPZigwKSB9CiAgICB2YXIgcmVuYW1pbmcgYnkgcmVtZW1iZXIgeyBtdXRhYmxlU3RhdGVPZjxTaG9ydGN1dEluZm8/PihudWxsKSB9CgogICAgQ29sdW1uIHsKICAgICAgICBQcmVmZXJlbmNlR3JvdXBIZWFkaW5nKHN0cmluZ1Jlc291cmNlKFIuc3RyaW5nLnByZXZpZXdfbGFiZWwpKQogICAgICAgIFNob3J0Y3V0UHJldmlldyhvcmRlci5tYXBOb3ROdWxsIHsgYnlJZFtpdF0gfSwgb24sIGNoYW5nZXMpCiAgICB9CgogICAgUHJlZmVyZW5jZUdyb3VwIHsKICAgICAgICBTd2l0Y2hQcmVmZXJlbmNlKAogICAgICAgICAgICBjaGVja2VkID0gb24sCiAgICAgICAgICAgIG9uQ2hlY2tlZENoYW5nZSA9IHsKICAgICAgICAgICAgICAgIG9uID0gaXQKICAgICAgICAgICAgICAgIFNob3J0Y3V0RWRpdHMuc2V0QXBwT24oY29udGV4dCwgYXBwLCB1c2VyLCBpdCkKICAgICAgICAgICAgfSwKICAgICAgICAgICAgbGFiZWwgPSAiU2hvdyBzaG9ydGN1dHMgZm9yIHRoaXMgYXBwIiwKICAgICAgICApCiAgICAgICAgU3dpdGNoUHJlZmVyZW5jZSgKICAgICAgICAgICAgY2hlY2tlZCA9IGhvbWUsCiAgICAgICAgICAgIG9uQ2hlY2tlZENoYW5nZSA9IHsKICAgICAgICAgICAgICAgIFNob3J0Y3V0RWRpdHMuc2V0SG9tZVNjcmVlbk9uKGNvbnRleHQsIGFwcCwgdXNlciwgaXQpCiAgICAgICAgICAgICAgICBob21lID0gaXQKICAgICAgICAgICAgfSwKICAgICAgICAgICAgbGFiZWwgPSAiSW5jbHVkZSBob21lIHNjcmVlbiBzaG9ydGN1dHMiLAogICAgICAgICkKICAgIH0KCiAgICBrZXkoaG9tZSkgewogICAgICAgIFJlb3JkZXJhYmxlUHJlZmVyZW5jZUdyb3VwKAogICAgICAgICAgICBsYWJlbCA9ICJIb2xkIGEgaGFuZGxlIGFuZCBkcmFnIHRvIHJlb3JkZXIiLAogICAgICAgICAgICBpdGVtcyA9IG9yZGVyLAogICAgICAgICAgICBkZWZhdWx0TGlzdCA9IGRlZmF1bHRzLAogICAgICAgICAgICBvbk9yZGVyQ2hhbmdlID0geyBuZXcgLT4KICAgICAgICAgICAgICAgIG9yZGVyID0gbmV3CiAgICAgICAgICAgICAgICBTaG9ydGN1dEVkaXRzLnNhdmVPcmRlcihjb250ZXh0LCBuZXcubWFwTm90TnVsbCB7IGJ5SWRbaXRdIH0pCiAgICAgICAgICAgIH0sCiAgICAgICAgKSB7IGlkLCBfLCBfIC0+CiAgICAgICAgICAgIHZhbCBzaG9ydGN1dCA9IGJ5SWRbaWRdID86IHJldHVybkBSZW9yZGVyYWJsZVByZWZlcmVuY2VHcm91cAogICAgICAgICAgICB2YWwgaW50ZXJhY3Rpb25Tb3VyY2UgPSByZW1lbWJlciB7IE11dGFibGVJbnRlcmFjdGlvblNvdXJjZSgpIH0KICAgICAgICAgICAgUmVvcmRlcmFibGVTd2l0Y2hQcmVmZXJlbmNlKAogICAgICAgICAgICAgICAgbGFiZWwgPSByZW1lbWJlcihjaGFuZ2VzLCBpZCkgeyBTaG9ydGN1dEVkaXRzLm5hbWUoY29udGV4dCwgc2hvcnRjdXQpIH0sCiAgICAgICAgICAgICAgICBkZXNjcmlwdGlvbiA9IG51bGwsCiAgICAgICAgICAgICAgICBjaGVja2VkID0gcmVtZW1iZXIoY2hhbmdlcywgaWQpIHsgU2hvcnRjdXRFZGl0cy5pc1Nob3duKGNvbnRleHQsIHNob3J0Y3V0KSB9LAogICAgICAgICAgICAgICAgb25DaGVja2VkQ2hhbmdlID0gewogICAgICAgICAgICAgICAgICAgIFNob3J0Y3V0RWRpdHMuc2V0U2hvd24oY29udGV4dCwgc2hvcnRjdXQsIGl0KQogICAgICAgICAgICAgICAgICAgIGNoYW5nZXMrKwogICAgICAgICAgICAgICAgfSwKICAgICAgICAgICAgICAgIGRyYWdIYW5kbGUgPSB7CiAgICAgICAgICAgICAgICAgICAgUmVvcmRlcmFibGVEcmFnSGFuZGxlKAogICAgICAgICAgICAgICAgICAgICAgICBzY29wZSA9IHRoaXMsCiAgICAgICAgICAgICAgICAgICAgICAgIGludGVyYWN0aW9uU291cmNlID0gaW50ZXJhY3Rpb25Tb3VyY2UsCiAgICAgICAgICAgICAgICAgICAgICAgIGlzRHJhZ2dhYmxlID0gdHJ1ZSwKICAgICAgICAgICAgICAgICAgICApCiAgICAgICAgICAgICAgICB9LAogICAgICAgICAgICAgICAgZW5hYmxlZCA9IG9uLAogICAgICAgICAgICAgICAgaW50ZXJhY3Rpb25Tb3VyY2UgPSBpbnRlcmFjdGlvblNvdXJjZSwKICAgICAgICAgICAgKQogICAgICAgIH0KICAgIH0KCiAgICBQcmVmZXJlbmNlR3JvdXAoaGVhZGluZyA9ICJSZW5hbWUiKSB7CiAgICAgICAgb3JkZXIubWFwTm90TnVsbCB7IGJ5SWRbaXRdIH0uZm9yRWFjaCB7IHNob3J0Y3V0IC0+CiAgICAgICAgICAgIENsaWNrYWJsZVByZWZlcmVuY2UoCiAgICAgICAgICAgICAgICBsYWJlbCA9IHJlbWVtYmVyKGNoYW5nZXMsIHNob3J0Y3V0LmlkKSB7IFNob3J0Y3V0RWRpdHMubmFtZShjb250ZXh0LCBzaG9ydGN1dCkgfSwKICAgICAgICAgICAgICAgIG9uQ2xpY2sgPSB7IHJlbmFtaW5nID0gc2hvcnRjdXQgfSwKICAgICAgICAgICAgKQogICAgICAgIH0KICAgIH0KCiAgICBQcmVmZXJlbmNlR3JvdXAgewogICAgICAgIENsaWNrYWJsZVByZWZlcmVuY2UoCiAgICAgICAgICAgIGxhYmVsID0gIlJlc2V0IHRvIGRlZmF1bHQiLAogICAgICAgICAgICBjb25maXJtYXRpb25UZXh0ID0gIlJlc3RvcmUgdGhpcyBhcHAncyBzaG9ydGN1dCBvcmRlciwgbmFtZXMgYW5kIHN3aXRjaGVzPyIsCiAgICAgICAgICAgIG9uQ2xpY2sgPSB7CiAgICAgICAgICAgICAgICBTaG9ydGN1dEVkaXRzLnJlc2V0KGNvbnRleHQsIGFwcCwgdXNlcikKICAgICAgICAgICAgICAgIG9uUmVzZXQoKQogICAgICAgICAgICB9LAogICAgICAgICkKICAgIH0KCiAgICByZW5hbWluZz8ubGV0IHsgc2hvcnRjdXQgLT4KICAgICAgICB2YXIgdGV4dCBieSByZW1lbWJlcihzaG9ydGN1dC5pZCkgeyBtdXRhYmxlU3RhdGVPZihTaG9ydGN1dEVkaXRzLm5hbWUoY29udGV4dCwgc2hvcnRjdXQpKSB9CiAgICAgICAgZnVuIHNhdmUodmFsdWU6IFN0cmluZykgewogICAgICAgICAgICBTaG9ydGN1dEVkaXRzLnJlbmFtZShjb250ZXh0LCBzaG9ydGN1dCwgdmFsdWUpCiAgICAgICAgICAgIGNoYW5nZXMrKwogICAgICAgICAgICByZW5hbWluZyA9IG51bGwKICAgICAgICB9CiAgICAgICAgQWxlcnREaWFsb2coCiAgICAgICAgICAgIG9uRGlzbWlzc1JlcXVlc3QgPSB7IHJlbmFtaW5nID0gbnVsbCB9LAogICAgICAgICAgICB0aXRsZSA9IHsgVGV4dCgiUmVuYW1lIikgfSwKICAgICAgICAgICAgdGV4dCA9IHsgT3V0bGluZWRUZXh0RmllbGQodmFsdWUgPSB0ZXh0LCBvblZhbHVlQ2hhbmdlID0geyB0ZXh0ID0gaXQgfSwgc2luZ2xlTGluZSA9IHRydWUpIH0sCiAgICAgICAgICAgIGNvbmZpcm1CdXR0b24gPSB7IFRleHRCdXR0b24ob25DbGljayA9IHsgc2F2ZSh0ZXh0KSB9KSB7IFRleHQoIlNhdmUiKSB9IH0sCiAgICAgICAgICAgIGRpc21pc3NCdXR0b24gPSB7IFRleHRCdXR0b24ob25DbGljayA9IHsgc2F2ZSgiIikgfSkgeyBUZXh0KCJSZXNldCBuYW1lIikgfSB9LAogICAgICAgICkKICAgIH0KfQoKQENvbXBvc2FibGUKcHJpdmF0ZSBmdW4gU2hvcnRjdXRQcmV2aWV3KHNob3J0Y3V0czogTGlzdDxTaG9ydGN1dEluZm8+LCBhcHBPbjogQm9vbGVhbiwgY2hhbmdlczogSW50KSB7CiAgICB2YWwgY29udGV4dCA9IExvY2FsQ29udGV4dC5jdXJyZW50CiAgICAvLyBUaGUgcG9wdXAgaGFzIHJvb20gZm9yIGZvdXIgcm93cy4KICAgIHZhbCB2aXNpYmxlID0gcmVtZW1iZXIoc2hvcnRjdXRzLCBhcHBPbiwgY2hhbmdlcykgewogICAgICAgIGlmIChhcHBPbikgc2hvcnRjdXRzLmZpbHRlciB7IFNob3J0Y3V0RWRpdHMuaXNTaG93bihjb250ZXh0LCBpdCkgfS50YWtlKDQpIGVsc2UgZW1wdHlMaXN0KCkKICAgIH0KICAgIFN1cmZhY2UoCiAgICAgICAgbW9kaWZpZXIgPSBNb2RpZmllcgogICAgICAgICAgICAucGFkZGluZyhob3Jpem9udGFsID0gMTYuZHApCiAgICAgICAgICAgIC5maWxsTWF4V2lkdGgoKQogICAgICAgICAgICAuY2xpcChNYXRlcmlhbFRoZW1lLnNoYXBlcy5sYXJnZSksCiAgICAgICAgY29sb3IgPSBpZiAoaXNTZWxlY3RlZFRoZW1lRGFyaykgewogICAgICAgICAgICBNYXRlcmlhbFRoZW1lLmNvbG9yU2NoZW1lLnN1cmZhY2VDb250YWluZXIKICAgICAgICB9IGVsc2UgewogICAgICAgICAgICBNYXRlcmlhbFRoZW1lLmNvbG9yU2NoZW1lLnN1cmZhY2VEaW0KICAgICAgICB9LAogICAgKSB7CiAgICAgICAgQ29sdW1uKAogICAgICAgICAgICBtb2RpZmllciA9IE1vZGlmaWVyLnBhZGRpbmcoaG9yaXpvbnRhbCA9IDMyLmRwLCB2ZXJ0aWNhbCA9IDE2LmRwKSwKICAgICAgICAgICAgdmVydGljYWxBcnJhbmdlbWVudCA9IEFycmFuZ2VtZW50LnNwYWNlZEJ5KDIuZHApLAogICAgICAgICkgewogICAgICAgICAgICBzaG9ydGN1dHMuZm9yRWFjaCB7IHNob3J0Y3V0IC0+CiAgICAgICAgICAgICAgICBrZXkoc2hvcnRjdXQuaWQpIHsKICAgICAgICAgICAgICAgICAgICB2YWwgaW5kZXggPSB2aXNpYmxlLmluZGV4T2Yoc2hvcnRjdXQpCiAgICAgICAgICAgICAgICAgICAgdmFsIGxhcmdlID0gTWF0ZXJpYWxUaGVtZS5zaGFwZXMubGFyZ2UKICAgICAgICAgICAgICAgICAgICB2YWwgc21hbGwgPSBDb3JuZXJTaXplKDEwKQogICAgICAgICAgICAgICAgICAgIHZhbCBmaXJzdCA9IGluZGV4ID09IDAKICAgICAgICAgICAgICAgICAgICB2YWwgbGFzdCA9IGluZGV4ID09IHZpc2libGUubGFzdEluZGV4CiAgICAgICAgICAgICAgICAgICAgQW5pbWF0ZWRWaXNpYmlsaXR5KGluZGV4ID49IDApIHsKICAgICAgICAgICAgICAgICAgICAgICAgU3VyZmFjZSgKICAgICAgICAgICAgICAgICAgICAgICAgICAgIHNoYXBlID0gUm91bmRlZENvcm5lclNoYXBlKAogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGlmIChmaXJzdCkgbGFyZ2UudG9wU3RhcnQgZWxzZSBzbWFsbCwKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBpZiAoZmlyc3QpIGxhcmdlLnRvcEVuZCBlbHNlIHNtYWxsLAogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIGlmIChsYXN0KSBsYXJnZS5ib3R0b21FbmQgZWxzZSBzbWFsbCwKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICBpZiAobGFzdCkgbGFyZ2UuYm90dG9tU3RhcnQgZWxzZSBzbWFsbCwKICAgICAgICAgICAgICAgICAgICAgICAgICAgICksCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBjb2xvciA9IE1hdGVyaWFsVGhlbWUuY29sb3JTY2hlbWUuc3VyZmFjZUJyaWdodCwKICAgICAgICAgICAgICAgICAgICAgICAgICAgIG1vZGlmaWVyID0gTW9kaWZpZXIud2lkdGhJbihtYXggPSAyNDAuZHApLAogICAgICAgICAgICAgICAgICAgICAgICApIHsKICAgICAgICAgICAgICAgICAgICAgICAgICAgIFNob3J0Y3V0UHJldmlld1JvdyhzaG9ydGN1dCwgY2hhbmdlcykKICAgICAgICAgICAgICAgICAgICAgICAgfQogICAgICAgICAgICAgICAgICAgIH0KICAgICAgICAgICAgICAgIH0KICAgICAgICAgICAgfQogICAgICAgIH0KICAgIH0KfQoKQENvbXBvc2FibGUKcHJpdmF0ZSBmdW4gU2hvcnRjdXRQcmV2aWV3Um93KHNob3J0Y3V0OiBTaG9ydGN1dEluZm8sIGNoYW5nZXM6IEludCkgewogICAgdmFsIGNvbnRleHQgPSBMb2NhbENvbnRleHQuY3VycmVudAogICAgdmFsIGljb24gPSByZW1lbWJlcihzaG9ydGN1dC5pZCkgewogICAgICAgIGNvbnRleHQuZ2V0U3lzdGVtU2VydmljZShMYXVuY2hlckFwcHM6OmNsYXNzLmphdmEpCiAgICAgICAgICAgIC5nZXRTaG9ydGN1dEljb25EcmF3YWJsZShzaG9ydGN1dCwgMCkKICAgICAgICAgICAgPy50b0JpdG1hcCg3MiwgNzIpCiAgICB9CiAgICBSb3coCiAgICAgICAgdmVydGljYWxBbGlnbm1lbnQgPSBBbGlnbm1lbnQuQ2VudGVyVmVydGljYWxseSwKICAgICAgICBtb2RpZmllciA9IE1vZGlmaWVyCiAgICAgICAgICAgIC5wYWRkaW5nKDE2LmRwKQogICAgICAgICAgICAuZmlsbE1heFdpZHRoKCksCiAgICApIHsKICAgICAgICBpZiAoaWNvbiAhPSBudWxsKSBJbWFnZShpY29uLmFzSW1hZ2VCaXRtYXAoKSwgbnVsbCwgTW9kaWZpZXIuc2l6ZSgyNC5kcCkpCiAgICAgICAgU3BhY2VyKE1vZGlmaWVyLndpZHRoKDE2LmRwKSkKICAgICAgICBUZXh0KHJlbWVtYmVyKGNoYW5nZXMsIHNob3J0Y3V0LmlkKSB7IFNob3J0Y3V0RWRpdHMubmFtZShjb250ZXh0LCBzaG9ydGN1dCkgfSkKICAgIH0KfQo="))
+              for name in ["foundation.BorderStroke", "foundation.layout.PaddingValues", "foundation.shape.CircleShape"]:
+                  text = text.replace(f"import androidx.compose.{name}\n", "")
+              extra = [
+                  "androidx.compose.animation.AnimatedVisibility",
+                  "androidx.compose.foundation.layout.Arrangement",
+                  "androidx.compose.foundation.layout.Column",
+                  "androidx.compose.foundation.layout.Row",
+                  "androidx.compose.foundation.layout.Spacer",
+                  "androidx.compose.foundation.layout.fillMaxWidth",
+                  "androidx.compose.foundation.layout.padding",
+                  "androidx.compose.foundation.layout.width",
+                  "androidx.compose.foundation.layout.widthIn",
+                  "androidx.compose.foundation.shape.CornerSize",
+                  "androidx.compose.foundation.shape.RoundedCornerShape",
+                  "androidx.compose.material3.Surface",
+                  "androidx.compose.ui.Alignment",
+                  "androidx.compose.ui.draw.clip",
+                  "androidx.compose.ui.res.stringResource",
+                  "app.lawnchair.ui.preferences.components.layout.PreferenceGroupHeading",
+                  "app.lawnchair.ui.preferences.components.reorderable.ReorderableSwitchPreference",
+                  "app.lawnchair.ui.theme.isSelectedThemeDark",
+                  "com.android.launcher3.R",
+              ]
+              lines = text.split("\n")
+              imports = {l for l in lines if l.startswith("import ")} | {"import " + e for e in extra}
+              first = next(i for i, l in enumerate(lines) if l.startswith("import "))
+              rest = [l for l in lines[first:] if not l.startswith("import ")]
+              screen.write_text("\n".join(lines[:first] + sorted(imports) + rest))
+          commit("Restore shortcut toggles and add a preview", screen)
+          PY
+          git pull --rebase
+          git push "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:Shortcut-edit
