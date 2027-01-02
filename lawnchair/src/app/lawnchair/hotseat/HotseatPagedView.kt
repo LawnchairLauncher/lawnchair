@@ -5,6 +5,7 @@ import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.ViewGroup
+import app.lawnchair.preferences.PreferenceManager
 import com.android.launcher3.CellLayout
 import com.android.launcher3.DeviceProfile
 import com.android.launcher3.PagedView
@@ -32,6 +33,11 @@ class HotseatPagedView @JvmOverloads constructor(
         }
 
     private var onDockPageChangeListener: OnDockPageChangeListener? = null
+
+    /** Index of the page set as default, or of the last page if the dock has fewer pages. */
+    private val defaultPage: Int
+        get() = (PreferenceManager.getInstance(context).dockDefaultPage.get() - 1)
+            .coerceIn(0, maxOf(0, childCount - 1))
 
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -87,11 +93,22 @@ class HotseatPagedView @JvmOverloads constructor(
 
         mPageIndicator?.let {
             it.setMarkersCount(pageCount)
-            it.setActiveMarker(0)
+            it.setActiveMarker(defaultPage)
         }
         applyPageIndicatorVisibility()
-        setCurrentPage(0)
+        setCurrentPage(defaultPage)
         requestLayout()
+    }
+
+    /**
+     * Scrolls to the default page. Returns false if the dock is already on it, or if it is being
+     * dragged, in which case the drag decides where it settles.
+     */
+    fun snapToDefaultPage(): Boolean {
+        val page = defaultPage
+        if (isHandlingTouch || nextPage == page) return false
+        snapToPage(page)
+        return true
     }
 
     fun setOnDockPageChangeListener(listener: OnDockPageChangeListener?) {
