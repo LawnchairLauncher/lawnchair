@@ -149,6 +149,7 @@ sealed class QsbSearchProvider(
             Kagi,
             Cromite,
             Vivaldi,
+            Titanium,
         )
 
         /**
