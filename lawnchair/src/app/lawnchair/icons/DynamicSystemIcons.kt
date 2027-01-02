@@ -76,21 +76,29 @@ class DynamicSystemIcons(private val context: Context) {
         hand(minute * 6f, 78f, 4f, Color.rgb(240, 70, 70))
     }
 
-    private fun xiaomiCalendarIcon() = draw(Color.WHITE) { paint ->
-        paint.textAlign = Paint.Align.CENTER
-        paint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    private fun xiaomiCalendarIcon(packageName: String) = draw(Color.WHITE) { paint ->
+        // Calendar 18 and later uses a new design; earlier versions keep the old one.
+        val version = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
+        val major = Regex("\\d+").find(version)?.value?.toIntOrNull() ?: 0
+        val modern = major >= 18
         val now = Date()
-        paint.color = Color.rgb(240, 70, 70)
-        paint.textSize = 54f
-        drawText(SimpleDateFormat("EEE", Locale.getDefault()).format(now), 216f, 160f, paint)
-        paint.color = Color.rgb(35, 35, 35)
-        paint.textSize = 150f
-        drawText(SimpleDateFormat("d", Locale.getDefault()).format(now), 216f, 302f, paint)
+        paint.textAlign = Paint.Align.CENTER
+
+        paint.typeface = Typeface.create(if (modern) "sans-serif-medium" else "sans-serif", Typeface.NORMAL)
+        paint.color = if (modern) Color.rgb(52, 130, 246) else Color.rgb(51, 51, 51)
+        paint.textSize = if (modern) 62f else 48f
+        val weekday = SimpleDateFormat("EEE", Locale.getDefault()).format(now)
+        drawText(if (modern) weekday.uppercase() else weekday, 216f, 152f, paint)
+
+        paint.typeface = Typeface.create(if (modern) "sans-serif-medium" else "sans-serif-light", Typeface.NORMAL)
+        paint.color = if (modern) Color.rgb(28, 28, 30) else Color.rgb(13, 140, 240)
+        paint.textSize = 172f
+        drawText(SimpleDateFormat("d", Locale.getDefault()).format(now), 216f, 305f, paint)
     }
 
     fun getIcon(packageName: String): Drawable? {
         if (packageName == xiaomiClock) return xiaomiClockIcon()
-        if (packageName in xiaomiCalendars) return xiaomiCalendarIcon()
+        if (packageName in xiaomiCalendars) return xiaomiCalendarIcon(packageName)
         val arrayId = dailyIcons(packageName)
         if (arrayId == 0) return null
         return try {
