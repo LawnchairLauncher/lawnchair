@@ -35,6 +35,12 @@ object FolderCoverMode {
         return folderIcon.mInfo.getContents().firstOrNull() as? WorkspaceItemInfo
     }
 
+    /**
+     * The cover item to open the folder from and close it to, or null to animate the regular
+     * preview. That is also the case if the folder shows a custom icon instead of its cover.
+     */
+    fun getAnimatedCoverItem(folderIcon: FolderIcon): WorkspaceItemInfo? = if (folderIcon.customIconLoaded()) null else getCoverItem(folderIcon)
+
     fun launchCoverApp(view: View, folderIcon: FolderIcon): Boolean {
         val item = getCoverItem(folderIcon) ?: return false
         ItemClickHandler.onClickAppShortcut(view, item, Launcher.getLauncher(view.context))
@@ -90,7 +96,7 @@ object FolderCoverMode {
         yDistance: Float,
         contentEndScale: Float,
     ): CoverCloseMorphData? {
-        val coverItem = getCoverItem(folder.folderIcon) ?: return null
+        val coverItem = getAnimatedCoverItem(folder.folderIcon) ?: return null
         if (folder.content.currentPage != 0) return null
         val coverView =
             folder.getItemsOnPage(0).firstOrNull { it.tag === coverItem } as? BubbleTextView

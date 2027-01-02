@@ -256,11 +256,12 @@ fun CustomizeFolderDialog(
     coverMode: Boolean,
     onTitleChange: (String) -> Unit,
     onCoverModeChange: (Boolean) -> Unit,
+    launchSelectIcon: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     CustomizeDialog(
         icon = icon,
-        launchSelectIcon = null,
+        launchSelectIcon = launchSelectIcon,
         modifier = modifier,
         content = {
             OutlinedTextField(

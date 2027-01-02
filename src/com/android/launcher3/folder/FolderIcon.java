@@ -101,6 +101,7 @@ import java.util.List;
 import java.util.function.Predicate;
 
 import app.lawnchair.gestures.folder.FolderCoverMode;
+import app.lawnchair.gestures.folder.FolderCustomIcon;
 import app.lawnchair.gestures.folder.FolderLongPress;
 
 /**
@@ -586,10 +587,34 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
      * notifications). Otherwise, the folder's aggregate dot, as before.
      */
     public boolean hasDot() {
-        if (mCoverDrawable != null && mCoverItem != null) {
+        if (showsCoverIcon()) {
             return mActivity.getDotInfoForItem(mCoverItem) != null;
         }
         return mDotInfo != null && mDotInfo.hasDot();
+    }
+
+    /**
+     * LC: whether the cover app's icon is shown. A custom icon wins over cover mode once it is
+     * loaded, and then the folder has the dot of all its items, like a normal folder. Until then
+     * (or if it cannot be loaded) the cover app is shown with its own dot.
+     */
+    private boolean showsCoverIcon() {
+        return mCoverDrawable != null && mCoverItem != null && !customIconLoaded();
+    }
+
+    /** LC: whether this folder's custom icon is loaded, so it is drawn in place of the preview. */
+    public boolean customIconLoaded() {
+        return mInfo != null && !isInAppDrawer()
+                && FolderCustomIcon.isLoaded(getContext(), mInfo);
+    }
+
+    /**
+     * LC: draws this folder's custom icon, as {@link #dispatchDraw} does, and returns true, or
+     * returns false when it has none or it is still loading.
+     */
+    public boolean drawCustomIcon(Canvas canvas) {
+        return mInfo != null && !isInAppDrawer()
+                && FolderCustomIcon.draw(this, mInfo, canvas, getFolderIconBounds());
     }
 
     private float getLocalCenterForIndex(int index, int curNumItems, int[] center) {
@@ -665,6 +690,15 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         // would otherwise open with a NaN scale and crash.
         mPreviewItemManager.recomputePreviewDrawingParams();
 
+        // LC: a custom icon picked for this folder replaces its preview, and wins over cover
+        // mode. Folders in the app drawer have their own ids, which can match a home screen
+        // folder's.
+        if (drawCustomIcon(canvas)) {
+            // A custom icon stands for the whole folder, so it has the folder's dot.
+            drawDot(canvas, false);
+            return;
+        }
+
         if (mCoverDrawable != null) {
             drawCoverIcon(canvas);
             drawDot(canvas);
@@ -686,7 +720,23 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         drawDot(canvas);
     }
 
+    private final Rect mFolderIconBounds = new Rect();
+
+    /** LC: the area of an app icon at the position of this folder, top-aligned and centered. */
+    private Rect getFolderIconBounds() {
+        int iconSize = mActivity.getDeviceProfile().iconSizePx;
+        int left = (getWidth() - iconSize) / 2;
+        int top = getPaddingTop();
+        mFolderIconBounds.set(left, top, left + iconSize, top + iconSize);
+        return mFolderIconBounds;
+    }
+
     public void drawDot(Canvas canvas) {
+        drawDot(canvas, showsCoverIcon());
+    }
+
+    /** LC: {@code asCover} draws the dot of the cover app instead of the folder's. */
+    private void drawDot(Canvas canvas, boolean asCover) {
         if (!mForceHideDot && (hasDot() || mDotScale > 0)) {
             Rect iconBounds = mDotParams.iconBounds;
             // FolderIcon draws the icon to be top-aligned (with padding) & horizontally-centered
@@ -696,9 +746,9 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
             iconBounds.top = getPaddingTop();
             iconBounds.bottom = iconBounds.top + iconSize;
 
-            // Lawnchair: in cover mode the icon is already drawn at natural size (see
-            // drawCoverIcon), so the badge shouldn't be scaled up to match the folder plate.
-            if (mCoverDrawable == null) {
+            // Lawnchair: cover and custom icons are drawn at natural size (see drawCoverIcon and
+            // getFolderIconBounds), so the badge shouldn't be scaled to match the folder plate.
+            if (!asCover && !customIconLoaded()) {
                 float iconScale = (float) mBackground.previewSize / iconSize;
                 Utilities.scaleRectAboutCenter(iconBounds, iconScale);
             }
@@ -707,7 +757,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
             mDotParams.scale = Math.max(0, mDotScale - mBackground.getAcceptScaleProgress());
             // Lawnchair: in cover mode, badge with the cover app's own notification count --
             // same as a normal app icon would -- instead of the folder's aggregate count.
-            if (mCoverDrawable != null && mCoverItem != null) {
+            if (asCover && mCoverItem != null) {
                 // The cover icon looks like a normal app icon, so its dot uses the same color
                 // source a normal app icon's dot does (see BubbleTextView#setNonPendingIcon),
                 // not the folder plate's dot color, which doesn't track the same preference.
@@ -951,12 +1001,12 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     }
 
     /**
-     * LC: Glass background for the drag view, or null when glass is off for folders. Cover-mode
-     * folders show only their cover app, without a plate, so they get none either.
+     * LC: Glass background for the drag view, or null when glass is off for folders. Folders
+     * in cover mode or with a custom icon show only that icon, so they get none either.
      */
     @Nullable
     public app.lawnchair.theme.blur.GlassDrawable createGlassDragBackground() {
-        if (mCoverDrawable != null) return null;
+        if (mCoverDrawable != null || customIconLoaded()) return null;
         return mBackground.createGlassDragBackground();
     }
 
@@ -967,6 +1017,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     @Override
     public void drawGlassBackdropContent(@NonNull Canvas canvas) {
         if (!mBackgroundIsVisible) return;
+        if (drawCustomIcon(canvas)) return;
         if (mCoverDrawable != null) {
             drawCoverIcon(canvas);
             return;

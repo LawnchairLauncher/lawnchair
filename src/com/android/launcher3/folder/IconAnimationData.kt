@@ -71,7 +71,7 @@ data class IconAnimationData(
             val layoutRule = folderIcon.layoutRule
 
             // LC-Note: Cover mode
-            val coverItem = FolderCoverMode.getCoverItem(folderIcon)
+            val coverItem = FolderCoverMode.getAnimatedCoverItem(folderIcon)
             val isCoverMode = coverItem != null
             val coverMorphData = folderAnimationData.coverMorphData
 
