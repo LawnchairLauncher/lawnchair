@@ -6,15 +6,24 @@ import android.content.pm.LauncherApps
 import android.content.pm.ShortcutInfo
 import android.os.Process
 import android.os.UserHandle
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,9 +33,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import app.lawnchair.ui.popup.ShortcutEdits
@@ -35,11 +47,15 @@ import app.lawnchair.ui.preferences.LocalNavController
 import app.lawnchair.ui.preferences.components.controls.ClickablePreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
+import app.lawnchair.ui.preferences.components.layout.PreferenceGroupHeading
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
 import app.lawnchair.ui.preferences.components.layout.PreferenceTemplate
 import app.lawnchair.ui.preferences.components.reorderable.ReorderableDragHandle
 import app.lawnchair.ui.preferences.components.reorderable.ReorderablePreferenceGroup
+import app.lawnchair.ui.preferences.components.reorderable.ReorderableSwitchPreference
 import app.lawnchair.ui.preferences.navigation.AppShortcuts
+import app.lawnchair.ui.theme.isSelectedThemeDark
+import com.android.launcher3.R
 
 @Composable
 fun AppShortcutsPreferences(
@@ -154,6 +170,11 @@ private fun AppDetail(app: ComponentName, user: UserHandle, onReset: () -> Unit)
     var changes by remember { mutableIntStateOf(0) }
     var renaming by remember { mutableStateOf<ShortcutInfo?>(null) }
 
+    Column {
+        PreferenceGroupHeading(stringResource(R.string.preview_label))
+        ShortcutPreview(order.mapNotNull { byId[it] }, on, changes)
+    }
+
     PreferenceGroup {
         SwitchPreference(
             checked = on,
@@ -173,46 +194,41 @@ private fun AppDetail(app: ComponentName, user: UserHandle, onReset: () -> Unit)
         )
     }
 
-    key(home, changes) {
+    key(home) {
         ReorderablePreferenceGroup(
             label = "Hold a handle and drag to reorder",
-            items = order.filter { id -> byId[id]?.let { ShortcutEdits.isShown(context, it) } == true },
+            items = order,
             defaultList = defaults,
             onOrderChange = { new ->
-                order = new + order.filterNot { it in new }
-                ShortcutEdits.saveOrder(context, order.mapNotNull { byId[it] })
+                order = new
+                ShortcutEdits.saveOrder(context, new.mapNotNull { byId[it] })
             },
         ) { id, _, _ ->
             val shortcut = byId[id] ?: return@ReorderablePreferenceGroup
             val interactionSource = remember { MutableInteractionSource() }
-            PreferenceTemplate(
-                title = { Text(remember(changes, id) { ShortcutEdits.name(context, shortcut) }) },
-                startWidget = {
+            ReorderableSwitchPreference(
+                label = remember(changes, id) { ShortcutEdits.name(context, shortcut) },
+                description = null,
+                checked = remember(changes, id) { ShortcutEdits.isShown(context, shortcut) },
+                onCheckedChange = {
+                    ShortcutEdits.setShown(context, shortcut, it)
+                    changes++
+                },
+                dragHandle = {
                     ReorderableDragHandle(
                         scope = this,
                         interactionSource = interactionSource,
                         isDraggable = true,
                     )
                 },
-                endWidget = {
-                    TextButton(
-                        onClick = {
-                            ShortcutEdits.setShown(context, shortcut, false)
-                            changes++
-                        },
-                        enabled = on,
-                        shape = CircleShape,
-                        border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
-                        contentPadding = PaddingValues(0.dp),
-                        modifier = Modifier.size(28.dp),
-                    ) { Text("\u2212") }
-                },
+                enabled = on,
+                interactionSource = interactionSource,
             )
         }
     }
 
     PreferenceGroup(heading = "Rename") {
-        order.mapNotNull { byId[it] }.filter { ShortcutEdits.isShown(context, it) }.forEach { shortcut ->
+        order.mapNotNull { byId[it] }.forEach { shortcut ->
             ClickablePreference(
                 label = remember(changes, shortcut.id) { ShortcutEdits.name(context, shortcut) },
                 onClick = { renaming = shortcut },
@@ -245,5 +261,74 @@ private fun AppDetail(app: ComponentName, user: UserHandle, onReset: () -> Unit)
             confirmButton = { TextButton(onClick = { save(text) }) { Text("Save") } },
             dismissButton = { TextButton(onClick = { save("") }) { Text("Reset name") } },
         )
+    }
+}
+
+@Composable
+private fun ShortcutPreview(shortcuts: List<ShortcutInfo>, appOn: Boolean, changes: Int) {
+    val context = LocalContext.current
+    // The popup has room for four rows.
+    val visible = remember(shortcuts, appOn, changes) {
+        if (appOn) shortcuts.filter { ShortcutEdits.isShown(context, it) }.take(4) else emptyList()
+    }
+    Surface(
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large),
+        color = if (isSelectedThemeDark) {
+            MaterialTheme.colorScheme.surfaceContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceDim
+        },
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 32.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            shortcuts.forEach { shortcut ->
+                key(shortcut.id) {
+                    val index = visible.indexOf(shortcut)
+                    val large = MaterialTheme.shapes.large
+                    val small = CornerSize(10)
+                    val first = index == 0
+                    val last = index == visible.lastIndex
+                    AnimatedVisibility(index >= 0) {
+                        Surface(
+                            shape = RoundedCornerShape(
+                                if (first) large.topStart else small,
+                                if (first) large.topEnd else small,
+                                if (last) large.bottomEnd else small,
+                                if (last) large.bottomStart else small,
+                            ),
+                            color = MaterialTheme.colorScheme.surfaceBright,
+                            modifier = Modifier.widthIn(max = 240.dp),
+                        ) {
+                            ShortcutPreviewRow(shortcut, changes)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShortcutPreviewRow(shortcut: ShortcutInfo, changes: Int) {
+    val context = LocalContext.current
+    val icon = remember(shortcut.id) {
+        context.getSystemService(LauncherApps::class.java)
+            .getShortcutIconDrawable(shortcut, 0)
+            ?.toBitmap(72, 72)
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .padding(16.dp)
+            .fillMaxWidth(),
+    ) {
+        if (icon != null) Image(icon.asImageBitmap(), null, Modifier.size(24.dp))
+        Spacer(Modifier.width(16.dp))
+        Text(remember(changes, shortcut.id) { ShortcutEdits.name(context, shortcut) })
     }
 }
