@@ -34,7 +34,8 @@ sealed class QsbSearchProvider(
 
     suspend fun launch(launcher: Launcher) {
         val prefs = PreferenceManager2.getInstance(launcher)
-        val forceWebsite = prefs.hotseatQsbForceWebsite.first()
+        // App-only providers have no website option, so ignore the choice made for another provider.
+        val forceWebsite = type != QsbSearchProviderType.APP && prefs.hotseatQsbForceWebsite.first()
         launch(launcher, forceWebsite)
     }
 
@@ -128,6 +129,7 @@ sealed class QsbSearchProvider(
             GoogleGo,
             Youtube,
             PixelSearch,
+            QuickSearch,
             Sesame,
             Wikipedia,
             GitHub,
