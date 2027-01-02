@@ -5,6 +5,7 @@ import android.content.pm.ShortcutInfo
 import app.lawnchair.launcher
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
+import app.lawnchair.search.algorithms.engine.provider.apps.AppSearchProvider
 import app.lawnchair.ui.preferences.components.HiddenAppsInSearch
 import com.android.launcher3.model.data.AppInfo
 import com.android.launcher3.pm.UserCache
@@ -74,7 +75,8 @@ fun Sequence<AppInfo>.filterHiddenApps(
         HiddenAppsInSearch.IF_NAME_TYPED -> {
             filter {
                 it.toComponentKey().toString() !in hiddenApps ||
-                    it.title.toString().lowercase(Locale.getDefault()) == query
+                    AppSearchProvider.stripDiacritics(it.title.toString()).lowercase(Locale.ROOT) ==
+                    AppSearchProvider.stripDiacritics(query).lowercase(Locale.ROOT)
             }
         }
 

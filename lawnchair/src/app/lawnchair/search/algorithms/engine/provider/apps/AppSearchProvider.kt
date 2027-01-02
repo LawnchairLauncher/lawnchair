@@ -23,7 +23,7 @@ object AppSearchProvider {
         val maxAppResults = prefs.maxAppSearchResultCount.firstCached()
         val enableFuzzySearch = prefs.enableFuzzySearch.firstCached()
 
-        val queryNormalized = stripDiacritics(query).lowercase(Locale.getDefault())
+        val queryNormalized = stripDiacritics(query).lowercase(Locale.ROOT)
         val apps = allApps.data.filterPrivateSpace(context)
 
         val appResults = if (enableFuzzySearch) {
@@ -66,8 +66,38 @@ object AppSearchProvider {
             .take(maxResultsCount)
     }
 
-    private fun stripDiacritics(input: String): String {
-        return Normalizer.normalize(input, Normalizer.Form.NFKD)
+    internal fun stripDiacritics(input: String): String {
+        // Fast path: plain ASCII never contains diacritics or foldable letters.
+        if (input.all { it.code < 0x80 }) return input
+        val decomposed = Normalizer.normalize(input, Normalizer.Form.NFKD)
             .replace(DIACRITICS_REMOVE_PATTERN, "")
+        return buildString(decomposed.length) {
+            for (ch in decomposed) {
+                when (ch) {
+                    'Ł' -> append('L')
+                    'ł' -> append('l')
+                    'Ø' -> append('O')
+                    'ø' -> append('o')
+                    'Đ', 'Ð' -> append('D')
+                    'đ', 'ð' -> append('d')
+                    'Þ' -> append("Th")
+                    'þ' -> append("th")
+                    'Ħ' -> append('H')
+                    'ħ' -> append('h')
+                    'Ŧ' -> append('T')
+                    'ŧ' -> append('t')
+                    'Ŋ' -> append('N')
+                    'ŋ' -> append('n')
+                    'ı' -> append('i')
+                    'ẞ' -> append("SS")
+                    'ß' -> append("ss")
+                    'Æ' -> append("Ae")
+                    'æ' -> append("ae")
+                    'Œ' -> append("Oe")
+                    'œ' -> append("oe")
+                    else -> append(ch)
+                }
+            }
+        }
     }
 }
