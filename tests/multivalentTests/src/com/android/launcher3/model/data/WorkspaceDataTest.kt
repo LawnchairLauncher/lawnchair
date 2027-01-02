@@ -154,6 +154,12 @@ class WorkspaceDataTest {
     }
 
     @Test
+    fun mergeWorkspaceScreens_putsMissingFirstScreenFirst() {
+        val merged = mergeWorkspaceScreens(IntArray.wrap(0, 1), "1")
+        assertThat(merged.toArray().asList()).containsExactly(0, 1).inOrder()
+    }
+
+    @Test
     fun mergeWorkspaceScreens_emptyPersistedFallsBackToItemOrder() {
         val merged = mergeWorkspaceScreens(IntArray.wrap(0, 1, 2), "")
         assertThat(merged.toArray().asList()).containsExactly(0, 1, 2).inOrder()
