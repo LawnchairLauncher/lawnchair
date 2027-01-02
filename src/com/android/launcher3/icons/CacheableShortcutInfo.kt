@@ -24,6 +24,8 @@ import android.content.pm.ShortcutInfo
 import android.graphics.drawable.Drawable
 import android.os.UserHandle
 import android.util.Log
+import app.lawnchair.icons.LegacyIconWrapper
+import app.lawnchair.preferences.PreferenceManager
 import com.android.launcher3.LauncherAppState
 import com.android.launcher3.icons.BaseIconFactory.IconOptions
 import com.android.launcher3.icons.cache.BaseIconCache
@@ -109,7 +111,18 @@ object CacheableShortcutCachingLogic : CachingLogic<CacheableShortcutInfo> {
                     info.shortcutInfo,
                     LauncherAppState.getIDP(context).fillResIconDpi,
                 )
-                ?.let { d ->
+                ?.let { raw ->
+                    val prefs = PreferenceManager.getInstance(context)
+                    val d = if (prefs.makeAdaptiveIcons.get()) {
+                        LegacyIconWrapper.wrap(
+                            context,
+                            raw,
+                            prefs.coloredBackgrounds.get(),
+                            prefs.replaceWhiteBackgrounds.get(),
+                        )
+                    } else {
+                        raw
+                    }
                     li.createBadgedIconBitmap(
                         d,
                         IconOptions()
