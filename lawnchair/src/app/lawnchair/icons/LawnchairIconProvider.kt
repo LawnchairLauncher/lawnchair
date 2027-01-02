@@ -156,6 +156,15 @@ class LawnchairIconProvider @Inject constructor(
         }
 
         val iconPackIcon = iconPackEntry?.let { iconPackProvider.getDrawable(it, iconDpi, user) }
+
+        // An icon picked for this app is only themed with its own monochrome layer. The app's themed
+        // icon would hide it.
+        val isPicked = componentName != null &&
+            ComponentKey(componentName, user) in overrideRepo.overridesMap
+        if (isPicked && iconPackIcon != null && iconPackIcon !is ClockDrawableWrapper) {
+            return iconPackIcon
+        }
+
         val systemIcon = super.getIcon(info, appInfo, iconDpi)
         val baseIcon = iconPackIcon ?: systemIcon
 
@@ -242,7 +251,7 @@ class LawnchairIconProvider @Inject constructor(
             "dti=${prefs.drawerThemedIcons.get()}," +
             "fm=${prefs.forceIconMonochrome.get()}," +
             "ptis=$prioritizeThemedIconSource," +
-            "ov=$overrideState"
+            "picked=$overrideState"
     }
 
     override fun getThemeDataForPackage(packageName: String?): ThemeData? {
