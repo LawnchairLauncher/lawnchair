@@ -296,8 +296,14 @@ object ShortcutEdits {
         val shown = list.filterNot {
             isHidden(c, it) || prefs(c).getBoolean(offKey(it.`package`, it.userHandle), false)
         }
-        if (shown.none { position(c, it) != Int.MAX_VALUE }) return shown
-        return ordered(c, shown.sortedBy { it.rank }).take(SLOTS)
+        val custom = shown.any { position(c, it) != Int.MAX_VALUE }
+        val sorted = if (custom) ordered(c, shown.sortedBy { it.rank }) else shown
+        val (extra, own) = sorted.partition { isHomeScreenOnly(it) }
+        if (!custom && extra.isEmpty()) return shown
+        // The app's own shortcuts take the slots first; home screen ones only fill what is left.
+        val defaults = if (custom) own.take(SLOTS) else own
+        val keep = defaults + extra.take((SLOTS - defaults.size).coerceAtLeast(0))
+        return if (custom) ordered(c, keep) else keep
     }
 
     /** Applies the user's order. */
