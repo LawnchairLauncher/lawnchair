@@ -1982,6 +1982,19 @@ public class DeviceProfile {
         return hotseatBarPadding;
     }
 
+    /** Lawnchair: The width of a column in all apps, which gets smaller with the padding setting of the drawer. */
+    public int getAllAppsColumnWidthPx() {
+        // On tablets, all apps ignores the left and right insets.
+        int width = mDeviceProperties.isTablet()
+                ? mDeviceProperties.getWidthPx() : mDeviceProperties.getAvailableWidthPx();
+        // The lists have this padding in landscape, too.
+        int allAppsSpacing = allAppsPadding.left + allAppsPadding.right + allAppsLeftRightMargin * 2;
+        return DeviceProfile.calculateCellWidth(
+                width - allAppsSpacing,
+                0 /* borderSpace */,
+                numShownAllAppsColumns);
+    }
+
     /** The margin between the edge of all apps and the edge of the first icon. */
     public int getAllAppsIconStartMargin(Context context) {
         int allAppsSpacing;
