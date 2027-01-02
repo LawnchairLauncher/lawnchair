@@ -102,15 +102,22 @@ object ShortcutEdits {
         text.setPaddingRelative(text.paddingStart, text.paddingTop, size, text.paddingBottom)
 
         var startY = 0f
+        var ready = false
+        val arm = Runnable {
+            ready = true
+            handle.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            row.requestDisallowInterceptTouchEvent(true)
+            lift(row, true)
+        }
         handle.setOnTouchListener { _, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     startY = event.rawY
-                    row.requestDisallowInterceptTouchEvent(true)
-                    lift(row, true)
+                    ready = false
+                    handle.postDelayed(arm, android.view.ViewConfiguration.getLongPressTimeout().toLong())
                 }
 
-                MotionEvent.ACTION_MOVE -> {
+                MotionEvent.ACTION_MOVE -> if (ready) {
                     // Stops at the first and last rows so it can't leave the popup.
                     val tops = deepRows(row.parent as ViewGroup).map { it.top }
                     row.translationY = (event.rawY - startY).coerceIn(
@@ -118,10 +125,15 @@ object ShortcutEdits {
                         ((tops.maxOrNull() ?: row.top) - row.top).toFloat(),
                     )
                     makeRoom(row)
+                } else if (kotlin.math.abs(event.rawY - startY) > 8 * dp) {
+                    handle.removeCallbacks(arm)
                 }
 
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
-                    drop(row, info.`package`, info.userHandle)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    handle.removeCallbacks(arm)
+                    if (ready) drop(row, info.`package`, info.userHandle)
+                    ready = false
+                }
             }
             true
         }
