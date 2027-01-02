@@ -276,6 +276,8 @@ public class AllAppsTransitionController
     public void setState(LauncherState state) {
         setProgress(state.getVerticalProgress(mLauncher));
         setAlphas(state, new StateAnimationConfig(), NO_ANIM_PROPERTY_SETTER);
+        // LC-Note: Without animations, setStateWithAnimation() never runs to reset the back scale.
+        mAllAppScale.updateValue(1f);
     }
 
     @Override
