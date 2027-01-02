@@ -30,6 +30,7 @@ object LegacyIconWrapper {
         val full = Bitmap.createBitmap(VISIBLE, VISIBLE, Bitmap.Config.ARGB_8888)
         draw(icon, full)
         var source = trim(full)
+        val isCircle = isCircle(source)
         val width = source.width
         val height = source.height
 
@@ -43,8 +44,13 @@ object LegacyIconWrapper {
         source.getPixels(pixels, 0, width, 0, 0, width, height)
         val main = mainColor(pixels)
         var background = main?.takeIf { colored } ?: Color.WHITE
-        var fill = tile
+        var fill = tile || isCircle
         if (tile && main != null) background = main
+        // A circle continues into its own rim colour.
+        if (isCircle) {
+            val rim = source.getPixel(width * 4 / 100, height / 2)
+            if (!isWhite(rim)) background = rim or Color.BLACK
+        }
 
         val whiteTile = tile && isWhite(source.getPixel(x, height / 2))
         if (replaceWhite && main != null && (whiteTile || isWhite(background))) {
@@ -52,23 +58,26 @@ object LegacyIconWrapper {
             if (whiteTile) {
                 source = clearWhite(source)
                 fill = false
+                full.eraseColor(Color.TRANSPARENT)
+                Canvas(full).drawBitmap(source, null, Rect(0, 0, VISIBLE, VISIBLE), null)
             }
         } else if (whiteTile) {
             background = Color.WHITE
         }
 
-        // Values from Lawnchair 2.0: a tile fills the visible area (0.4667 * 1.44 of the
-        // canvas), other icons are sized by their area and shrunk to 0.4667 of the canvas.
+        // Lawnchair 2.0: tiles and circles fill the visible area. Anything else keeps its
+        // own padding and is scaled by the normalizer, then by 0.7 of the visible area.
+        val drawn = if (fill) source else full
         val scaled = if (fill) {
-            VISIBLE * 1.008f / minOf(source.width, source.height)
+            VISIBLE * 1.008f / minOf(drawn.width, drawn.height)
         } else {
-            VISIBLE * 0.7f * areaScale(source) / maxOf(source.width, source.height)
+            0.7f * normalizerScale(full)
         }
-        val w = source.width * scaled
-        val h = source.height * scaled
+        val w = drawn.width * scaled
+        val h = drawn.height * scaled
         val foreground = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
         val target = RectF((SIZE - w) / 2, (SIZE - h) / 2, (SIZE + w) / 2, (SIZE + h) / 2)
-        Canvas(foreground).drawBitmap(source, null, target, null)
+        Canvas(foreground).drawBitmap(drawn, null, target, null)
 
         return AdaptiveIconDrawable(
             ColorDrawable(background),
@@ -76,14 +85,89 @@ object LegacyIconWrapper {
         )
     }
 
-    /** Approximates Launcher3's IconNormalizer: denser shapes are drawn a little smaller. */
-    private fun areaScale(bitmap: Bitmap): Float {
-        val pixels = IntArray(bitmap.width * bitmap.height)
-        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-        val side = maxOf(bitmap.width, bitmap.height).toFloat()
-        val area = pixels.count { Color.alpha(it) > 40 } / (side * side)
-        if (area <= 0f) return 1f
-        return kotlin.math.sqrt(0.655f / area).coerceAtMost(1f)
+    private fun isCircle(bitmap: Bitmap): Boolean {
+        fun opaque(x: Float, y: Float) = Color.alpha(
+            bitmap.getPixel((x * (bitmap.width - 1)).toInt(), (y * (bitmap.height - 1)).toInt()),
+        ) > 200
+        val round = bitmap.width * 100 / bitmap.height in 95..105
+        val inside = listOf(
+            .04f to .5f,
+            .96f to .5f,
+            .5f to .04f,
+            .5f to .96f,
+            .17f to .17f,
+            .83f to .17f,
+            .17f to .83f,
+            .83f to .83f,
+        )
+        val outside = listOf(.12f to .12f, .88f to .12f, .12f to .88f, .88f to .88f)
+        return round && inside.all { opaque(it.first, it.second) } && outside.none { opaque(it.first, it.second) }
+    }
+
+    /** Launcher3's IconNormalizer: compares the area of the icon's convex outline to its canvas. */
+    private fun normalizerScale(bitmap: Bitmap): Float {
+        val left = mutableListOf<Pair<Float, Float>>()
+        val right = mutableListOf<Pair<Float, Float>>()
+        for (y in 0 until bitmap.height) {
+            var first = -1
+            var last = -1
+            for (x in 0 until bitmap.width) {
+                if (Color.alpha(bitmap.getPixel(x, y)) > 40) {
+                    if (first < 0) first = x
+                    last = x + 1
+                }
+            }
+            if (first >= 0) {
+                left.add(y.toFloat() to first.toFloat())
+                right.add(y.toFloat() to -last.toFloat())
+            }
+        }
+        if (left.size < 2) return 1f
+        val starts = hull(left)
+        val ends = hull(right)
+        var area = 0f
+        for (i in starts.indices) area += -ends[i] - starts[i]
+
+        val boxWidth = -right.minOf { it.second } - left.minOf { it.second }
+        val boxHeight = left.last().first - left.first().first + 1
+        val fill = area / (boxWidth * boxHeight)
+        val circle = 380f / 576
+        val square = 375f / 576
+        val quarterPi = (Math.PI / 4).toFloat()
+        val required = if (fill < quarterPi) {
+            circle
+        } else {
+            square + (circle - square) / (1 - quarterPi) * (1 - fill)
+        }
+        val total = area / (bitmap.width * bitmap.height)
+        return if (total > required) kotlin.math.sqrt(required / total) else 1f
+    }
+
+    /** Lower convex outline of (row, edge) points, returned as one value per point. */
+    private fun hull(points: List<Pair<Float, Float>>): FloatArray {
+        val keep = mutableListOf<Int>()
+        for (i in points.indices) {
+            while (keep.size > 1) {
+                val a = points[keep[keep.size - 2]]
+                val b = points[keep.last()]
+                val c = points[i]
+                val cross = (b.first - a.first) * (c.second - a.second) -
+                    (b.second - a.second) * (c.first - a.first)
+                if (cross > 0) break
+                keep.removeAt(keep.lastIndex)
+            }
+            keep.add(i)
+        }
+        val result = FloatArray(points.size)
+        for (k in 1 until keep.size) {
+            val a = points[keep[k - 1]]
+            val b = points[keep[k]]
+            for (i in keep[k - 1]..keep[k]) {
+                val t = (points[i].first - a.first) / (b.first - a.first)
+                result[i] = a.second + (b.second - a.second) * t
+            }
+        }
+        return result
     }
 
     private fun draw(drawable: Drawable, bitmap: Bitmap) {
