@@ -17,6 +17,7 @@ import app.lawnchair.icons.picker.IconPickerItem
 import app.lawnchair.icons.picker.IconType
 import com.android.launcher3.R
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -27,13 +28,14 @@ import org.xmlpull.v1.XmlPullParserFactory
 
 class CustomIconPack(context: Context, packPackageName: String) : IconPack(context, packPackageName) {
 
-    private val packResources = context.packageManager.getResourcesForApplication(packPackageName)
+    @Volatile
+    private var packResources = context.packageManager.getResourcesForApplication(packPackageName)
     private val componentMap = mutableMapOf<ComponentName, IconEntry>()
     private val calendarMap = mutableMapOf<ComponentName, IconEntry>()
     private val clockMap = mutableMapOf<ComponentName, IconEntry>()
     private val clockMetas = mutableMapOf<IconEntry, ClockMetadata>()
 
-    private val idCache = mutableMapOf<String, Int>()
+    private val idCache = ConcurrentHashMap<String, Int>()
 
     override val label = context.packageManager.let { pm ->
         pm.getApplicationInfo(packPackageName, 0).loadLabel(pm).toString()
@@ -41,6 +43,14 @@ class CustomIconPack(context: Context, packPackageName: String) : IconPack(conte
 
     init {
         startLoad()
+    }
+
+    fun reloadResources() {
+        try {
+            packResources = context.packageManager.getResourcesForApplication(packPackageName)
+            idCache.clear()
+        } catch (_: PackageManager.NameNotFoundException) {
+        }
     }
 
     override fun getIcon(componentName: ComponentName) = componentMap[componentName]

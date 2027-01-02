@@ -23,6 +23,12 @@ class IconPackProvider @Inject constructor(
 
     private val iconPacks = mutableMapOf<String, IconPack?>()
 
+    fun reloadResources() {
+        synchronized(iconPacks) {
+            iconPacks.values.forEach { (it as? CustomIconPack)?.reloadResources() }
+        }
+    }
+
     fun getIconPackOrSystem(packageName: String): IconPack? {
         if (packageName.isEmpty()) return SystemIconPack(context, packageName)
         return getIconPack(packageName)
@@ -32,11 +38,13 @@ class IconPackProvider @Inject constructor(
         if (packageName.isEmpty()) {
             return null
         }
-        return iconPacks.getOrPut(packageName) {
-            try {
-                CustomIconPack(context, packageName)
-            } catch (_: PackageManager.NameNotFoundException) {
-                null
+        return synchronized(iconPacks) {
+            iconPacks.getOrPut(packageName) {
+                try {
+                    CustomIconPack(context, packageName)
+                } catch (_: PackageManager.NameNotFoundException) {
+                    null
+                }
             }
         }
     }
